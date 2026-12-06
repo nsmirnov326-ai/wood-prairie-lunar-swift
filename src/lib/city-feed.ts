@@ -1,3 +1,5 @@
+import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
+import { extractOutages, type Outage } from "./extract/outages.ts";
 import { classify as geoClassify } from "./geo/match.ts";
 
 export type Kind = "water" | "power" | "road" | "transport" | "afisha" | "news";
@@ -24,6 +26,18 @@ export type SlotView = {
   url?: string;
 };
 
+export type DigestOutage = Outage & { url: string; source: string };
+export type DigestAfisha = AfishaEvent & { url: string; source: string };
+
+export type FeedBatch = {
+  source: string;
+  title: string;
+  cityOnly: boolean;
+  html?: string;
+  posts?: RawPost[];
+  error?: string;
+};
+
 export type CityDigest = {
   updatedAt: string;
   dropped: number;
@@ -31,6 +45,8 @@ export type CityDigest = {
   items: CityItem[];
   slots: { water: SlotView; power: SlotView; road: SlotView };
   events: { title: string; when: string; url: string }[];
+  outages: DigestOutage[];
+  afisha: DigestAfisha[];
 };
 
 const AD = /реклама|промокод|\berid\b/i;
@@ -65,7 +81,10 @@ export function parseTelegram(html: string, source: string, sourceTitle: string)
     const at = block.match(/<time[^>]*datetime="([^"]+)"/)?.[1];
     const raw = block.match(/class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/)?.[1];
     if (!id || !at || !raw) continue;
-    const text = decodeEntities(raw).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    const text = decodeEntities(raw)
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
     posts.push({
       id,
       at,
@@ -92,11 +111,17 @@ export function fingerprint(text: string): string {
 export function classify(text: string): Kind {
   const t = text.toLowerCase().replace(/ё/g, "е");
   const word = (body: string) => new RegExp(`(?:^|[^а-я])(?:${body})`, "i").test(t);
-  if (word("электричеств|электроэнерг|электроснаб|обесточ") || /без света|свет[ае] не будет/.test(t)) return "power";
+  if (
+    word("электричеств|электроэнерг|электроснаб|обесточ") ||
+    /без света|свет[ае] не будет/.test(t)
+  )
+    return "power";
   if (word("вод[аыуеой]|хвс|гвс|водоканал|водоснаб|котельн|теплоснаб|отоплен")) return "water";
   if (word("перекры|объезд|асфальт") || /проезд закры|ремонт дорог/.test(t)) return "road";
-  if (word("автобус|электричк|электропоезд|тариф|маршрут") || /общественн\w+ транспорт/.test(t)) return "transport";
-  if (word("елк|выставк|концерт|ярмарк|спектакл") || /приглаша|состоится|мастер-класс/.test(t)) return "afisha";
+  if (word("автобус|электричк|электропоезд|тариф|маршрут") || /общественн\w+ транспорт/.test(t))
+    return "transport";
+  if (word("елк|выставк|концерт|ярмарк|спектакл") || /приглаша|состоится|мастер-класс/.test(t))
+    return "afisha";
   return "news";
 }
 
@@ -129,7 +154,12 @@ export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number }
     seenId.add(post.id);
     const print = fingerprint(post.text);
     if (!print) continue;
-    const next: CityItem = { ...post, ...titleOf(post.text), kind: classify(post.text), fingerprint: print };
+    const next: CityItem = {
+      ...post,
+      ...titleOf(post.text),
+      kind: classify(post.text),
+      fingerprint: print,
+    };
     const prev = byPrint.get(print);
     if (!prev) {
       byPrint.set(print, next);
@@ -157,35 +187,69 @@ function slotLine(item: CityItem | undefined, sourceOk: boolean, quiet: string):
   return { state: "no", line: quiet };
 }
 
-export function buildDigest(
-  batches: { source: string; title: string; cityOnly: boolean; html?: string; error?: string }[],
-  now = Date.now(),
-): CityDigest {
+function postsOf(batch: FeedBatch): RawPost[] {
+  if (batch.posts) return batch.posts;
+  if (batch.html) return parseTelegram(batch.html, batch.source, batch.title);
+  return [];
+}
+
+function collect<T>(items: CityItem[], read: (item: CityItem) => T[]): T[] {
+  const out: T[] = [];
+  for (const item of items) {
+    try {
+      out.push(...read(item));
+    } catch {
+      // один кривой текст не роняет всю сводку
+    }
+  }
+  return out;
+}
+
+export function buildDigest(batches: FeedBatch[], now = Date.now()): CityDigest {
   const sources = batches.map((batch) => ({
     id: batch.source,
     title: batch.title,
-    ok: !batch.error && Boolean(batch.html),
+    ok: !batch.error && (Boolean(batch.html) || batch.posts !== undefined),
     note: batch.error,
   }));
   const raw: RawPost[] = [];
   for (const batch of batches) {
-    if (!batch.html) continue;
-    for (const post of parseTelegram(batch.html, batch.source, batch.title)) {
+    for (const post of postsOf(batch)) {
       if (keepPost(post, batch.cityOnly)) raw.push(post);
     }
   }
   const { items: unique, dropped } = dedupe(raw);
   const items = unique.filter((item) => now - Date.parse(item.at) < LIST_MS);
-  const fresh = (kind: Kind) => items.find((item) => item.kind === kind && now - Date.parse(item.at) < FRESH_MS);
+  const fresh = (kind: Kind) =>
+    items.find((item) => item.kind === kind && now - Date.parse(item.at) < FRESH_MS);
   const anyOk = sources.some((source) => source.ok);
   const events = items
     .filter((item) => item.kind === "afisha")
     .slice(0, 6)
     .map((item) => ({
       title: item.title,
-      when: new Date(item.at).toLocaleString("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }),
+      when: new Date(item.at).toLocaleString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
       url: item.url,
     }));
+  const outages = collect(items, (item) =>
+    extractOutages(item.text, item.at).map((outage) => ({
+      ...outage,
+      url: item.url,
+      source: item.source,
+    })),
+  );
+  const afisha = collect(items, (item) =>
+    extractAfisha(item.text, item.at).map((event) => ({
+      ...event,
+      url: item.url,
+      source: item.source,
+    })),
+  );
   return {
     updatedAt: new Date(now).toISOString(),
     dropped,
@@ -197,5 +261,7 @@ export function buildDigest(
       road: slotLine(fresh("road"), anyOk, "Свежих сообщений о дорогах нет"),
     },
     events,
+    outages: outages.slice(0, 40),
+    afisha: afisha.slice(0, 30),
   };
 }
