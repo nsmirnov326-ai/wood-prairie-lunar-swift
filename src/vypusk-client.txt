@@ -1,0 +1,167 @@
+(()=>{
+const {useState,useEffect}=React;
+const html=htm.bind((t,p,...c)=>{if(p){p={...p};if(p.class!=null){p.className=p.class;delete p.class}if(p.for!=null){p.htmlFor=p.for;delete p.for}}return React.createElement(t,p,...c)});
+const D=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
+const F=(d,o)=>d.toLocaleDateString('ru-RU',o);
+const dm=n=>F(D(n),{day:'numeric',month:'long'});
+const DT=F(D(0),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+const NO=Math.floor((D(0)-new Date(D(0).getFullYear(),0,0))/864e5);
+
+const IC={
+drop:'M12 2C8 8 5 11 5 15a7 7 0 0 0 14 0c0-4-3-7-7-13z',
+bolt:'M13 2 4 14h6l-1 8 9-12h-6z',
+road:'M12 3 2 21h20zM11 9h2v6h-2zM11 17h2v2h-2z',
+bus:'M5 3h14a2 2 0 0 1 2 2v13H3V5a2 2 0 0 1 2-2zM5 6v5h14V6zM6 19h3v2H6zM15 19h3v2h-3z',
+cal:'M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2zM5 10v8h14v-8zM7 2h2v4H7zM15 2h2v4h-2z',
+note:'M4 3h16v18H4zM7 7h10v2H7zM7 11h10v2H7zM7 15h6v2H7z',
+book:'M3 4h18v16H3zM5 6v12h6V6zM13 6v12h6V6z',
+news:'M3 4h14v16H5a2 2 0 0 1-2-2zM17 8h4v10a2 2 0 0 1-4 0zM6 7h8v4H6zM6 13h8v2H6z',
+home:'M12 3 2 12h3v9h5v-6h4v6h5v-9h3z'};
+const Ic=k=>html`<svg class="i" viewBox="0 0 24 24" fillRule="evenodd" aria-hidden="true"><path d=${IC[k]}/></svg>`;
+
+const A=[
+{id:'a1',sec:'transport',r:'Транспорт',ic:'road',c:'#B8432F',d:0,t:'У Московских ворот ремонт. Объезд есть — и он короче, чем кажется',l:'Заречный тупик закрыт для машин: у самой арки меняют асфальт. Пешком пройти можно, на колёсах — через Чкалова.',p:['Работы идут с 8 до 20. Одна полоса остаётся для скорой и служебных машин.','Объезд — по улице Чкалова, мимо администрации. На карте плюс шесть минут, на деле четыре, если светофор подмигнёт.','Пешеходам повезло: дорожка вдоль стены свободна. Заодно рассмотрите щит с годом 1878 вблизи.']},
+{id:'a2',sec:'zhkh',r:'ЖКХ',ic:'drop',c:'#1E3A52',d:0,t:'Воды не будет с девяти до пяти: как пережить день на проспекте Испытателей',l:'Завтра на проспекте Испытателей отключат холодную воду — плановые работы на трубе. Запас лучше сделать с вечера.',p:['Двух вёдер на семью хватит: чай, суп, умыться.','Когда воду вернут, она может пару минут быть мутной. Дайте ей стечь — и только потом ставьте чайник.','Если к вечеру воды нет, звоните в диспетчерскую. Номер — на двери подъезда.']},
+{id:'a3',sec:'news',r:'Новости',ic:'home',c:'#9A6B1E',d:-1,t:'Двор у Заречного тупика: качели чинили всем двором',l:'На выходных у реки собрались двадцать человек с ключами и банками краски. К обеду качели снова качались.',p:['Началось с чата: дядя Витя из третьего подъезда написал, что качели скрипят, как несмазанная дверь. Ответили все.','Дети красили, взрослые крутили гайки, а бабушка из пятой квартиры командовала чаем.','Скамейку покрасят на следующих выходных. Краска уже куплена — кирпичная, как ворота.']},
+{id:'a4',sec:'afisha',r:'Афиша',ic:'cal',c:'#1A2330',d:-1,t:'Что попадает в афишу — и что нет',l:'Правило простое: если на событие можно прийти и увидеть, оно у нас в афише.',p:['Берём концерты, ярмарки, экскурсии, детские мастерские. Бесплатное и платное — рядом, с честной ценой.','Не берём рекламу под видом праздника и встречи «только для своих». Нужен пропуск — это не афиша.','Хотите добавить своё? Три строки: дата, время, место. Остальное допишем.']},
+{id:'a5',sec:'info',r:'Справочник',ic:'book',c:'#B8432F',d:-2,t:'Зачем нам отдельный справочник',l:'Адрес администрации знают все. А вот часы работы МФЦ никто не помнит.',p:['Это не телефонная книга на сто страниц. Только то, что ищут чаще всего, — на одном экране.','У каждой записи — адрес, часы и пометка. Часы меняются, поэтому перед визитом лучше перезвонить.','Не нашли нужное? Скажите, добавим.']},
+{id:'a6',sec:'news',r:'Новости',ic:'news',c:'#1E3A52',d:-3,t:'Как устроен выпуск',l:'Мы — городская газета на одну страницу: открыли утром, прочли за кофе, и вы в курсе.',p:['Наверху — то, что касается всех: ворота, дороги, вода. Ниже — что случилось во дворах.','Справа — «Сейчас в городе»: три служебные строки и пара событий на ближайшие дни.','Это демо-выпуск: факты в нём учебные.']}];
+const NOW=[['drop','Вода','Пр-т Испытателей, завтра с 9 до 17','#1E3A52'],['bolt','Свет','Заречье, сегодня с 13 до 15','#9A6B1E'],['road','Дорога','Заречный тупик, объезд по Чкалова','#B8432F']];
+const OUT=[{k:'Холодная вода',ic:'drop',c:'#1E3A52',w:'Завтра',tm:'9:00–17:00',pl:'Пр-т Испытателей',n:'Плановые работы на трубе'},{k:'Свет',ic:'bolt',c:'#9A6B1E',w:'Сегодня',tm:'13:00–15:00',pl:'Заречье',n:'Работы на подстанции'},{k:'Горячая вода',ic:'drop',c:'#B8432F',w:'Через 2 дня',tm:'22:00–6:00',pl:'Улица Чкалова',n:'Проверка котельной'}];
+const NT=['Перед отключением воды закройте краны — и не забудьте про стиральную машину.','Мутная вода после включения — дайте ей стечь пару минут.','При аварии звоните в диспетчерскую: номер на двери подъезда. В беде — 112.'];
+const TR=[['21','Центр — Заречье','Остановка «Московские ворота» на время ремонта — у проспекта, на сто метров ближе к центру'],['35','Вокзал — Испытателей','Идёт в объезд по Чкалова, рейс дольше на 4–6 минут'],['7','Кольцевой','Без изменений'],['12','Маршрутка','Последний рейс теперь в 22:10, было 22:30']];
+const EV=[[2,'Открытие катка','набережная Воры','17:00'],[3,'Экскурсия к Московским воротам','сбор в Заречном тупике','12:00'],[5,'Вечер настолок и музыки','молодёжный центр','19:00'],[6,'Концерт «Старые романсы»','Дом культуры','16:00'],[8,'Ярмарка выходного дня','у администрации','10:00']];
+const PL=[['Администрация','ул. Чкалова, 25','Часы ориентировочно: пн–пт, 9:00–18:00','#1E3A52','home'],['МФЦ','пр-т Испытателей, 7','Часы ориентировочно: пн–сб, 9:00–20:00','#B8432F','note']];
+const SEC=['Продам','Куплю','Услуги','Отдам даром','Работа'];
+const SEED=[{s:'Отдам даром',x:'Детская кроватка с матрасом. Самовывоз с Заречной стороны.',c:'8 900 ••• •• ••'},{s:'Услуги',x:'Репетитор по математике, 5–9 класс. У вас дома или онлайн.',c:'8 900 ••• •• ••'}];
+const NAV=[['news','Новости','news'],['zhkh','ЖКХ','home'],['transport','Транспорт','bus'],['afisha','Афиша','cal'],['ads','Объявления','note'],['info','Справочник','book']];
+let LIVE=null,WAIT=true;
+const KIND={water:['ЖКХ','drop','#1E3A52','zhkh'],power:['ЖКХ','bolt','#9A6B1E','zhkh'],road:['Дороги','road','#B8432F','transport'],transport:['Транспорт','bus','#1E3A52','transport'],afisha:['Афиша','cal','#1A2330','afisha'],news:['Новости','news','#1E3A52','news']};
+function pool(){
+if(LIVE&&LIVE.items)return LIVE.items.map(it=>{const [r,ic,c,sec]=KIND[it.kind]||KIND.news;return {id:'p-'+it.id.replace(/[^\w]+/g,'-'),sec,r,ic,c,d:0,when:new Date(it.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),t:it.title,l:it.lead,p:[it.text],src:it.sourceTitle,href:it.url}});
+return WAIT?[]:A;
+}
+function ofKind(k){return pool().filter(a=>k==='zhkh'?a.sec==='zhkh':a.sec===k);}
+
+/* картина: ворота мазками */
+let z=7;const R=()=>(z=z*16807%2147483647)/2147483647;
+const K=(x,y,w,h,cs,n,L,t)=>{let o='';for(let i=0;i<n;i++){const a=x+R()*w,b=y+R()*h,l=L*(.5+R()),k=(R()-.5)*8;o+=`<path d="M${a|0} ${b|0}q${l/2|0} ${k|0} ${l|0} ${k/3|0}" stroke="${cs[i%cs.length]}" stroke-width="${t*(.6+R())|0}" opacity=".${4+(R()*4|0)}"/>`}return o};
+let br='<rect x="120" y="158" width="160" height="390"/><rect x="720" y="158" width="160" height="390"/><rect x="280" y="235" width="440" height="313"/>';
+for(let i=0;i<7;i++)br+=`<rect x="${309+58*i}" y="198" width="34" height="37"/>`;
+let wh='<path d="M104 160 200 66 296 160zM704 160 800 66 896 160z"/><rect x="108" y="158" width="184" height="14"/><rect x="708" y="158" width="184" height="14"/><rect x="280" y="235" width="440" height="14"/><rect x="114" y="352" width="172" height="10"/><rect x="714" y="352" width="172" height="10"/><rect x="96" y="538" width="808" height="62"/><path d="M382 548V480a118 118 0 0 1 236 0V548z"/><rect x="370" y="470" width="38" height="18"/><rect x="592" y="470" width="38" height="18"/>';
+let wn='';
+for(let i=0;i<7;i++)wh+=`<rect x="${306+58*i}" y="192" width="40" height="8"/>`;
+for(const c of[200,800]){wh+=`<path d="M${c-28} 336V270a28 28 0 0 1 56 0V336zM${c-28} 476V410a28 28 0 0 1 56 0V476z"/>`;wn+=`<path d="M${c-18} 330V268a18 18 0 0 1 36 0V330zM${c-18} 470V408a18 18 0 0 1 36 0V470z"/>`}
+for(let i=0;i<6;i++){const y=184+i*58,a=i%2?26:44,b=i%2?44:26;wh+=`<rect x="120" y="${y}" width="${a}" height="28"/><rect x="${280-b}" y="${y}" width="${b}" height="28"/><rect x="720" y="${y}" width="${a}" height="28"/><rect x="${880-b}" y="${y}" width="${b}" height="28"/>`}
+const G=`<defs><filter id="oil" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".02 .035" numOctaves="3" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="7" xChannelSelector="R" yChannelSelector="G"/></filter><filter id="gr" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="9"/><feColorMatrix type="saturate" values="0"/></filter><pattern id="bk" width="44" height="28" patternUnits="userSpaceOnUse"><path d="M0 .5h44M0 14.5h44M22 .5v14M0 14.5v14" stroke="#6E2216" stroke-width="1.6" opacity=".4" fill="none"/></pattern><clipPath id="cb">${br}</clipPath><mask id="mw"><g fill="#fff">${wh}</g></mask></defs>
+<g filter="url(#oil)"><rect x="-20" y="-20" width="1040" height="740" fill="#E8E1D2"/>
+<g fill="none" stroke-linecap="round">${K(-20,-20,1040,640,['#B9CAD6','#D7E0E4','#F4EFE2','#A9BCCB'],70,170,20)}</g>
+<rect x="-20" y="600" width="1040" height="120" fill="#9B9183"/>
+<g fill="none" stroke-linecap="round">${K(-20,600,1040,120,['#7F776B','#B3A999','#6E675C','#A39A8A'],34,120,13)}</g>
+<g fill="#B8432F">${br}</g><g fill="url(#bk)">${br}</g>
+<g clip-path="url(#cb)" fill="none" stroke-linecap="round">${K(100,150,800,400,['#A23826','#C9563F','#8F2F21','#D06A50','#B8432F','#7D2619'],380,46,9)}</g>
+<g fill="#F7F2E7">${wh}</g>
+<g mask="url(#mw)" fill="none" stroke-linecap="round">${K(96,60,808,540,['#C5CCD4','#E6DFCF','#AEB9C6','#FFFFFF'],120,36,8)}</g>
+<g fill="#1A2D3F">${wn}</g>
+<path d="M400 548V480a100 100 0 0 1 200 0V548z" fill="#14202C"/><path d="M424 548V484a76 76 0 0 1 152 0V548z" fill="#24405A"/><path d="M452 548V490a48 48 0 0 1 96 0V548z" fill="#4A6C88"/>
+<path d="M486 358h28l-6 38h-16z" fill="#F7F2E7"/>
+<path d="M440 262h120v46q0 30-60 36q-60-6-60-36z" fill="#F7F2E7" stroke="#1E3A52" stroke-width="4"/>
+<text x="500" y="310" text-anchor="middle" font-family="'Source Serif 4',Georgia,serif" font-weight="900" font-size="38" fill="#1A2330">1878</text></g>
+<rect width="1000" height="700" filter="url(#gr)" opacity=".6" style="mix-blend-mode:soft-light"/>`;
+let SIL='M104 160 200 66 296 160zM704 160 800 66 896 160zM120 160h160v388H120zM720 160h160v388H720zM280 235h440v313H280zM96 548h808v52H96zM400 548V480a100 100 0 0 1 200 0v68z';
+for(let i=0;i<7;i++)SIL+=`M${309+58*i} 198h34v37h-34z`;
+const Gate=()=>html`<svg viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Московские ворота Вознесенской мануфактуры, 1878 год" dangerouslySetInnerHTML=${{__html:G}}/>`;
+const Mark=()=>html`<svg viewBox="96 62 808 540" aria-hidden="true"><path fillRule="evenodd" d=${SIL}/></svg>`;
+
+const Item=a=>html`<a key=${a.id} class="it" href=${'#'+a.id}><span class="tile" style=${{'--c':a.c}}>${Ic(a.ic)}</span><span><span class="rub">${a.r}, ${a.when||dm(a.d)}</span><h3>${a.t}</h3></span></a>`;
+const EvRow=([n,t,p,tm],i)=>{const d=D(n);return html`<div class="ev" key=${i}><div class="dd">${F(d,{day:'numeric'})}<small>${F(d,{month:'short'}).replace('.','')}</small></div><div><b>${t}</b><div class="mt">${F(d,{weekday:'long'})}, ${tm}, ${p}</div></div></div>`};
+
+function Feed({skip}){
+const [q,setQ]=useState('');const L=q.trim().toLowerCase();
+const base=pool();
+const l=base.filter((a,i)=>L?a.t.toLowerCase().includes(L):!(skip&&i===0));
+return html`<div><label class="lb" for="q">Найти в выпуске</label><input id="q" class="sr" type="search" value=${q} onChange=${e=>setQ(e.target.value)} placeholder="например: вода, ворота, двор"/>${l.length?l.map(Item):html`<p class="none">${WAIT?'Проверяем ленты…':L?'Ничего не нашли. Попробуйте другое слово.':'В лентах пока тихо.'}</p>`}</div>`}
+
+function Side(){
+const slots=LIVE&&LIVE.slots;
+const rows=slots?[['drop','Вода',slots.water.line,slots.water.state==='yes'?'#1E3A52':'#4A5461'],['bolt','Свет',slots.power.line,slots.power.state==='yes'?'#9A6B1E':'#4A5461'],['road','Дорога',slots.road.line,slots.road.state==='yes'?'#B8432F':'#4A5461']]:WAIT?[['drop','Вода','Проверяем ленты…','#4A5461'],['bolt','Свет','Проверяем ленты…','#4A5461'],['road','Дорога','Проверяем ленты…','#4A5461']]:NOW;
+const ev=LIVE?(LIVE.events||[]):null;
+return html`<aside class="side"><div class="box"><h3>Сейчас в городе</h3>${rows.map(([ic,t,x,c])=>html`<div class="row" key=${t} style=${{'--c':c}}>${Ic(ic)}<span><b>${t}</b>${x}</span></div>`)}${LIVE?html`<p class="mt">Только свежие сообщения, повторы сняты.</p>`:''}<h3>Афиша</h3>${ev?ev.length?ev.slice(0,2).map((e,i)=>html`<div class="ev" key=${i}><div class="dd">${e.when.split(' ')[0]}<small>${e.when.split(' ')[1]||''}</small></div><div><b>${e.title}</b></div></div>`):html`<p class="mt">Анонсов в лентах нет.</p>`:EV.slice(0,2).map(EvRow)}<a class="more" href="#afisha">Вся афиша</a></div></aside>`}
+
+function Home(){
+const list=pool();const m=list[0];
+return html`<div>
+<figure>${Gate()}<figcaption class="cap">Московские ворота Вознесенской мануфактуры, 1878 год. Заречный тупик.</figcaption></figure>
+${m?html`<section class="main"><div class="rub">${m.r}, ${m.when||dm(m.d)}</div><h2>${m.t}</h2><p class="lead">${m.l}</p><a class="btn" href=${'#'+m.id}>Читать материал</a></section>`:html`<section class="main"><h2>${WAIT?'Собираем сводку':'В лентах пока тихо'}</h2><p class="lead">${WAIT?'Берём сообщения городской газеты и администрации округа.':'Новых сообщений по Красноармейску нет.'}</p></section>`}
+<div class="g"><${Feed} skip=${true}/><${Side}/></div></div>`}
+
+function Art({a}){
+const rest=pool().filter(x=>x.id!==a.id).slice(0,2);
+return html`<article class="pg"><a class="back" href="#home">На первую полосу</a>
+<div class="ban" style=${{'--c':a.c}}>${Ic(a.ic)}<span class="rub">${a.r}</span></div>
+<h1>${a.t}</h1><div class="mt">${a.when||dm(a.d)}${a.src?' · '+a.src:''}</div><p class="lead">${a.l}</p>
+${a.p.map((t,i)=>html`<p key=${i}>${t}</p>`)}
+${a.href?html`<p><a class="btn" href=${a.href} target="_blank" rel="noreferrer">Источник</a></p>`:''}
+<h2>Читайте также</h2>${rest.map(Item)}</article>`}
+
+function News(){return html`<div class="pg"><h1>Новости</h1><${Feed}/></div>`}
+
+function Zhkh(){
+const list=ofKind('zhkh');
+if(LIVE||WAIT)return html`<div class="pg"><h1>ЖКХ</h1><p class="lead">То, что написали городская лента и администрация округа. Повтор одного и того же сообщения не дублируем.</p>${list.length?list.map(Item):html`<p class="none">${WAIT?'Проверяем ленты…':'Свежих отключений в лентах нет.'}</p>`}</div>`;
+return html`<div class="pg"><h1>ЖКХ</h1><p class="lead">Что отключат и когда. Воду лучше запасти с вечера.</p>
+<div class="cards">${OUT.map(o=>html`<div class="slip" key=${o.k} style=${{'--c':o.c}}><div class="sh">${Ic(o.ic)}<b>${o.k}</b><span class="chip">${o.w}</span></div><div class="tm">${o.tm}</div><b>${o.pl}</b><div class="mt">${o.n}</div></div>`)}</div>
+<h2>Заметки</h2><ul class="nt">${NT.map(x=>html`<li key=${x}>${x}</li>`)}</ul>
+<a class="btn" href="#a2">Что делать без воды</a></div>`}
+
+function Trans(){
+const list=ofKind('transport');
+if(LIVE||WAIT)return html`<div class="pg"><h1>Транспорт</h1><p class="lead">Сообщения о маршрутах, тарифах и перекрытиях.</p>${list.length?list.map(Item):html`<p class="none">${WAIT?'Проверяем ленты…':'В лентах нет сообщений о транспорте.'}</p>`}</div>`;
+return html`<div class="pg"><h1>Транспорт</h1><p class="lead">Что изменилось из-за ремонта у ворот.</p>
+<table><thead><tr><th>Маршрут</th><th>Что изменилось</th></tr></thead><tbody>${TR.map(([n,a,b])=>html`<tr key=${n}><td><span class="rt">${n}</span></td><td><b>${a}</b><br/>${b}</td></tr>`)}</tbody></table>
+<a class="btn" href="#a1">Как проехать в объезд</a></div>`}
+
+function Afisha(){
+if(LIVE||WAIT){const ev=LIVE?(LIVE.events||[]):[];return html`<div class="pg evs"><h1>Афиша</h1><p class="lead">Анонсы из городской ленты.</p>${ev.length?ev.map((e,i)=>html`<div class="ev" key=${i}><div class="dd">${e.when.split(' ')[0]}<small>${(e.when.split(' ')[1]||'')}</small></div><div><b>${e.title}</b><div class="mt">${e.when}</div></div></div>`):html`<p class="none">${WAIT?'Проверяем ленты…':'Анонсов в лентах нет.'}</p>`}</div>`;}
+return html`<div class="pg evs"><h1>Афиша</h1><p class="lead">Что будет в городе на этой неделе.</p>${EV.map(EvRow)}<p><a class="btn" href="#a4">Что попадает в афишу</a></p></div>`}
+
+function Ads(){
+const [ads,setAds]=useState(()=>{try{return JSON.parse(localStorage.getItem('ks-ads'))||[]}catch(e){return[]}});
+const [s,setS]=useState(SEC[0]),[x,setX]=useState(''),[c,setC]=useState(''),[m,setM]=useState('');
+const save=l=>{setAds(l);try{localStorage.setItem('ks-ads',JSON.stringify(l))}catch(e){}};
+const add=()=>{if(!x.trim()||!c.trim()){setM('Напишите текст и как с вами связаться.');return}save([{s,x:x.trim(),c:c.trim(),d:Date.now()},...ads]);setX('');setC('');setM('Готово: ваше объявление первое в списке.')};
+return html`<div class="pg"><h1>Объявления</h1><p class="lead">Подайте объявление за минуту. Видно только в этом браузере.</p>
+<div class="fm">
+<div><label for="s">Раздел</label><select id="s" value=${s} onChange=${e=>setS(e.target.value)}>${SEC.map(o=>html`<option key=${o}>${o}</option>`)}</select></div>
+<div><label for="x">Текст</label><textarea id="x" value=${x} onChange=${e=>setX(e.target.value)} placeholder="Что хотите сообщить?"></textarea></div>
+<div><label for="c">Контакт</label><input id="c" value=${c} onChange=${e=>setC(e.target.value)} placeholder="Телефон или имя"/></div>
+<div><button class="btn" onClick=${add}>Подать объявление</button></div>
+<div class="mt" aria-live="polite">${m}</div></div>
+${[...ads,...SEED].map((a,i)=>html`<div class="ad" key=${i}><span class="chip">${a.s}</span><span class="mt">${a.d?new Date(a.d).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'пример'}</span><p>${a.x}</p><b>${a.c}</b>${i<ads.length?html`<button class="x" onClick=${()=>save(ads.filter((_,j)=>j!==i))}>Удалить</button>`:''}</div>`)}</div>`}
+
+function Info(){return html`<div class="pg"><h1>Справочник</h1><p class="lead">Куда идти и кому звонить. Всё на одном экране.</p>
+<div class="cards">${PL.map(([a,b,c,d,e])=>html`<div class="slip" key=${a} style=${{'--c':d}}><div class="sh">${Ic(e)}<b>${a}</b></div><div class="tm sm">${b}</div><div class="mt">${c}</div></div>`)}</div>
+<div class="sos"><div class="num">112</div><div>Единый номер экстренных служб. Звонок бесплатный, с любого телефона.</div></div>
+<div class="nums">${[['101','Пожарные'],['102','Полиция'],['103','Скорая'],['104','Газовая служба']].map(([n,t])=>html`<a key=${n} href=${'tel:'+n}><b>${n}</b>${t}</a>`)}</div>
+<p class="mt">Справочно. Часы работы и телефоны меняются — перед визитом перезвоните.</p></div>`}
+
+const V={home:Home,news:News,zhkh:Zhkh,transport:Trans,afisha:Afisha,ads:Ads,info:Info};
+function App(){
+const [v,setV]=useState(()=>location.hash.slice(1)||'home');
+const [big,setBig]=useState(()=>{try{return localStorage.getItem('ks-big')==='1'}catch(e){return false}});
+const [,setTick]=useState(0);
+useEffect(()=>{const f=()=>{setV(location.hash.slice(1)||'home');scrollTo(0,0)};addEventListener('hashchange',f);return()=>removeEventListener('hashchange',f)},[]);
+useEffect(()=>{document.documentElement.classList.toggle('big',big);try{localStorage.setItem('ks-big',big?'1':'0')}catch(e){}},[big]);
+useEffect(()=>{const pre=(location.pathname.match(/^\/hds-[a-z0-9]+-\d+-[a-z0-9]+/i)||[''])[0];fetch(pre+'/api/digest').then(r=>r.json()).then(d=>{if(d&&d.sources&&d.sources.some(s=>s.ok))LIVE=d;WAIT=false;setTick(n=>n+1)}).catch(()=>{WAIT=false;setTick(n=>n+1)})},[]);
+const list=pool();
+const art=list.find(a=>a.id===v),sec=art?art.sec:v,C=V[v]||Home;
+const note=LIVE?('Сводка из лент · повторы сняты: '+LIVE.dropped):WAIT?'Собираем сводку…':'Демо-выпуск, факты учебные';
+return html`<div><div class="w"><div class="q">${note}</div>
+<a class="mast" href="#home">${Mark()}<div><div class="ti">Красноармейск Сегодня</div><div class="sub">городской выпуск · Московская область</div></div></a>
+<div class="dr"><span>${DT[0].toUpperCase()+DT.slice(1)}, выпуск № ${NO}</span><button class="aa" aria-pressed=${big} onClick=${()=>setBig(!big)}>${big?'Обычный шрифт':'Крупный шрифт'}</button></div>
+<nav aria-label="Разделы">${NAV.map(([k,t,ic])=>html`<a key=${k} href=${'#'+k} class=${sec===k?'on':''} aria-current=${sec===k?'page':null}>${Ic(ic)}${t}</a>`)}</nav>
+${art?html`<${Art} a=${art}/>`:html`<${C}/>`}</div>
+<footer class="w ft">Красноармейск Сегодня. ${note}</footer></div>`}
+const host=document.getElementById('r');
+if(host&&!host.dataset.mounted){host.dataset.mounted='1';ReactDOM.createRoot(host).render(html`<${App}/>`);}
+})();

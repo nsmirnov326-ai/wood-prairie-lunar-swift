@@ -1,0 +1,3781 @@
+{
+ "metadata": {
+  "town": "Красноармейск",
+  "region": "Московская область",
+  "district": "городской округ Пушкинский (с 12.2020; до этого — г.о. Красноармейск)",
+  "population": {
+   "value": 26746,
+   "year": 2025,
+   "source": "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+  },
+  "on_river": "Воря (левый приток Клязьмы)",
+  "distance_from_mkad_km": 37,
+  "oktmo": "46758000011 (по Wikipedia; значение до объединения г.о. относилось к г.о. Красноармейск — проверить по ОКТМО перед использованием в учётных системах)",
+  "okato": "46458511000",
+  "postcodes": [
+   "141290",
+   "141292"
+  ],
+  "phone_code": "+7 49653 (городские: (496) 538-xx-xx, 588-xx-xx)",
+  "coordinates": {
+   "center_lat": 56.1229,
+   "center_lon": 38.1461,
+   "bbox_lat_lon": [
+    56.0945947,
+    38.1123677,
+    56.1343532,
+    38.1609078
+   ],
+   "source": "OSM way 157532237 (Nominatim)",
+   "polygon": "raw/poly.txt (44 точки)"
+  },
+  "wikidata": "Q155541",
+  "generated": "2026-12-06",
+  "generator": "build.py (+raw/*)",
+  "weights": {
+   "note": "3 — уникальный признак; 2 — вероятный; 1 — многозначный (учитывать только в связке); 0 — выключено (не подтверждено); отрицательные — исключения",
+   "threshold_default": 3
+  },
+  "name_forms": "name — нормализованное (lowercase, ё→е, аббревиатуры раскрыты); variants — альтернативные формы (в т.ч. сокращения: ул., пр-т, пр-кт, пер., туп., пр., ш., пл., б-р)",
+  "caveats": [
+   "Адреса/названия из агрегаторов (gosregion, goodschools, spravochnika и др.) не датированы",
+   "adm-pushkino.ru, kracik.ru, library.krasno.ru отдавали боту антибот-ответ/ошибку — данные с них взяты из поисковых выдержек и зеркал (см. sources.md)",
+   "OSM-имена улиц без второго источника помечены «только OSM»"
+  ]
+ },
+ "town_names": [
+  {
+   "name": "красноармейск",
+   "variants": [
+    "г красноармейск",
+    "город красноармейск",
+    "красноармейска",
+    "красноармейске",
+    "красноармейском",
+    "красноармейску"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://www.openstreetmap.org/way/157532237"
+   ],
+   "weight": 2,
+   "note": "голое название города — многозначно (Саратовская обл., ДНР и др.) → вес 2; с контекстом ниже — 5",
+   "kind": "town",
+   "bare_weight": 2
+  },
+  {
+   "name": "красноармейск московская область",
+   "variants": [
+    "красноармейск 37 км от мкад",
+    "красноармейск г о пушкинский",
+    "красноармейск городской округ пушкинский",
+    "красноармейск мо",
+    "красноармейск мос обл",
+    "красноармейск моск обл",
+    "красноармейск подмосковье",
+    "красноармейск пушкино",
+    "красноармейск пушкинский городской округ",
+    "красноармейск пушкинский округ",
+    "красноармейска московской области",
+    "красноармейска подмосковье",
+    "красноармейске мо",
+    "красноармейске московской области",
+    "красноармейске подмосковье",
+    "подмосковный красноармейск"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 5,
+   "note": "город в Пушкинском г.о., на р. Воре, 37 км к СВ от МКАД",
+   "kind": "town_context"
+  }
+ ],
+ "streets": [
+  {
+   "name": "проспект испытателей",
+   "variants": [
+    "испытателей проспект"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/58756283",
+    "https://historykrasno.ru/places/",
+    "https://gosregion.ru/orgs/view/3736",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/prospekt-ispitateley/"
+   ],
+   "weight": 3,
+   "note": "главная магистраль города (МФЦ, автовокзал, детская поликлиника, отдел архитектуры)",
+   "type": "проспект",
+   "core": "испытателей",
+   "osm_way_ids": [
+    58756283,
+    118988310,
+    157606770,
+    1340674242,
+    1340674243
+   ],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "проспект ленина",
+   "variants": [
+    "ленина проспект"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/157606774",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/prospekt-lenina/"
+   ],
+   "weight": 1,
+   "note": "первая улица посёлка (дома с 1934 г.); имя «Ленина» массовое",
+   "type": "проспект",
+   "core": "ленина",
+   "osm_way_ids": [
+    157606774,
+    191369860,
+    971984936
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица академика янгеля",
+   "variants": [
+    "академика янгеля улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/143866056",
+    "http://krasnogdk.ru/address",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-akademika-yangelya/"
+   ],
+   "weight": 3,
+   "note": "ГДК — ул. Академика Янгеля, 33; Янгель начинал работу на фабрике КРАФ",
+   "type": "улица",
+   "core": "академика янгеля",
+   "osm_way_ids": [
+    143866056,
+    240921998,
+    1058342634,
+    1058342635,
+    1276242135,
+    1294870704
+   ],
+   "ambiguous": false,
+   "bare_weight": 2,
+   "bare_variants": [
+    "академика янгеля"
+   ]
+  },
+  {
+   "name": "улица чкалова",
+   "variants": [
+    "чкалова улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/168904978",
+    "http://library.krasno.ru/Pages/Kraevedenie/Alleika.htm",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-chkalova/"
+   ],
+   "weight": 1,
+   "note": "бывшая «Аллейка»; здесь администрация (д. 25), Московские ворота, УК «Вектор» (д. 14)",
+   "type": "улица",
+   "core": "чкалова",
+   "osm_way_ids": [
+    168904978,
+    240920704
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица свердлова",
+   "variants": [
+    "свердлова улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/48901186",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-sverdlova/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "свердлова",
+   "osm_way_ids": [
+    48901186,
+    394642962,
+    1301644994
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "улица новая жизнь",
+   "variants": [
+    "новая жизнь улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116342551",
+    "https://historykrasno.ru/places/",
+    "https://goodschools.ru/mo/shkola/ogrn-1035007550808/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-novaya-zhizn/"
+   ],
+   "weight": 3,
+   "note": "ЦО №1 — ул. Новая Жизнь, 1А; OSM-имя «улица Новая Жизнь»",
+   "type": "улица",
+   "core": "новая жизнь",
+   "osm_way_ids": [
+    116342551,
+    395253428
+   ],
+   "ambiguous": false,
+   "bare_weight": 1,
+   "bare_variants": [
+    "новая жизнь"
+   ]
+  },
+  {
+   "name": "улица морозова",
+   "variants": [
+    "морозова улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/#map=16/56.1117/38.1404 (addr:street в зданиях внутри полигона города)",
+    "https://historykrasno.ru/places/",
+    "https://t.me/kraftyou/52621",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-morozova/"
+   ],
+   "weight": 2,
+   "note": "в OSM только в addr:street зданий (17 шт.), как way не размечена; название присвоено в 1968 г.",
+   "type": "улица",
+   "core": "морозова",
+   "osm_way_ids": [],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "краснофлотская улица",
+   "variants": [
+    "улица краснофлотская"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/100796496",
+    "https://historykrasno.ru/places/",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/krasnoflotskaya-ulica/"
+   ],
+   "weight": 2,
+   "note": "«Краснофлотский» — прежнее имя посёлка (до 1929); одноимённые улицы есть и вне города",
+   "type": "улица",
+   "core": "краснофлотская",
+   "osm_way_ids": [
+    100796496
+   ],
+   "ambiguous": false,
+   "bare_weight": 1,
+   "bare_variants": [
+    "краснофлотская"
+   ]
+  },
+  {
+   "name": "улица лермонтова",
+   "variants": [
+    "лермонтова улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/766561621",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-lermontova/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "лермонтова",
+   "osm_way_ids": [
+    766561621
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "заречный тупик",
+   "variants": [
+    "тупик заречный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/48901188",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zarechniy-tupik/"
+   ],
+   "weight": 2,
+   "note": "южная часть, у реки Вори (плотина)",
+   "type": "тупик",
+   "core": "заречный",
+   "osm_way_ids": [
+    48901188,
+    394642961
+   ],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "дачная улица",
+   "variants": [
+    "улица дачная"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/58756269",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/dachnaya-ulica/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "дачная",
+   "osm_way_ids": [
+    58756269,
+    370715672
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "комсомольская улица",
+   "variants": [
+    "улица комсомольская"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/61303191",
+    "https://historykrasno.ru/places/",
+    "https://goodschools.ru/mo/shkola/ogrn-1025004918938/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/komsomolskaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "ЦО №2 / школа №3 — Комсомольская, 3; ДК им. Ленина — Комсомольская, 5А",
+   "type": "улица",
+   "core": "комсомольская",
+   "osm_way_ids": [
+    61303191,
+    191369853
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица горького",
+   "variants": [
+    "горького улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/61303206",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-gorkogo/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "горького",
+   "osm_way_ids": [
+    61303206
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "пионерская улица",
+   "variants": [
+    "улица пионерская"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116339639",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/pionerskaya-ulica/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "пионерская",
+   "osm_way_ids": [
+    116339639
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "улица строителей",
+   "variants": [
+    "строителей улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/61303221",
+    "https://historykrasno.ru/places/",
+    "https://regions.ru/pushkino/obshchestvo/podrostki-okruga-srazyatsya-v-nastolnye-i-intellektualnye-igry",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-stroiteley/"
+   ],
+   "weight": 1,
+   "note": "молодёжный центр «Точка притяжения» — ул. Строителей, 7",
+   "type": "улица",
+   "core": "строителей",
+   "osm_way_ids": [
+    61303221
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица гагарина",
+   "variants": [
+    "гагарина улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116339965",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-gagarina/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "гагарина",
+   "osm_way_ids": [
+    116339965
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "спортивная улица",
+   "variants": [
+    "улица спортивная"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/61303195",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/sportivnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "гостиница КНИИМ — Спортивная, 4",
+   "type": "улица",
+   "core": "спортивная",
+   "osm_way_ids": [
+    61303195,
+    191369857,
+    1563680173,
+    1563680174,
+    1563680175,
+    1563680180
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "трудовая улица",
+   "variants": [
+    "улица трудовая"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/58756271",
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/trudovaya-ulica/"
+   ],
+   "weight": 1,
+   "type": "улица",
+   "core": "трудовая",
+   "osm_way_ids": [
+    58756271
+   ],
+   "ambiguous": true,
+   "bare_weight": 0,
+   "note": ""
+  },
+  {
+   "name": "бульвар зубова",
+   "variants": [
+    "зубова бульвар"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/58756272",
+    "https://t.me/kraftyou/53467",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/bulvar-zubova/"
+   ],
+   "weight": 3,
+   "note": "вход в лесопарк «Банный лес» со стороны бульвара Зубова",
+   "type": "бульвар",
+   "core": "зубова",
+   "osm_way_ids": [
+    58756272,
+    191369859
+   ],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица белинского",
+   "variants": [
+    "белинского улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/128419232",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-belinskogo/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru (11 addr), ",
+   "type": "улица",
+   "core": "белинского",
+   "osm_way_ids": [
+    128419232
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица тимирязева",
+   "variants": [
+    "тимирязева улица"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/122384321",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-timiryazeva/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "тимирязева",
+   "osm_way_ids": [
+    122384321,
+    370715673
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "школьная улица",
+   "variants": [
+    "улица школьная"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/143866636",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/shkolnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "школьная",
+   "osm_way_ids": [
+    143866636
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "школьный тупик",
+   "variants": [
+    "тупик школьный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/122781413"
+   ],
+   "weight": 1,
+   "note": "в OSM есть «Школьный тупик»; на mapdata.ru вместо него указан «Школьный проезд» (добавлен отдельно). Только OSM, на mapdata.ru страницы нет",
+   "type": "тупик",
+   "core": "школьный",
+   "osm_way_ids": [
+    122781413
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "садовая улица",
+   "variants": [
+    "улица садовая"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116340144",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/sadovaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "садовая",
+   "osm_way_ids": [
+    116340144
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "зеленая улица",
+   "variants": [
+    "улица зеленая"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116340145",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zelenaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "зеленая",
+   "osm_way_ids": [
+    116340145
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "западная улица",
+   "variants": [
+    "улица западная"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/122781411",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zapadnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "западная",
+   "osm_way_ids": [
+    122781411
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "клубная улица",
+   "variants": [
+    "улица клубная"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116342731",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/klubnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "улица",
+   "core": "клубная",
+   "osm_way_ids": [
+    116342731
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица 1 парковая",
+   "variants": [
+    "1 парковая",
+    "1 парковая улица",
+    "парковая улица 1",
+    "первая парковая",
+    "первая парковая улица",
+    "улица первая парковая"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/1289762005",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/1-aya-parkovaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru («1-ая Парковая улица»)",
+   "type": "улица",
+   "core": "1 парковая",
+   "osm_way_ids": [
+    1289762005
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица 2 парковая",
+   "variants": [
+    "2 парковая",
+    "2 парковая улица",
+    "вторая парковая",
+    "вторая парковая улица",
+    "парковая улица 2",
+    "улица вторая парковая"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/143866111",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/2-aya-parkovaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru («2-ая Парковая улица»)",
+   "type": "улица",
+   "core": "2 парковая",
+   "osm_way_ids": [
+    143866111
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "красноворенская улица",
+   "variants": [
+    "красноворинская улица",
+    "улица красноворенская",
+    "улица красноворинская"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116342730",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/krasnovorenskaya-ulica/"
+   ],
+   "weight": 3,
+   "note": "OSM + mapdata.ru. Канон — «Красноворенская/ий» (mapdata.ru; этимологически от р. Воря). В OSM улица и тупик написаны через «и» («Красноворинская», «Красноворинский»), проезд — через «е». Обе формы хранятся как варианты; официальный реестр улиц не сверялся (adm-pushkino.ru недоступен).",
+   "type": "улица",
+   "core": "красноворенская",
+   "osm_way_ids": [
+    116342730
+   ],
+   "ambiguous": false,
+   "bare_weight": 2,
+   "bare_variants": [
+    "красноворенская",
+    "красноворинская"
+   ]
+  },
+  {
+   "name": "красноворенский тупик",
+   "variants": [
+    "красноворинский тупик",
+    "тупик красноворенский",
+    "тупик красноворинский"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116342994",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/krasnovorenskiy-tupik/"
+   ],
+   "weight": 3,
+   "note": "OSM + mapdata.ru. Канон — «Красноворенская/ий» (mapdata.ru; этимологически от р. Воря). В OSM улица и тупик написаны через «и» («Красноворинская», «Красноворинский»), проезд — через «е». Обе формы хранятся как варианты; официальный реестр улиц не сверялся (adm-pushkino.ru недоступен).",
+   "type": "тупик",
+   "core": "красноворенский",
+   "osm_way_ids": [
+    116342994
+   ],
+   "ambiguous": false,
+   "bare_weight": 2,
+   "bare_variants": [
+    "красноворенский",
+    "красноворинский"
+   ]
+  },
+  {
+   "name": "красноворенский проезд",
+   "variants": [
+    "красноворенский проспект",
+    "красноворинский проезд",
+    "проезд красноворенский",
+    "проезд красноворинский",
+    "проспект красноворенский"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/1289762006",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/krasnovorenskiy-proezd/"
+   ],
+   "weight": 3,
+   "note": "OSM + mapdata.ru. Канон — «Красноворенская/ий» (mapdata.ru; этимологически от р. Воря). В OSM улица и тупик написаны через «и» («Красноворинская», «Красноворинский»), проезд — через «е». Обе формы хранятся как варианты; официальный реестр улиц не сверялся (adm-pushkino.ru недоступен).",
+   "type": "проезд",
+   "core": "красноворенский",
+   "osm_way_ids": [
+    1289762006
+   ],
+   "ambiguous": false,
+   "bare_weight": 2,
+   "bare_variants": [
+    "красноворенский",
+    "красноворинский"
+   ]
+  },
+  {
+   "name": "гранитный проезд",
+   "variants": [
+    "гранитный проспект",
+    "проезд гранитный",
+    "проспект гранитный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/123201284",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/granitniy-proezd/"
+   ],
+   "weight": 2,
+   "note": "OSM: «Империя» (ресторан) — Гранитный проезд, 1; OSM + mapdata.ru",
+   "type": "проезд",
+   "core": "гранитный",
+   "osm_way_ids": [
+    123201284,
+    143866421
+   ],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "привокзальный проезд",
+   "variants": [
+    "привокзальный проспект",
+    "проезд привокзальный",
+    "проспект привокзальный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/121794132",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/privokzalniy-proezd/"
+   ],
+   "weight": 2,
+   "note": "OSM + mapdata.ru; в окрестностях есть «Привокзальная улица»",
+   "type": "проезд",
+   "core": "привокзальный",
+   "osm_way_ids": [
+    121794132
+   ],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "южный проезд",
+   "variants": [
+    "проезд южный",
+    "проспект южный",
+    "южный проспект"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/121789375",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/yuzhniy-proezd/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "проезд",
+   "core": "южный",
+   "osm_way_ids": [
+    121789375
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "сосновый переулок",
+   "variants": [
+    "переулок сосновый"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/122384319",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/sosnoviy-pereulok/"
+   ],
+   "weight": 1,
+   "note": "OSM + mapdata.ru",
+   "type": "переулок",
+   "core": "сосновый",
+   "osm_way_ids": [
+    122384319
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "звездный тупик",
+   "variants": [
+    "тупик звездный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/143866673"
+   ],
+   "weight": 1,
+   "note": "только OSM; на mapdata.ru страницы нет",
+   "type": "тупик",
+   "core": "звездный",
+   "osm_way_ids": [
+    143866673
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "муромское шоссе",
+   "variants": [
+    "муромское ш",
+    "ш муромское",
+    "шоссе муромское"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/27864975",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/muromskoe-shosse/"
+   ],
+   "weight": 1,
+   "note": "от ист. села Муромцево; шоссе проходит и через соседние НП, поэтому вес 1 (не уникальный признак)",
+   "type": "шоссе",
+   "core": "муромское",
+   "osm_way_ids": [
+    27864975,
+    1315653544
+   ],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "боровой переулок",
+   "variants": [
+    "переулок боровой"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/#map=16/56.1117/38.1404 (addr:street в зданиях внутри полигона города)",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/borovoy-pereulok/"
+   ],
+   "weight": 1,
+   "note": "OSM (addr:street) + mapdata.ru",
+   "type": "переулок",
+   "core": "боровой",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "стадионная улица",
+   "variants": [
+    "улица стадионная"
+   ],
+   "sources": [
+    "https://historykrasno.ru/places/"
+   ],
+   "weight": 1,
+   "note": "упомянута в историческом разделе («Стадион Зенит и Стадионная улица»); в OSM внутри города и на mapdata.ru не найдена",
+   "type": "улица",
+   "core": "стадионная",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица ватутина",
+   "variants": [
+    "ватутина улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-vatutina/"
+   ],
+   "weight": 1,
+   "note": "ватутина — распространённое имя; mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "ватутина",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица ворошилова",
+   "variants": [
+    "ворошилова улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-voroshilova/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "ворошилова",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица гоголя",
+   "variants": [
+    "гоголя улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-gogolya/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты у южной кромки города (рядом с ул. Мичурина / Лобачевского)",
+   "type": "улица",
+   "core": "гоголя",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "железнодорожная улица",
+   "variants": [
+    "улица железнодорожная"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zheleznodorozhnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "железнодорожная",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "железнодорожный проезд",
+   "variants": [
+    "железнодорожный проспект",
+    "проезд железнодорожный",
+    "проспект железнодорожный"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zheleznodorozhniy-proezd/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "проезд",
+   "core": "железнодорожный",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "западный тупик",
+   "variants": [
+    "тупик западный"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/zapadniy-tupik/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "тупик",
+   "core": "западный",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица калинина",
+   "variants": [
+    "калинина улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-kalinina/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "калинина",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "лесная улица",
+   "variants": [
+    "улица лесная"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/lesnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "лесная",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица лесничество",
+   "variants": [
+    "лесничество улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-lesnichestvo/"
+   ],
+   "weight": 3,
+   "note": "mapdata.ru; имя сравнительно уникальное (юг города, у границы полигона OSM). Не путать с лесничеством как учреждением",
+   "type": "улица",
+   "core": "лесничество",
+   "osm_way_ids": [],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "лесной проезд",
+   "variants": [
+    "лесной проспект",
+    "проезд лесной",
+    "проспект лесной"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/lesnoy-proezd/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "проезд",
+   "core": "лесной",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица лобачевского",
+   "variants": [
+    "лобачевского улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-lobachevskogo/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты внутри/у кромки полигона OSM, в одной группе с ул. Мичурина (ранее относили к дер. Лепёшки по постам в «Крафте»)",
+   "type": "улица",
+   "core": "лобачевского",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "луговая улица",
+   "variants": [
+    "улица луговая"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/lugovaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; внутри полигона OSM",
+   "type": "улица",
+   "core": "луговая",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица маяковского",
+   "variants": [
+    "маяковского улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-mayakovskogo/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "маяковского",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица мичурина",
+   "variants": [
+    "мичурина улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-michurina/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; у южной кромки полигона OSM, в группе с ул. Лобачевского / Пушкина. В «Крафте» упоминается вместе с Первомайской и Барково",
+   "type": "улица",
+   "core": "мичурина",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица некрасова",
+   "variants": [
+    "некрасова улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-nekrasova/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "некрасова",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "первомайская улица",
+   "variants": [
+    "улица первомайская"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/pervomayskaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный). В «Крафте» (23.09.2026) — «от улицы Академика Янгеля» / «со стороны Барково».",
+   "type": "улица",
+   "core": "первомайская",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "победы площадь",
+   "variants": [
+    "площадь победы"
+   ],
+   "sources": [
+    "https://historykrasno.ru/places/",
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ploschad-pobedi/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru + historykrasno.ru («Площадь Победы», южная часть). Имя очень распространённое",
+   "type": "площадь",
+   "core": "победы",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "полевая улица",
+   "variants": [
+    "улица полевая"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/polevaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; у южной кромки полигона OSM",
+   "type": "улица",
+   "core": "полевая",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "приовражная улица",
+   "variants": [
+    "улица приовражная"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/priovrazhnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "улица",
+   "core": "приовражная",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица пушкина",
+   "variants": [
+    "пушкина улица"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-pushkina/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; у южной кромки (рядом с Мичурина). «Пушкина» есть почти в каждом городе",
+   "type": "улица",
+   "core": "пушкина",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "речная улица",
+   "variants": [
+    "улица речная"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/rechnaya-ulica/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; внутри полигона OSM (юг, у Вори)",
+   "type": "улица",
+   "core": "речная",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "школьный проезд",
+   "variants": [
+    "проезд школьный",
+    "проспект школьный",
+    "школьный проспект"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/shkolniy-proezd/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru (отдельно от «Школьного тупика» в OSM); в OSM встречался как addr:street",
+   "type": "проезд",
+   "core": "школьный",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "улица трудовой поселок",
+   "variants": [
+    "трудовой поселок улица",
+    "улица трудопоселок"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/ulica-trudovoy-poselok/"
+   ],
+   "weight": 3,
+   "note": "mapdata.ru; координаты внутри города (рядом с Красноворенским проездом). Не путать с ул. Трудопосёлок в с. Царёво (загородный отель «Ателика»)",
+   "type": "улица",
+   "core": "трудовой поселок",
+   "osm_way_ids": [],
+   "ambiguous": false,
+   "bare_weight": 0
+  },
+  {
+   "name": "переулок 1 лесной",
+   "variants": [
+    "1 лесной",
+    "1 лесной переулок",
+    "лесной переулок 1",
+    "первый лесной",
+    "первый лесной переулок",
+    "переулок первый лесной"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/1-iy-lesnoy-pereulok/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "переулок",
+   "core": "1 лесной",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "переулок 2 лесной",
+   "variants": [
+    "2 лесной",
+    "2 лесной переулок",
+    "второй лесной",
+    "второй лесной переулок",
+    "лесной переулок 2",
+    "переулок второй лесной"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/2-oy-lesnoy-pereulok/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "переулок",
+   "core": "2 лесной",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "переулок 3 лесной",
+   "variants": [
+    "3 лесной",
+    "3 лесной переулок",
+    "лесной переулок 3",
+    "переулок третий лесной",
+    "третий лесной",
+    "третий лесной переулок"
+   ],
+   "sources": [
+    "https://mapdata.ru/moskovskaya-oblast/krasnoarmeysk/3-iy-lesnoy-pereulok/"
+   ],
+   "weight": 1,
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный).",
+   "type": "переулок",
+   "core": "3 лесной",
+   "osm_way_ids": [],
+   "ambiguous": true,
+   "bare_weight": 0
+  },
+  {
+   "name": "красноармейское шоссе",
+   "variants": [],
+   "sources": [
+    "http://library.krasno.ru/Pages/Kraevedenie/Alleika.htm",
+    "https://riamo.ru/articles/istorii/progulka-po-krasnoarmejsku-legendy-i-prizraki-krasnogo-goroda-xl/"
+   ],
+   "weight": 2,
+   "note": "трасса Пушкино — Красноармейск (проложена в 1888 г., см. дату на воротах); в тексте встречается и как «Красноармейское шоссе у д. Лепёшки»",
+   "type": "шоссе",
+   "core": "красноармейское",
+   "ambiguous": false,
+   "bare_weight": 0
+  }
+ ],
+ "districts": [
+  {
+   "name": "микрорайон северный",
+   "variants": [
+    "м н северный",
+    "северный микрорайон"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/9144683336",
+    "https://historykrasno.ru/places/sever/",
+    "https://msch154.ru/kontakty/"
+   ],
+   "weight": 2,
+   "note": "МСЧ-154 — мкр. Северный, 1а; бывший «Красный посёлок» (1920-е); гимназия №6 и д/с «Белочка», «Родничок» — тут же",
+   "kind": "microdistrict"
+  },
+  {
+   "name": "полигон",
+   "variants": [
+    "жители полигона",
+    "на полигоне",
+    "полигон красноармейск",
+    "поселок полигона",
+    "район полигона"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://t.me/kraftyou/53270",
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 1,
+   "note": "разговорное название северной части (посёлок Софринского полигона/НИИ «Геодезия»). Слово «полигон» очень многозначно → низкий вес",
+   "kind": "colloquial",
+   "ambiguous": true
+  },
+  {
+   "name": "фабрика",
+   "variants": [
+    "район фабрики",
+    "фабричная часть",
+    "южная часть города"
+   ],
+   "sources": [
+    "https://historykrasno.ru/places/",
+    "https://t.me/kraftyou/53270"
+   ],
+   "weight": 1,
+   "note": "разговорное название южной части (посёлок фабрики КРАФ), противопоставляется «Полигону»; многозначно → низкий вес",
+   "kind": "colloquial",
+   "ambiguous": true
+  },
+  {
+   "name": "низочек",
+   "variants": [
+    "бывшая улица бережная",
+    "низок",
+    "улица бережная"
+   ],
+   "sources": [
+    "https://historykrasno.ru/places/nizok/"
+   ],
+   "weight": 2,
+   "note": "бывшая улица Бережная, северная часть города",
+   "kind": "microdistrict"
+  },
+  {
+   "name": "балсуниха",
+   "variants": [
+    "балсунихе",
+    "дп балсуниха",
+    "на балсунихе"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/121364400",
+    "https://t.me/kraftyou/53568"
+   ],
+   "weight": 2,
+   "note": "дачный посёлок «Балсуниха» (OSM: allotments, внутри полигона города), остановка «Балсуниха» маршрута 317; жители используют как район",
+   "kind": "microdistrict"
+  },
+  {
+   "name": "заречье",
+   "variants": [
+    "заречье красноармейск"
+   ],
+   "sources": [
+    "https://historykrasno.ru/places/"
+   ],
+   "weight": 1,
+   "note": "ПОЛЬЗОВАТЕЛЬ указал «Заречье»: самостоятельный микрорайон с таким названием в источниках НЕ найден; подтверждён только «Заречный тупик» (южная часть, у Вори). Название «Заречье» — массовое → низкий вес, включено по запросу заказчика",
+   "kind": "user_provided_unverified",
+   "ambiguous": true
+  },
+  {
+   "name": "поселок укс",
+   "variants": [
+    "остановка укс",
+    "пос укс",
+    "укса"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3677261336",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 2,
+   "note": "остановка «пос. УКС» / «УКСа»",
+   "kind": "microdistrict"
+  },
+  {
+   "name": "муромцево",
+   "variants": [
+    "муромцевские ворота",
+    "село муромцево"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "http://library.krasno.ru/Pages/Kraevedenie/Voznesenka19.htm"
+   ],
+   "weight": 1,
+   "note": "историческое село (до 1928 г.), на территории полигона церковь Николая Чудотворца в Муромцеве; Муромцево — топоним, встречается и в других регионах",
+   "kind": "historical",
+   "ambiguous": true
+  }
+ ],
+ "objects": [
+  {
+   "name": "московские ворота вознесенской мануфактуры",
+   "variants": [
+    "арка 1878",
+    "ворота вознесенской мануфактуры",
+    "кирпичная арка фабрики",
+    "красные ворота",
+    "красные ворота вознесенской мануфактуры",
+    "красные ворота красноармейск",
+    "московские ворота красноармейск",
+    "московские красные ворота"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "http://library.krasno.ru/Pages/Kraevedenie/Alleika.htm",
+    "https://riamo.ru/articles/istorii/progulka-po-krasnoarmejsku-legendy-i-prizraki-krasnogo-goroda-xl/",
+    "https://www.openstreetmap.org/node/1373837098"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО: кирпичная арка южного въезда на территорию Вознесенской мануфактуры, вензель «В.М.», даты 1878 (год образования Товарищества; снаружи) и 1888 (дорога/шоссе до Пушкино; изнутри). Изображены на гербе города. Второе имя — «Красные ворота». Голое «красные ворота» — метро и ТЦ в Москве → у голого варианта вес 1",
+   "kind": "landmark",
+   "status": "confirmed",
+   "address": "начало ул. Чкалова",
+   "bare_weights": {
+    "красные ворота": 1
+   }
+  },
+  {
+   "name": "вознесенская мануфактура",
+   "variants": [
+    "вознесенская бумагопрядильная фабрика",
+    "вознесенская фабрика",
+    "красноармейская прядильно ткацкая фабрика",
+    "краф",
+    "текстильная фабрика имени красной армии и флота",
+    "товарищество вознесенской мануфактуры",
+    "фабрика краф"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "http://library.krasno.ru/Pages/Kraevedenie/Voznesenka19.htm",
+    "https://t.me/kraftyou/50018",
+    "https://www.openstreetmap.org/relation/5921784"
+   ],
+   "weight": 3,
+   "note": "основана в 1834 г. (бумагопрядильная фабрика), после 1917 — «Текстильная фабрика им. Красной Армии и Флота» (КРАФ), ликвидирована в 2014 г.",
+   "kind": "landmark",
+   "status": "confirmed",
+   "bare_weights": {
+    "краф": 2
+   }
+  },
+  {
+   "name": "дом миндера",
+   "variants": [
+    "миндерский дом",
+    "особняк миндера",
+    "усадьба миндера",
+    "усадьба управляющего вознесенской мануфактурой"
+   ],
+   "sources": [
+    "http://library.krasno.ru/Pages/Kraevedenie/Minders%20House.htm",
+    "https://historykrasno.ru/places/minder-house/",
+    "https://riamo.ru/articles/istorii/progulka-po-krasnoarmejsku-legendy-i-prizraki-krasnogo-goroda-xl/"
+   ],
+   "weight": 3,
+   "note": "дом управляющего Е. Ф. Миндера; сгорел 29–30.01.1996",
+   "kind": "landmark",
+   "status": "confirmed"
+  },
+  {
+   "name": "городской дворец культуры гдк дк им строгалина",
+   "variants": [
+    "гдк красноармейск",
+    "гдк красноармейска",
+    "городской дворец культуры красноармейск",
+    "дворец культуры им строгалина",
+    "дворец культуры красноармейска",
+    "дк им строгалина",
+    "дк имени строгалина",
+    "дк строгалина",
+    "дом культуры им в а строгалина",
+    "дом культуры строгалина",
+    "красноармейский гдк",
+    "мау красноармейский гдк",
+    "маук гдк",
+    "остановка дк им строгалина",
+    "центр культуры и досуга красноармейск"
+   ],
+   "sources": [
+    "http://krasnogdk.ru/o_kompanii",
+    "http://krasnogdk.ru/address",
+    "https://www.culture.ru/institutes/33061/krasnoarmeiskii-gorodskoi-dvorec-kultury",
+    "https://www.openstreetmap.org/node/3677252183"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО, УТОЧНЕНО: «ДК им. Строгалина» и «ГДК» — ОДНО учреждение. Клуб имени В. А. Строгалина (1925) → здание 1939 → «Дом культуры» (1988) → «Городской дворец культуры» (1995). Адрес: ул. Академика Янгеля, 33. Голое «ГДК» — аббревиатура многих городов → вес 1",
+   "kind": "culture",
+   "status": "confirmed",
+   "address": "ул. Академика Янгеля, 33",
+   "bare_weights": {
+    "гдк": 1
+   }
+  },
+  {
+   "name": "дом культуры имени ленина",
+   "variants": [
+    "дк им ленина",
+    "дк имени ленина",
+    "маук дк им в и ленина"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/118265834",
+    "https://historykrasno.ru/places/"
+   ],
+   "weight": 2,
+   "note": "отдельный (старый) ДК на Комсомольской, 5А; не путать с ГДК / ДК Строгалина",
+   "kind": "culture",
+   "status": "confirmed",
+   "address": "ул. Комсомольская, 5А"
+  },
+  {
+   "name": "молодежный центр точка притяжения",
+   "variants": [
+    "кмдц точка притяжения",
+    "мбу молодежный центр красноармейск",
+    "молодежный центр красноармейск",
+    "пушкинский комплексный молодежно досуговый центр",
+    "точка притяжения"
+   ],
+   "sources": [
+    "https://regions.ru/pushkino/obshchestvo/podrostki-okruga-srazyatsya-v-nastolnye-i-intellektualnye-igry",
+    "https://rubrikator.org/russia/krasnoarmeysk/molodezhnyi-centr-gorodskogo-okruga"
+   ],
+   "weight": 3,
+   "note": "УТОЧНЕНО: сейчас в Красноармейске — площадка Пушкинского КМДЦ «Точка притяжения», ул. Строителей, 7 (regions.ru, 24.02.2025). Старый «Молодёжный центр г.о. Красноармейск» (МБУ МЦ, ИНН 5038131210) указан по адресу пр-т Испытателей, 16 (каталог rubrikator, без даты) — вероятно, исторический адрес. Адрес в запросе заказчика не указан",
+   "kind": "youth",
+   "status": "confirmed_with_discrepancy",
+   "address": "ул. Строителей, 7 (устар.: пр-т Испытателей, 16)"
+  },
+  {
+   "name": "лесопарк банный лес",
+   "variants": [
+    "банного леса",
+    "банном лесу",
+    "банный лес",
+    "в банном лесу"
+   ],
+   "sources": [
+    "https://regions.ru/pushkino/blagoustroystvo/skeyt-park-velodorozhki-i-vorkaut-zona-v-krasnoarmeyske-otkryli-obnovlennyy-lesopark-bannyy-les",
+    "https://5verst.ru/banniyles/",
+    "https://t.me/kraftyou/53467"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО: лесопарк 27,3 га, благоустроен и открыт 07.10.2025 (скейт-парк, велодорожки, воркаут, лыжные трассы, забег 5 вёрст); вход со стороны бульвара Зубова, ориентир — мкр. Северный",
+   "kind": "park",
+   "status": "confirmed",
+   "address": "бульвар Зубова / мкр. Северный"
+  },
+  {
+   "name": "река воря",
+   "variants": [
+    "на реке воре",
+    "река вори",
+    "река воря красноармейск",
+    "реке воре",
+    "реки вори",
+    "реку воре"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/116342540",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 2,
+   "note": "левый приток Клязьмы; город «расположен на реке Воре»; Воря — ещё и река ниже по течению в соседних районах",
+   "kind": "water",
+   "status": "confirmed"
+  },
+  {
+   "name": "набережная воры",
+   "variants": [
+    "набережная вори",
+    "набережная красноармейск",
+    "набережная реки воря"
+   ],
+   "sources": [],
+   "weight": 0,
+   "note": "НЕ ПОДТВЕРЖДЕНО: формального объекта/адреса «Набережная Воры» в Красноармейске не найдено (ни в OSM, ни в новостях); проекта благоустройства набережной нет. Найдены только: уборка берега у ул. Гагарина (бывший пляж), деревянный мост у ул. Чкалова, 25. Вес 0 = выключено, оставлено по запросу заказчика",
+   "kind": "water",
+   "status": "unverified"
+  },
+  {
+   "name": "администрация территориальное управление красноармейск",
+   "variants": [
+    "администрация городского округа красноармейск",
+    "администрация красноармейска",
+    "городской совет красноармейск",
+    "горсовет красноармейск",
+    "здание администрации красноармейск",
+    "остановка горсовет",
+    "тер управление красноармейск",
+    "территориальное управление красноармейск",
+    "улица чкалова 25",
+    "улица чкалова д 25",
+    "чкалова 25"
+   ],
+   "sources": [
+    "http://library.krasno.ru/Pages/Kraevedenie/Alleika.htm",
+    "https://www.gosregion.ru/orgs/view/26",
+    "https://2gis.ru/krasnoarmejsk-moscow-region/firm/4504127908639681"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО: ул. Чкалова, д. 25 («Английский дом» 1880-х, ныне администрация и Горсовет). Нюанс: самостоятельная «Администрация г.о. Красноармейск» упразднена в 2020–2021 (вошла в г.о. Пушкинский); сейчас здесь территориальное подразделение администрации Пушкинского округа/уполномоченный главы. Сайт adm-pushkino.ru закрыт антибот-защитой — актуальное название подразделения с него не получено",
+   "kind": "government",
+   "status": "confirmed",
+   "address": "ул. Чкалова, 25",
+   "postcode": "141290",
+   "bare_weights": {
+    "чкалова 25": 1,
+    "улица чкалова 25": 1,
+    "улица чкалова д 25": 1
+   }
+  },
+  {
+   "name": "мфц красноармейск",
+   "variants": [
+    "мфц испытателей 7",
+    "мфц мои документы красноармейск",
+    "мфц на испытателей",
+    "мфц проспект испытателей 7",
+    "отделение мфц красноармейск",
+    "проспект испытателей 7",
+    "проспект испытателей д 7"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3736",
+    "https://amoskva.com/organ/mfc-mo/krasnoarmejsk",
+    "https://t.me/kraftyou/53594"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО: пр-т Испытателей, 7 (индекс 141292). Упоминается 05.12.2026 («поворот к МФЦ на Испытателей, 7»). Организационно — бывш. МАУ «МФЦ г.о. Красноармейск», сейчас отделение МФЦ г.о. Пушкинский",
+   "kind": "government",
+   "status": "confirmed",
+   "address": "пр-т Испытателей, 7",
+   "postcode": "141292"
+  },
+  {
+   "name": "мсч 154 фмба поликлиника и стационар",
+   "variants": [
+    "медико санитарная часть 154",
+    "медсанчасти",
+    "медсанчасть 154",
+    "медсанчасть красноармейск",
+    "мсч 154",
+    "мсч 154 фмба",
+    "мсч красноармейск",
+    "остановка медсанчасть",
+    "поворот на медсанчасть",
+    "фгбуз мсч 154"
+   ],
+   "sources": [
+    "https://msch154.ru/kontakty/",
+    "https://www.msch154.ru/o-msch-154/rukovoditel/",
+    "https://www.openstreetmap.org/way/766562337"
+   ],
+   "weight": 3,
+   "note": "ПОДТВЕРЖДЕНО: ФГБУЗ МСЧ №154 ФМБА России, мкр. Северный, д. 1а — единственное ЛПУ города (с 1991 г.); регистратура +7 (496) 538-25-07",
+   "kind": "health",
+   "status": "confirmed",
+   "address": "мкр. Северный, 1а",
+   "bare_weights": {
+    "медсанчасть": 1
+   }
+  },
+  {
+   "name": "детская поликлиника педиатрическое отделение мсч 154",
+   "variants": [
+    "детская поликлиника красноармейск",
+    "остановка детская поликлиника",
+    "педиатрическое отделение мсч 154"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/1031136245",
+    "https://2gis.ru/krasnoarmejsk-moscow-region/firm/70000001025168425"
+   ],
+   "weight": 2,
+   "note": "пр-т Испытателей, 3 (по 2ГИС); остановка «Детская поликлиника» есть в OSM и на маршруте 317",
+   "kind": "health",
+   "status": "confirmed",
+   "address": "пр-т Испытателей, 3"
+  },
+  {
+   "name": "центр образования 1",
+   "variants": [
+    "мбоу г красноармейск центр образования 1",
+    "центр образования 1 красноармейск",
+    "цо 1 красноармейск",
+    "школа 1 красноармейск",
+    "школа 4 красноармейск"
+   ],
+   "sources": [
+    "https://goodschools.ru/mo/shkola/ogrn-1035007550808/",
+    "https://t.me/alekseevaovadm"
+   ],
+   "weight": 3,
+   "note": "ул. Новая Жизнь, 1А (капремонт 2025–26, открыт после ремонта осенью 2026). Исторически школы №1 (Академика Янгеля, 31 в OSM) и №4 — по OSM",
+   "kind": "school",
+   "status": "confirmed",
+   "address": "ул. Новая Жизнь, 1А"
+  },
+  {
+   "name": "центр образования 2",
+   "variants": [
+    "мбоу г красноармейск центр образования 2",
+    "центр образования 2 красноармейск",
+    "цо 2 красноармейск",
+    "школа 2 красноармейск",
+    "школа 3 красноармейск"
+   ],
+   "sources": [
+    "https://goodschools.ru/mo/shkola/ogrn-1025004918938/",
+    "https://regions.ru/pushkino/obrazovanie/pochti-200-pervoklassnikov-vpervye-seli-za-party-v-krasnoarmejske",
+    "https://www.openstreetmap.org/way/547478350"
+   ],
+   "weight": 3,
+   "note": "три корпуса (корпус №2 — 1939 г., здание «советской неоклассики», где учился А. Легков); по агрегатору адрес Комсомольская, 3 (там же прежде школа №3)",
+   "kind": "school",
+   "status": "confirmed",
+   "address": "ул. Комсомольская, 3"
+  },
+  {
+   "name": "гимназия 6",
+   "variants": [
+    "гимназия 6 красноармейск",
+    "мбоу гимназия 6 красноармейск"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3423"
+   ],
+   "weight": 1,
+   "note": "мкр. Северный, 24; по реестру юрлицо присоединено 03.05.2023 (данные агрегаторов устарели)",
+   "kind": "school",
+   "status": "historical",
+   "ambiguous": true
+  },
+  {
+   "name": "школа пансион ноп центр",
+   "variants": [
+    "нoп центр",
+    "ноп центр красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/547478374",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 2,
+   "kind": "school",
+   "status": "confirmed"
+  },
+  {
+   "name": "школа искусств музыкальная школа красноармейска",
+   "variants": [
+    "детская музыкальная школа красноармейск",
+    "детская школа искусств красноармейск",
+    "красноармейская школа искусств",
+    "музыкальная школа красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/2656647738",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://t.me/kraftyou/53467"
+   ],
+   "weight": 2,
+   "note": "Комсомольская, 8 (музыкальная школа, OSM)",
+   "kind": "school",
+   "status": "confirmed"
+  },
+  {
+   "name": "детский сад березка",
+   "variants": [
+    "детский сад березка красноармейск",
+    "дс березка красноармейск",
+    "мбдоу 2 березка"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3415",
+    "https://vsadik.com/mo/places/32970"
+   ],
+   "weight": 2,
+   "note": "ул. Морозова, 15 (подтверждено vsadik.com; корпус Краснофлотская, 7А — по выдержке поиска); нумерация сада в источниках расходится (№1/№2)",
+   "kind": "kindergarten",
+   "status": "confirmed"
+  },
+  {
+   "name": "детский сад кораблик",
+   "variants": [
+    "детский сад кораблик красноармейск",
+    "дс кораблик красноармейск"
+   ],
+   "sources": [
+    "https://spravochnika.ru/org/id-2797580",
+    "https://www.openstreetmap.org/way/671052027"
+   ],
+   "weight": 2,
+   "note": "ул. Морозова, 13А",
+   "kind": "kindergarten",
+   "status": "confirmed"
+  },
+  {
+   "name": "детский сад светлячок",
+   "variants": [
+    "детский сад светлячок красноармейск",
+    "дс светлячок красноармейск",
+    "мбдоу 3 светлячок"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3416",
+    "https://www.openstreetmap.org/way/116342544"
+   ],
+   "weight": 2,
+   "note": "ул. Чкалова, 11",
+   "kind": "kindergarten",
+   "status": "confirmed"
+  },
+  {
+   "name": "детский сад родничок",
+   "variants": [
+    "детский сад родничок красноармейск",
+    "дс родничок красноармейск"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3417",
+    "https://historykrasno.ru/places/sever/"
+   ],
+   "weight": 2,
+   "note": "мкр. Северный, 36",
+   "kind": "kindergarten",
+   "status": "confirmed"
+  },
+  {
+   "name": "детский сад белочка",
+   "variants": [
+    "детский сад белочка красноармейск",
+    "дс белочка красноармейск"
+   ],
+   "sources": [
+    "https://gosregion.ru/orgs/view/3418",
+    "https://historykrasno.ru/places/sever/"
+   ],
+   "weight": 2,
+   "note": "мкр. Северный, 34",
+   "kind": "kindergarten",
+   "status": "confirmed"
+  },
+  {
+   "name": "красноармейская картинная галерея",
+   "variants": [
+    "картинная галерея красноармейска"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://www.openstreetmap.org/node/3670575655"
+   ],
+   "weight": 3,
+   "note": "с 1994 г.",
+   "kind": "culture",
+   "status": "confirmed"
+  },
+  {
+   "name": "автовокзал красноармейск",
+   "variants": [
+    "автовокзал красноармейска",
+    "автостанция красноармейск",
+    "автостанция пр испытателей 2а"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/100784524",
+    "https://rting.ru/krasnoarmejsk/co/krasnoarmejsk/1356974"
+   ],
+   "weight": 3,
+   "note": "пр-т Испытателей, 2А; рейсы 21, 43, 317",
+   "kind": "transport",
+   "status": "confirmed",
+   "address": "пр-т Испытателей, 2А"
+  },
+  {
+   "name": "железнодорожная станция красноармейск",
+   "variants": [
+    "ветка софрино красноармейск",
+    "жд станция красноармейск",
+    "платформа красноармейск",
+    "ст красноармейск",
+    "станция красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/8372575397",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 3,
+   "note": "тупиковая ветка Софрино — Красноармейск (1956–58); Wikidata Q14927513",
+   "kind": "transport",
+   "status": "confirmed"
+  },
+  {
+   "name": "вознесенский храм",
+   "variants": [
+    "вознесенский храм красноармейск",
+    "церковь вознесения господня красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/121794867",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 3,
+   "note": "Краснофлотская ул., 4 (деревянный)",
+   "kind": "religion",
+   "status": "confirmed",
+   "address": "ул. Краснофлотская, 4"
+  },
+  {
+   "name": "церковь александра невского",
+   "variants": [
+    "храм александра невского красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/1011377570"
+   ],
+   "weight": 2,
+   "note": "ул. Лермонтова, 24",
+   "kind": "religion",
+   "status": "confirmed"
+  },
+  {
+   "name": "нии геодезия",
+   "variants": [
+    "нии геодезии",
+    "остановка нии геодезии",
+    "софринский полигон",
+    "фкп нии геодезия"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/"
+   ],
+   "weight": 3,
+   "note": "ФКП «НИИ «Геодезия» — градообразующее предприятие, остановка маршрута 21 (ноябрь 2026); «Софринский полигон» — историческое имя",
+   "kind": "industry",
+   "status": "confirmed"
+  },
+  {
+   "name": "книим",
+   "variants": [
+    "ао книим",
+    "красноармейский научно исследовательский институт механизации"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://www.openstreetmap.org/way/116342557"
+   ],
+   "weight": 3,
+   "note": "Красноармейский НИИ механизации; гостиница АО КНИИМ — Спортивная, 4",
+   "kind": "industry",
+   "status": "confirmed"
+  },
+  {
+   "name": "вознесенский пищевой комбинат",
+   "variants": [],
+   "sources": [
+    "https://www.openstreetmap.org/way/1322972917",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 2,
+   "kind": "industry",
+   "status": "confirmed"
+  },
+  {
+   "name": "торговый центр красные ворота",
+   "variants": [
+    "тц красные ворота красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/766655915"
+   ],
+   "weight": 2,
+   "note": "ул. Академика Янгеля, 43 (не путать с метро «Красные ворота» в Москве)",
+   "kind": "retail",
+   "status": "confirmed",
+   "address": "ул. Академика Янгеля, 43"
+  },
+  {
+   "name": "торговый центр березка",
+   "variants": [
+    "тц березка красноармейск",
+    "тц березка северный 17"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/128444151",
+    "https://t.me/kraftyou/53404"
+   ],
+   "weight": 2,
+   "note": "мкр. Северный, 17",
+   "kind": "retail",
+   "status": "confirmed"
+  },
+  {
+   "name": "торговый центр олимп",
+   "variants": [
+    "тц олимп красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/118265832"
+   ],
+   "weight": 2,
+   "note": "пр-т Ленина, 19А",
+   "kind": "retail",
+   "status": "confirmed"
+  },
+  {
+   "name": "рынок красноармейск",
+   "variants": [
+    "красноармейск рынок",
+    "остановка рынок красноармейск",
+    "рынок красноармейска"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/1698553996",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 1,
+   "note": "конечная/остановка «Красноармейск – Рынок»",
+   "kind": "retail",
+   "status": "confirmed",
+   "ambiguous": true
+  },
+  {
+   "name": "красноармейский крафт",
+   "variants": [
+    "kraftyou",
+    "красноармейский краф",
+    "крафт красноармейск"
+   ],
+   "sources": [
+    "https://t.me/kraftyou",
+    "https://t.me/kraftyou/53594"
+   ],
+   "weight": 3,
+   "note": "местный Telegram-канал/интернет-журнал (с 2012), 18 тыс. подписчиков",
+   "kind": "media",
+   "status": "confirmed"
+  },
+  {
+   "name": "газета городок",
+   "variants": [
+    "газета городок красноармейск",
+    "городок красноармейск"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 2,
+   "note": "издаётся с 1995",
+   "kind": "media",
+   "status": "confirmed"
+  },
+  {
+   "name": "ук вектор",
+   "variants": [
+    "krasno vektor",
+    "вектор красноармейск",
+    "ооо ук вектор",
+    "управляющая компания вектор"
+   ],
+   "sources": [
+    "https://gkh.openaddress.ru/company/1135038002670-5038097801",
+    "https://t.me/kraftyou/52943"
+   ],
+   "weight": 2,
+   "note": "ООО «УК Вектор» (ИНН 5038097801), ул. Чкалова, 14; ~53 дома; 777-е место из 793 в рейтинге УК МО за III кв. 2026. Голое «Вектор» — многозначно (есть УК «Вектор Восток» в Омске — НЕ наша)",
+   "kind": "uk",
+   "status": "confirmed",
+   "address": "ул. Чкалова, 14"
+  },
+  {
+   "name": "ук мкд восток",
+   "variants": [
+    "ооо ук мкд восток",
+    "ук восток красноармейск"
+   ],
+   "sources": [
+    "https://flatinfo.ru/uk.html?id=4296",
+    "https://regoperatory.ru/uk-zhkh-krasnoarmeisk-2079/uk-vostok-is"
+   ],
+   "weight": 2,
+   "note": "обслуживает дома на пр-те Испытателей (№1,3,5,7,9,…), тел. 8 (496) 523-35-85; по агрегаторам (даты не указаны)",
+   "kind": "uk",
+   "status": "confirmed_aggregator"
+  },
+  {
+   "name": "муп пушкинские коммунальные системы пкс",
+   "variants": [
+    "муп пкс",
+    "муп пушкинские коммунальные системы",
+    "пушкинские коммунальные системы"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 1,
+   "note": "принимает водоснабжение/канализацию Красноармейска от ООО «ТВС» (передача — декабрь 2026); обслуживает весь округ → низкий вес",
+   "kind": "utility",
+   "status": "confirmed",
+   "ambiguous": true
+  },
+  {
+   "name": "ооо твс",
+   "variants": [
+    "твс красноармейск"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 2,
+   "note": "до передачи в МУП ПКС — частный оператор холодной воды и канализации Красноармейска (с 09.2020)",
+   "kind": "utility",
+   "status": "confirmed"
+  },
+  {
+   "name": "ооо термотрон",
+   "variants": [
+    "термотрон"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 2,
+   "note": "с 01.01.2026 тепло и горячая вода в Красноармейске (владелец с 08.2025 — «Теплоцентраль»)",
+   "kind": "utility",
+   "status": "confirmed"
+  },
+  {
+   "name": "ооо теплоцентраль",
+   "variants": [
+    "теплоцентраль красноармейск"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 2,
+   "note": "арендатор котельных с 2017",
+   "kind": "utility",
+   "status": "confirmed"
+  },
+  {
+   "name": "муп системы коммунальной инфраструктуры ски",
+   "variants": [
+    "муп ски",
+    "системы коммунальной инфраструктуры"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 2,
+   "note": "создано в 2009, банкрот с 2018",
+   "kind": "utility",
+   "status": "confirmed_historical"
+  },
+  {
+   "name": "ук максимум сервис",
+   "variants": [],
+   "sources": [
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 1,
+   "note": "упоминается в истории коммунальных долгов (2011–2012)",
+   "kind": "uk",
+   "status": "historical",
+   "ambiguous": true
+  },
+  {
+   "name": "кс городское хозяйство",
+   "variants": [
+    "коммунальная служба городское хозяйство"
+   ],
+   "sources": [
+    "https://riamo.ru/news/transport/kommunalnye-sluzhby-krasnoarmejska-usilili-rabotu-iz-za-snegopada/"
+   ],
+   "weight": 1,
+   "note": "окружная служба; начальник — С. Каптилкин; обслуживает весь округ",
+   "kind": "utility",
+   "status": "confirmed",
+   "ambiguous": true
+  }
+ ],
+ "people": [
+  {
+   "name": "максим валерьевич красноцветов",
+   "variants": [
+    "глава пушкинского округа красноцветов",
+    "красноцветов",
+    "красноцветов м в",
+    "м в красноцветов",
+    "максим красноцветов"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://regions.ru/pushkino/obshchestvo/v-pushkinskom-okruge-podveli-itogi-vyborov-v-mestnyj-sovet-deputatov",
+    "https://riamo.ru/news/transport/kommunalnye-sluzhby-krasnoarmejska-usilili-rabotu-iz-za-snegopada/",
+    "https://t.me/kraftyou/52621"
+   ],
+   "weight": 1,
+   "note": "руководит всем округом, не только городом → слабый признак; вес 1",
+   "role": "глава городского округа Пушкинский (в т.ч. Красноармейска)",
+   "as_of": "2026-12",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "ольга викторовна алексеева",
+   "variants": [
+    "алексеева о в",
+    "алексеева ольга викторовна",
+    "ольга алексеева",
+    "уполномоченная главы красноармейск",
+    "уполномоченный главы красноармейск",
+    "уполномоченный главы по красноармейску"
+   ],
+   "sources": [
+    "https://t.me/alekseevaovadm",
+    "https://youlang-av.webtm.ru/news/politika-vlast-gosudarstvo/184116/",
+    "https://t.me/kraftyou/53467",
+    "https://nbo-tv.ru/deputaty-dmitrij-kulkov-i-mihail-suharev-progolosovali-v-krasnoarmejske/"
+   ],
+   "weight": 2,
+   "note": "ПОДТВЕРЖДЕНО",
+   "role": "уполномоченный главы г.о. Пушкинский по г. Красноармейск (а также пос. Царевское, пос. Лесной); депутат Совета депутатов г.о. Пушкинский (округ №1, 6 911 голосов, ЕР)",
+   "as_of": "2026-12",
+   "status": "current"
+  },
+  {
+   "name": "дмитрий кульков",
+   "variants": [
+    "д е кульков",
+    "депутат кульков",
+    "дмитрий е кульков",
+    "кульков д е"
+   ],
+   "sources": [
+    "https://youlang-av.webtm.ru/news/politika-vlast-gosudarstvo/184116/",
+    "https://nbo-tv.ru/deputaty-dmitrij-kulkov-i-mihail-suharev-progolosovali-v-krasnoarmejske/",
+    "https://newsmosobl.ru/society/2026/09/18/79571.html"
+   ],
+   "weight": 2,
+   "role": "депутат Совета депутатов г.о. Пушкинский, избирательный округ №1 (Красноармейск), 7 704 голоса; голосовал на УИК №1149 в Красноармейском ГДК; отчество не установлено (инициалы «Д. Е.»)",
+   "as_of": "2026-09",
+   "status": "current"
+  },
+  {
+   "name": "михаил сухарев",
+   "variants": [
+    "депутат сухарев",
+    "м м сухарев",
+    "михаил м сухарев",
+    "сухарев м м"
+   ],
+   "sources": [
+    "https://youlang-av.webtm.ru/news/politika-vlast-gosudarstvo/184116/",
+    "https://nbo-tv.ru/deputaty-dmitrij-kulkov-i-mihail-suharev-progolosovali-v-krasnoarmejske/",
+    "https://newsmosobl.ru/society/2026/09/18/79571.html"
+   ],
+   "weight": 2,
+   "role": "депутат Совета депутатов г.о. Пушкинский, округ №1; голосовал на УИК №1149 в Красноармейске",
+   "as_of": "2026-09",
+   "status": "current"
+  },
+  {
+   "name": "александр брынцев",
+   "variants": [
+    "а е брынцев",
+    "александр е брынцев",
+    "брынцев а е"
+   ],
+   "sources": [
+    "https://youlang-av.webtm.ru/news/politika-vlast-gosudarstvo/184116/"
+   ],
+   "weight": 1,
+   "note": "связь именно с Красноармейском подтверждена только номером округа",
+   "role": "депутат Совета депутатов г.о. Пушкинский, округ №1 («Новые люди»), в составе 5-мандатного округа, включающего Красноармейск",
+   "as_of": "2026-09",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "михаил борзых",
+   "variants": [
+    "борзых м н",
+    "м н борзых",
+    "михаил н борзых"
+   ],
+   "sources": [
+    "https://youlang-av.webtm.ru/news/politika-vlast-gosudarstvo/184116/"
+   ],
+   "weight": 1,
+   "note": "то же ограничение, что у А. Брынцева",
+   "role": "депутат Совета депутатов г.о. Пушкинский, округ №1 («Зелёные»)",
+   "as_of": "2026-09",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "александр легков",
+   "variants": [
+    "легков александр",
+    "олимпийский чемпион легков"
+   ],
+   "sources": [
+    "https://regions.ru/pushkino/obrazovanie/pochti-200-pervoklassnikov-vpervye-seli-za-party-v-krasnoarmejske",
+    "https://t.me/alekseevaovadm"
+   ],
+   "weight": 1,
+   "note": "известный человек; упоминается далеко за пределами города → вес 1",
+   "role": "олимпийский чемпион по лыжным гонкам, депутат Мособлдумы; учился в школе Красноармейска (ЦО №2)",
+   "as_of": "2026-04",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "иван иванович богомолов",
+   "variants": [
+    "богомолов и и",
+    "главный врач мсч 154",
+    "и и богомолов",
+    "иван богомолов",
+    "начальник мсч 154"
+   ],
+   "sources": [
+    "https://www.msch154.ru/o-msch-154/rukovoditel/",
+    "https://t.me/kraftyou/52877"
+   ],
+   "weight": 2,
+   "role": "начальник (главный врач) ФГБУЗ МСЧ №154 ФМБА России",
+   "as_of": "2026",
+   "status": "current"
+  },
+  {
+   "name": "татьяна владимировна комарова",
+   "variants": [
+    "директор гдк комарова",
+    "комарова т в",
+    "т в комарова",
+    "татьяна комарова"
+   ],
+   "sources": [
+    "http://krasnogdk.ru/administracia"
+   ],
+   "weight": 2,
+   "note": "сайт krasnogdk.ru не датирует страницу; подтвердить перед использованием",
+   "role": "директор МАУК «Красноармейский ГДК»",
+   "as_of": "по сайту ГДК (дата страницы не указана)",
+   "status": "current"
+  },
+  {
+   "name": "лидия ивановна михайлова",
+   "variants": [
+    "л и михайлова",
+    "лидия михайлова",
+    "михайлова л и"
+   ],
+   "sources": [
+    "https://goodschools.ru/mo/shkola/ogrn-1035007550808/",
+    "https://checko.ru/company/mgkco1-1035007550808"
+   ],
+   "weight": 2,
+   "role": "директор МБОУ «Центр образования №1»",
+   "as_of": "с 2024-08-01 (по ЕГРЮЛ-агрегаторам)",
+   "status": "current"
+  },
+  {
+   "name": "елена владимировна горькая",
+   "variants": [
+    "горькая е в",
+    "е в горькая",
+    "елена горькая"
+   ],
+   "sources": [
+    "https://goodschools.ru/mo/shkola/ogrn-1025004918938/",
+    "https://regions.ru/pushkino/obrazovanie/pochti-200-pervoklassnikov-vpervye-seli-za-party-v-krasnoarmejske"
+   ],
+   "weight": 2,
+   "role": "директор МБОУ «Центр образования №2»",
+   "as_of": "2026-09-01 (регионы.ру: линейка 1 сентября)",
+   "status": "current"
+  },
+  {
+   "name": "станислав каптилкин",
+   "variants": [
+    "каптилкин с"
+   ],
+   "sources": [
+    "https://riamo.ru/news/transport/kommunalnye-sluzhby-krasnoarmejska-usilili-rabotu-iz-za-snegopada/"
+   ],
+   "weight": 1,
+   "role": "начальник коммунальной службы «Городское хозяйство» (г.о. Пушкинский)",
+   "as_of": "2026-12-04",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "андрей фрегатов",
+   "variants": [
+    "заместитель председателя общественной палаты фрегатов",
+    "фрегатов а"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/",
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-vyborov-v-pushkinskom-okruge/"
+   ],
+   "weight": 1,
+   "role": "заместитель председателя Общественной палаты г.о. Пушкинский; ведёт ежемесячный мониторинг автобусов в Красноармейске",
+   "as_of": "2026-12-04",
+   "status": "current",
+   "ambiguous": true
+  },
+  {
+   "name": "александр борисович федоров",
+   "variants": [
+    "а б федоров глава красноармейска",
+    "александр федоров глава красноармейска",
+    "федоров а б"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 1,
+   "note": "исторически",
+   "role": "бывший глава г.о. Красноармейск (избран в 08.2020, до объединения в 12.2020)",
+   "as_of": "2020",
+   "status": "historical",
+   "ambiguous": true
+  },
+  {
+   "name": "кирилл александрович тимашков",
+   "variants": [
+    "кирилл тимашков",
+    "тимашков к а"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 1,
+   "note": "исторически",
+   "role": "бывший глава г.о. Красноармейск (2018–2020)",
+   "as_of": "2020",
+   "status": "historical",
+   "ambiguous": true
+  },
+  {
+   "name": "александр иванович овчинников",
+   "variants": [
+    "александр овчинников",
+    "овчинников а и"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 1,
+   "note": "исторически",
+   "role": "бывший глава г.о. Красноармейск (2012–2017)",
+   "as_of": "2017",
+   "status": "historical",
+   "ambiguous": true
+  }
+ ],
+ "transport_routes": [
+  {
+   "name": "маршрут 21",
+   "variants": [
+    "21 автобус",
+    "21 маршрут",
+    "автобус 21",
+    "автобус 21 красноармейск",
+    "автобус номер 21",
+    "маршрут 21 красноармейск",
+    "маршрутка 21"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://regions.ru/pushkino/transport/dopolnitelnye-avtobusy-mogut-dobavit-na-problemnye-marshruty-v-krasnoarmeyske"
+   ],
+   "weight": 1,
+   "note": "ПОДТВЕРЖДЕНО (ноябрь 2026: 22 отменённых рейса); номер 21 есть в десятках городов → вес 1",
+   "route": "21",
+   "title": "Красноармейск — Пушкино (автостанция)",
+   "operator": "ГУП МО «Мострансавто»",
+   "status": "confirmed",
+   "ambiguous": true
+  },
+  {
+   "name": "маршрут 23",
+   "variants": [
+    "23 автобус",
+    "23 маршрут",
+    "автобус 23",
+    "автобус 23 красноармейск",
+    "маршрут 23 красноармейск",
+    "маршрутка 23"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 1,
+   "note": "ПОДТВЕРЖДЕНО (мониторинг палаты 11.2026)",
+   "route": "23",
+   "title": "Красноармейск — Ивантеевка (ст.)",
+   "operator": "ГУП МО «Мострансавто»",
+   "status": "confirmed",
+   "ambiguous": true
+  },
+  {
+   "name": "маршрут 43",
+   "variants": [
+    "43 автобус",
+    "43 маршрут",
+    "автобус 43",
+    "автобус 43 красноармейск",
+    "автобус 43 михайловское",
+    "маршрут 43 красноармейск",
+    "маршрутка 43"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://regions.ru/pushkino/transport/dopolnitelnye-avtobusy-mogut-dobavit-na-problemnye-marshruty-v-krasnoarmeyske"
+   ],
+   "weight": 1,
+   "note": "ПОДТВЕРЖДЕНО (обращений в 11.2026 не было)",
+   "route": "43",
+   "title": "Красноармейск — Путилово — Фёдоровское — Барково — Михайловское",
+   "operator": "ГУП МО «Мострансавто»",
+   "status": "confirmed",
+   "ambiguous": true
+  },
+  {
+   "name": "маршрут 317",
+   "variants": [
+    "317 автобус",
+    "317 маршрут",
+    "автобус 317",
+    "автобус 317 вднх",
+    "автобус 317 красноармейск",
+    "автобус вднх красноармейск",
+    "маршрут 317 красноармейск",
+    "маршрутка 317"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://www.openstreetmap.org/relation/2107516",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44",
+    "https://regions.ru/pushkino/transport/dopolnitelnye-avtobusy-mogut-dobavit-na-problemnye-marshruty-v-krasnoarmeyske",
+    "https://t.me/kraftyou/53575"
+   ],
+   "weight": 2,
+   "note": "ПОДТВЕРЖДЕНО; в OSM — relation 2107516/2107517; маршрут ходит ежедневно кроме сб, вс (protransport); номер 317 уникальнее → вес 2",
+   "route": "317",
+   "title": "Красноармейск — Москва (м. ВДНХ)",
+   "operator": "ГУП МО «Мострансавто»",
+   "status": "confirmed"
+  }
+ ],
+ "transport_stops": [
+  {
+   "name": "дк им строгалина",
+   "variants": [
+    "дк строгалина остановка",
+    "остановка дк им строгалина",
+    "остановка дк строгалина"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3677252183",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 3,
+   "note": "остановка 317 и др."
+  },
+  {
+   "name": "нии геодезия",
+   "variants": [
+    "остановка нии геодезии",
+    "остановка нии геодезия"
+   ],
+   "sources": [
+    "https://palata-pushkinskiy.ru/novosti/obshchestvennaya-palata-podvela-itogi-monitoringa-avtobusov-v-krasnoarmeyske-za/"
+   ],
+   "weight": 3,
+   "note": "остановка маршрута 21 (мониторинг 11.2026)"
+  },
+  {
+   "name": "микрорайон северный",
+   "variants": [
+    "остановка микрорайон северный"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3670573055"
+   ],
+   "weight": 3
+  },
+  {
+   "name": "поворот на медсанчасть",
+   "variants": [
+    "остановка по требованию медсанчасть",
+    "остановка поворот на медсанчасть"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3670576680",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 3
+  },
+  {
+   "name": "пос укс",
+   "variants": [
+    "остановка пос укс",
+    "остановка укс",
+    "остановка укса"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3677261336",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 3,
+   "note": "на маршруте 317 называется «УКСа»"
+  },
+  {
+   "name": "горсовет",
+   "variants": [
+    "остановка горсовет"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3677256268",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 1,
+   "note": "остановка у администрации (Чкалова, 25); название «Горсовет» встречается во многих городах",
+   "ambiguous": true
+  },
+  {
+   "name": "бани",
+   "variants": [
+    "остановка бани",
+    "остановка баня"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3670580630",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 1,
+   "note": "в OSM «Бани», на 317 — «Баня»; многозначно",
+   "ambiguous": true
+  },
+  {
+   "name": "детская поликлиника",
+   "variants": [
+    "остановка детская поликлиника"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3670584343",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 1,
+   "note": "многозначно",
+   "ambiguous": true
+  },
+  {
+   "name": "улица свердлова остановка",
+   "variants": [
+    "остановка улица свердлова"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/3670565618",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 1,
+   "note": "многозначно",
+   "ambiguous": true
+  },
+  {
+   "name": "красноармейск рынок",
+   "variants": [
+    "конечная красноармейск рынок",
+    "остановка красноармейск рынок",
+    "остановка рынок красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/node/765837720",
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 2,
+   "note": "конечная/начальная остановка маршрутов в сторону Пушкино и Москвы"
+  },
+  {
+   "name": "автовокзал красноармейск остановка",
+   "variants": [
+    "остановка автовокзал красноармейск",
+    "остановка автостанция красноармейск"
+   ],
+   "sources": [
+    "https://www.openstreetmap.org/way/100784524",
+    "https://rting.ru/krasnoarmejsk/co/krasnoarmejsk/1356974"
+   ],
+   "weight": 3
+  },
+  {
+   "name": "балсуниха остановка",
+   "variants": [
+    "остановка балсуниха"
+   ],
+   "sources": [
+    "https://protransport.msk.ru/mezhgor/krasnoarmeysk/moskva-m.-vdnh/info/317_24_f9799847t9860432_44"
+   ],
+   "weight": 2,
+   "note": "остановка 317 между ДК Строгалина и д. Лепёшки"
+  }
+ ],
+ "synonyms": [
+  {
+   "name": "красик",
+   "variants": [
+    "в красике",
+    "из красика",
+    "красика",
+    "красике",
+    "красиком",
+    "красику"
+   ],
+   "sources": [
+    "https://t.me/kraftyou/50608",
+    "https://t.me/kraftyou/50053",
+    "https://t.me/kraftyou/49453",
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область) (домен kracik.ru в карточке города)"
+   ],
+   "weight": 2,
+   "note": "ПОДТВЕРЖДЕНО употреблением: жители в Telegram «Красноармейский Крафт» (24.09.2026 «в Красике»; 09.09.2026 «Привет Красику»; 28.08.2026 «в Красик»); домен местного портала kracik.ru. «Красик» — ещё и фамилия/имя → вес 2, без связки с городом не используем как единственный признак",
+   "kind": "colloquial",
+   "status": "confirmed"
+  },
+  {
+   "name": "красноармеевцы",
+   "variants": [
+    "красноармеевец",
+    "красноармеевцам",
+    "красноармеевцев"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 2,
+   "note": "демоним по Wikipedia («красноарме́евцы, красноарме́евец»); не путать с «красноармейцы» (бойцы Красной Армии)",
+   "kind": "demonym",
+   "status": "confirmed"
+  },
+  {
+   "name": "крас",
+   "variants": [
+    "в крас",
+    "из крас"
+   ],
+   "sources": [],
+   "weight": 0,
+   "note": "НЕ ПОДТВЕРЖДЕНО: форма «крас» указана заказчиком, в источниках (Telegram «Красноармейский Крафт», Wikipedia, VK-паблики) не встречена; вес 0 = выключено",
+   "kind": "colloquial",
+   "status": "unverified"
+  }
+ ],
+ "identifiers": [
+  {
+   "name": "141290",
+   "variants": [
+    "141290 красноармейск",
+    "индекс 141290"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://www.gosregion.ru/orgs/view/26"
+   ],
+   "weight": 3,
+   "note": "почтовый индекс (центр, ул. Чкалова)",
+   "kind": "postcode"
+  },
+  {
+   "name": "141292",
+   "variants": [
+    "141292 красноармейск",
+    "индекс 141292"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)",
+    "https://gosregion.ru/orgs/view/3736",
+    "https://msch154.ru/kontakty/"
+   ],
+   "weight": 3,
+   "note": "почтовый индекс (мкр. Северный, пр-т Испытателей)",
+   "kind": "postcode"
+  },
+  {
+   "name": "49653",
+   "variants": [
+    "7 49653",
+    "8 49653",
+    "код 49653"
+   ],
+   "sources": [
+    "https://ru.wikipedia.org/wiki/Красноармейск_(Московская_область)"
+   ],
+   "weight": 3,
+   "note": "междугородный код города (старый формат (496)5xx-xx-xx → городские номера вида 538-xx-xx, 588-xx-xx); для телефонов используйте regex, см. match.py",
+   "kind": "phone_prefix"
+  },
+  {
+   "name": "496 538",
+   "variants": [
+    "496538",
+    "7 496 538",
+    "7496538",
+    "8 496 538",
+    "8496538"
+   ],
+   "sources": [
+    "https://msch154.ru/kontakty/",
+    "http://krasnogdk.ru/address"
+   ],
+   "weight": 2,
+   "note": "АТС Красноармейска: (496) 538-xx-xx (МСЧ-154, ГДК, школы). Используйте как регулярку (496)\\s*538 — см. match.py",
+   "kind": "phone_prefix"
+  }
+ ],
+ "ambiguous": [
+  {
+   "name": "проспект ленина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "первая улица посёлка (дома с 1934 г.); имя «Ленина» массовое"
+  },
+  {
+   "name": "улица чкалова",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "бывшая «Аллейка»; здесь администрация (д. 25), Московские ворота, УК «Вектор» (д. 14)"
+  },
+  {
+   "name": "улица свердлова",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "улица лермонтова",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "дачная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "комсомольская улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ЦО №2 / школа №3 — Комсомольская, 3; ДК им. Ленина — Комсомольская, 5А"
+  },
+  {
+   "name": "улица горького",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "пионерская улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "улица строителей",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "молодёжный центр «Точка притяжения» — ул. Строителей, 7"
+  },
+  {
+   "name": "улица гагарина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "спортивная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "гостиница КНИИМ — Спортивная, 4"
+  },
+  {
+   "name": "трудовая улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "улица белинского",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru (11 addr), "
+  },
+  {
+   "name": "улица тимирязева",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "школьная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "школьный тупик",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "в OSM есть «Школьный тупик»; на mapdata.ru вместо него указан «Школьный проезд» (добавлен отдельно). Только OSM, на mapdata.ru страницы нет"
+  },
+  {
+   "name": "садовая улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "зеленая улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "западная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "клубная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "улица 1 парковая",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru («1-ая Парковая улица»)"
+  },
+  {
+   "name": "улица 2 парковая",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru («2-ая Парковая улица»)"
+  },
+  {
+   "name": "южный проезд",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "сосновый переулок",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM + mapdata.ru"
+  },
+  {
+   "name": "звездный тупик",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "только OSM; на mapdata.ru страницы нет"
+  },
+  {
+   "name": "муромское шоссе",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "от ист. села Муромцево; шоссе проходит и через соседние НП, поэтому вес 1 (не уникальный признак)"
+  },
+  {
+   "name": "боровой переулок",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "OSM (addr:street) + mapdata.ru"
+  },
+  {
+   "name": "стадионная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "упомянута в историческом разделе («Стадион Зенит и Стадионная улица»); в OSM внутри города и на mapdata.ru не найдена"
+  },
+  {
+   "name": "улица ватутина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ватутина — распространённое имя; mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица ворошилова",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица гоголя",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты у южной кромки города (рядом с ул. Мичурина / Лобачевского)"
+  },
+  {
+   "name": "железнодорожная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "железнодорожный проезд",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "западный тупик",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица калинина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "лесная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "лесной проезд",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица лобачевского",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты внутри/у кромки полигона OSM, в одной группе с ул. Мичурина (ранее относили к дер. Лепёшки по постам в «Крафте»)"
+  },
+  {
+   "name": "луговая улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; внутри полигона OSM"
+  },
+  {
+   "name": "улица маяковского",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица мичурина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; у южной кромки полигона OSM, в группе с ул. Лобачевского / Пушкина. В «Крафте» упоминается вместе с Первомайской и Барково"
+  },
+  {
+   "name": "улица некрасова",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "первомайская улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный). В «Крафте» (23.09.2026) — «от улицы Академика Янгеля» / «со стороны Барково»."
+  },
+  {
+   "name": "победы площадь",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru + historykrasno.ru («Площадь Победы», южная часть). Имя очень распространённое"
+  },
+  {
+   "name": "полевая улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; у южной кромки полигона OSM"
+  },
+  {
+   "name": "приовражная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "улица пушкина",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; у южной кромки (рядом с Мичурина). «Пушкина» есть почти в каждом городе"
+  },
+  {
+   "name": "речная улица",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; внутри полигона OSM (юг, у Вори)"
+  },
+  {
+   "name": "школьный проезд",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru (отдельно от «Школьного тупика» в OSM); в OSM встречался как addr:street"
+  },
+  {
+   "name": "переулок 1 лесной",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "переулок 2 лесной",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "переулок 3 лесной",
+   "category": "streets",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "mapdata.ru; координаты западнее полигона OSM города (у дер. Лепёшки / ж/д). Заказчик включил их в список улиц Красноармейска; вес 1 (имена распространены, район пограничный)."
+  },
+  {
+   "name": "полигон",
+   "category": "districts",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "разговорное название северной части (посёлок Софринского полигона/НИИ «Геодезия»). Слово «полигон» очень многозначно → низкий вес"
+  },
+  {
+   "name": "фабрика",
+   "category": "districts",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "разговорное название южной части (посёлок фабрики КРАФ), противопоставляется «Полигону»; многозначно → низкий вес"
+  },
+  {
+   "name": "заречье",
+   "category": "districts",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ПОЛЬЗОВАТЕЛЬ указал «Заречье»: самостоятельный микрорайон с таким названием в источниках НЕ найден; подтверждён только «Заречный тупик» (южная часть, у Вори). Название «Заречье» — массовое → низкий вес, включено по запросу заказчика"
+  },
+  {
+   "name": "муромцево",
+   "category": "districts",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "историческое село (до 1928 г.), на территории полигона церковь Николая Чудотворца в Муромцеве; Муромцево — топоним, встречается и в других регионах"
+  },
+  {
+   "name": "гимназия 6",
+   "category": "objects",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "мкр. Северный, 24; по реестру юрлицо присоединено 03.05.2023 (данные агрегаторов устарели)"
+  },
+  {
+   "name": "рынок красноармейск",
+   "category": "objects",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "конечная/остановка «Красноармейск – Рынок»"
+  },
+  {
+   "name": "муп пушкинские коммунальные системы пкс",
+   "category": "objects",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "принимает водоснабжение/канализацию Красноармейска от ООО «ТВС» (передача — декабрь 2026); обслуживает весь округ → низкий вес"
+  },
+  {
+   "name": "ук максимум сервис",
+   "category": "objects",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "упоминается в истории коммунальных долгов (2011–2012)"
+  },
+  {
+   "name": "кс городское хозяйство",
+   "category": "objects",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "окружная служба; начальник — С. Каптилкин; обслуживает весь округ"
+  },
+  {
+   "name": "максим валерьевич красноцветов",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "руководит всем округом, не только городом → слабый признак; вес 1"
+  },
+  {
+   "name": "александр брынцев",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "связь именно с Красноармейском подтверждена только номером округа"
+  },
+  {
+   "name": "михаил борзых",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "то же ограничение, что у А. Брынцева"
+  },
+  {
+   "name": "александр легков",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "известный человек; упоминается далеко за пределами города → вес 1"
+  },
+  {
+   "name": "станислав каптилкин",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "андрей фрегатов",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": ""
+  },
+  {
+   "name": "александр борисович федоров",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "исторически"
+  },
+  {
+   "name": "кирилл александрович тимашков",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "исторически"
+  },
+  {
+   "name": "александр иванович овчинников",
+   "category": "people",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "исторически"
+  },
+  {
+   "name": "маршрут 21",
+   "category": "transport_routes",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ПОДТВЕРЖДЕНО (ноябрь 2026: 22 отменённых рейса); номер 21 есть в десятках городов → вес 1"
+  },
+  {
+   "name": "маршрут 23",
+   "category": "transport_routes",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ПОДТВЕРЖДЕНО (мониторинг палаты 11.2026)"
+  },
+  {
+   "name": "маршрут 43",
+   "category": "transport_routes",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "ПОДТВЕРЖДЕНО (обращений в 11.2026 не было)"
+  },
+  {
+   "name": "горсовет",
+   "category": "transport_stops",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "остановка у администрации (Чкалова, 25); название «Горсовет» встречается во многих городах"
+  },
+  {
+   "name": "бани",
+   "category": "transport_stops",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "в OSM «Бани», на 317 — «Баня»; многозначно"
+  },
+  {
+   "name": "детская поликлиника",
+   "category": "transport_stops",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "многозначно"
+  },
+  {
+   "name": "улица свердлова остановка",
+   "category": "transport_stops",
+   "weight": 1,
+   "rule": "считать только вместе с ≥1 уникальным признаком или с ≥2 разными слабыми признаками и без названий соседних НП",
+   "note": "многозначно"
+  }
+ ],
+ "exclusions": {
+  "markers": [
+   {
+    "name": "красноармейск донецкая область",
+    "variants": [
+     "бывшего красноармейска",
+     "бывший красноармейск",
+     "красноармейск бои",
+     "красноармейск днр",
+     "красноармейск донбасс",
+     "красноармейск донецк",
+     "красноармейск мирноград",
+     "красноармейск покровск",
+     "красноармейск украина",
+     "красноармейско димитровская агломерация",
+     "красноармейского направления",
+     "красноармейское направление",
+     "красноармейском направлении",
+     "покровское направление"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск",
+     "https://ru.wikipedia.org/wiki/Покровск_(Донецкая_область)"
+    ],
+    "weight": -5,
+    "note": "ЛОВУШКА: «Красноармейск» (Донецкая обл.) — до 2016 г. официальное название Покровска; российские источники и сводки продолжают называть его Красноармейском («Красноармейское направление»). Заказчик написал «бывший Покровск» — наоборот: Покровск — бывший Красноармейск",
+    "kind": "ukraine_pokrovsk"
+   },
+   {
+    "name": "покровск",
+    "variants": [
+     "димитров",
+     "димитрова",
+     "димитрове",
+     "красноармейско димитровская агломерация",
+     "мирноград",
+     "мирнограда",
+     "мирнограде",
+     "покровска",
+     "покровске",
+     "покровском",
+     "покровску"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск",
+     "https://ru.wikipedia.org/wiki/Покровск_(Донецкая_область)"
+    ],
+    "weight": -5,
+    "note": "жёсткие маркеры того же контекста: Покровск (быв. Красноармейск), Мирноград (быв. Димитров)",
+    "kind": "ukraine_pokrovsk"
+   },
+   {
+    "name": "днр",
+    "variants": [
+     "всу",
+     "донбасс",
+     "донбасса",
+     "донбассе",
+     "донецк",
+     "донецкая народная республика",
+     "донецкая область",
+     "донецке",
+     "донецкой народной республики",
+     "донецкой области",
+     "лбс",
+     "линия боевого соприкосновения",
+     "сво",
+     "спецоперация"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -2,
+    "note": "мягкие маркеры (могут встречаться и в подмосковных новостях о помощи, поэтому штраф меньше)",
+    "kind": "ukraine_soft"
+   },
+   {
+    "name": "красноармейск саратовская область",
+    "variants": [
+     "красноармейск саратов",
+     "красноармейск саратовская",
+     "красноармейск саратовской",
+     "красноармейск энгельс",
+     "красноармейска саратовской области",
+     "красноармейске саратовской области",
+     "красноармейский район саратовской области"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -5,
+    "note": "Красноармейск Саратовской обл. (~20 тыс. жит.)",
+    "kind": "saratov"
+   },
+   {
+    "name": "красноармейск волгоград",
+    "variants": [
+     "красноармейск волгоградская",
+     "красноармейск сарепта",
+     "красноармейский район волгограда"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -5,
+    "note": "Красноармейск — бывш. Сарепта (Волгоград); Красноармейский район Волгограда",
+    "kind": "volgograd"
+   },
+   {
+    "name": "красноармейск казахстан",
+    "variants": [
+     "красноармейск северо казахстанская",
+     "красноармейск тайынша"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -5,
+    "note": "Красноармейск — до 1997 название Тайынши",
+    "kind": "kz"
+   },
+   {
+    "name": "красноармейский район",
+    "variants": [
+     "красноармейский муниципальный округ",
+     "красноармейский округ челябинская область",
+     "красноармейский район краснодарского края",
+     "красноармейский район красноярск",
+     "красноармейский район челябинской области",
+     "красноармейский район чувашии",
+     "красноармейского муниципального округа",
+     "красноармейского района",
+     "красноармейском районе",
+     "красноармейском районе краснодарского края"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -3,
+    "note": "ЛОВУШКА: Красноармейские районы/округа есть в Челябинской обл., Краснодарском крае, Чувашии, Саратовской обл., Волгограде и др.; наш Красноармейск — НЕ район (в составе г.о. Пушкинский с 2020/21)",
+    "kind": "districts_elsewhere"
+   },
+   {
+    "name": "красноармейская улица",
+    "variants": [
+     "красноармейская набережная",
+     "красноармейский переулок",
+     "красноармейский проспект",
+     "красноармейской улице",
+     "красноармейскую улицу",
+     "улица красноармейская"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -1,
+    "note": "улицы с таким именем есть почти в каждом городе; прилагательное «красноармейский» ≠ название города; в самом городе такой улицы нет",
+    "kind": "generic_adjective"
+   },
+   {
+    "name": "красноармейск ялта",
+    "variants": [
+     "ялта красноармейск"
+    ],
+    "sources": [
+     "https://ru.wikipedia.org/wiki/Красноармейск"
+    ],
+    "weight": -5,
+    "note": "так назывался г. Ялта в 1921–1922",
+    "kind": "historic_other"
+   }
+  ],
+  "neighbor_settlements": {
+   "rule": "НЕ включены в справочник. Если в тексте встречается соседний НП, слабые (вес 1) совпадения игнорируются; сильные остаются.",
+   "names": [
+    "ашукино",
+    "барково",
+    "братовщина",
+    "зеленоградский",
+    "ивантеевка",
+    "клязьма",
+    "королев",
+    "лепешки",
+    "лесной",
+    "лесной городок",
+    "мамонтовка",
+    "михайловское",
+    "мытищи",
+    "новое костино",
+    "правдинский",
+    "путилово",
+    "пушкино",
+    "сергиев посад",
+    "софрино",
+    "тарасовка",
+    "федоровское",
+    "царево",
+    "царевское",
+    "щелково"
+   ],
+   "note": "Лепёшки (дер. к ЮЗ от города), Царёво (ул. Трудопосёлок — не путать с ул. Трудовой поселок в городе), Лесной (Кощейково) — отдельные НП, которые обслуживает тот же уполномоченный главы. Часть улиц западнее полигона OSM (Первомайская, Лесная, Ватутина и др.) включена по списку mapdata.ru как улицы Красноармейска, но помечена как пограничная (вес 1)"
+  }
+ },
+ "unverified": {
+  "people": [
+   {
+    "name": "елена дмитриевна романова",
+    "role": "директор гимназии №6 (по агрегаторам)",
+    "sources": [
+     "https://gosregion.ru/orgs/view/3423"
+    ],
+    "reason": "юрлицо гимназии №6 присоединено 03.05.2023; данные агрегаторов устарели",
+    "weight": 0
+   },
+   {
+    "name": "евгений алексеевич меринов",
+    "role": "директор МФЦ Красноармейска (по nalogovaya.ru, без даты)",
+    "sources": [
+     "https://nalogovaya.ru/mfc/61372"
+    ],
+    "reason": "страница агрегатора без даты; МФЦ переподчинён МФЦ г.о. Пушкинский",
+    "weight": 0
+   },
+   {
+    "name": "(начальник территориального управления Красноармейск)",
+    "role": "НЕ НАЙДЕН",
+    "sources": [],
+    "reason": "adm-pushkino.ru закрыт антибот-защитой (HTTP 200 → JS-challenge/403), в СМИ имя не названо. ВНИМАНИЕ: «Марат Петрович Синицын» из поисковой выдачи — начальник ТУ Красноармейского МУНИЦИПАЛЬНОГО ОКРУГА Челябинской области, к нашему городу НЕ относится",
+    "weight": 0
+   },
+   {
+    "name": "директора УК «Вектор» и «МКД Восток»",
+    "role": "НЕ НАЙДЕНЫ",
+    "sources": [],
+    "reason": "ГИС ЖКХ/реформа ЖКХ недоступны из песочницы; в открытых страницах имён нет",
+    "weight": 0
+   }
+  ],
+  "transport_routes": [
+   {
+    "route": "745",
+    "sources": [
+     "https://t.me/kraftyou/53075"
+    ],
+    "reason": "читатель Крафта пишет «автобус 745» от Медсанчасти (24.11.2026); маршрут и его принадлежность не подтверждены"
+   }
+  ],
+  "objects": [
+   {
+    "name": "набережная воры",
+    "variants": [
+     "набережная вори",
+     "набережная красноармейск",
+     "набережная реки воря"
+    ],
+    "sources": [],
+    "weight": 0,
+    "note": "НЕ ПОДТВЕРЖДЕНО: формального объекта/адреса «Набережная Воры» в Красноармейске не найдено (ни в OSM, ни в новостях); проекта благоустройства набережной нет. Найдены только: уборка берега у ул. Гагарина (бывший пляж), деревянный мост у ул. Чкалова, 25. Вес 0 = выключено, оставлено по запросу заказчика",
+    "kind": "water",
+    "status": "unverified"
+   }
+  ],
+  "synonyms": [
+   {
+    "name": "крас",
+    "variants": [
+     "в крас",
+     "из крас"
+    ],
+    "sources": [],
+    "weight": 0,
+    "note": "НЕ ПОДТВЕРЖДЕНО: форма «крас» указана заказчиком, в источниках (Telegram «Красноармейский Крафт», Wikipedia, VK-паблики) не встречена; вес 0 = выключено",
+    "kind": "colloquial",
+    "status": "unverified"
+   }
+  ]
+ }
+}

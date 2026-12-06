@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.output/
+.vinxi/
+.tanstack/
+.nitro/
+.env
+.env.*
+*.log
+.DS_Store
+.project_id
+.node_modules.lock
+.vercel
