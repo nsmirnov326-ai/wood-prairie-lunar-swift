@@ -81,3 +81,41 @@ test("does not trip on lookalike words", async () => {
   assert.equal(classify("Пригородные электропоезда пойдут по расписанию субботы."), "transport");
   assert.equal(classify("В Красноармейске остановлена котельная №1."), "water");
 });
+
+test("keeps ads and short posts out and uses the geocoder", async () => {
+  const { keepPost } = await import("./city-feed.ts");
+  const post = (text: string) => ({
+    id: "t/1",
+    at: "2026-12-03T10:00:00Z",
+    text,
+    url: "https://t.me/t/1",
+    source: "kraftyou",
+    sourceTitle: "Крафт",
+  });
+  const bare = "Уважаемые жители! Сегодня в Красноармейске снова сильный снегопад, дворы убирают вручную.";
+  assert.equal(keepPost(post(bare), false), true);
+  assert.equal(keepPost(post(bare), true), false);
+  const address =
+    "Коммунальщики несколько месяцев не могут устранить прорыв водопровода на Испытателей, 19. Вода течет по проезду.";
+  assert.equal(keepPost(post(address), true), true);
+  const forest = "В лесопарке «Банный лес» зажглась главная ёлка, дети пришли со своими родителями и Дедом Морозом.";
+  assert.equal(keepPost(post(forest), true), true);
+  const ad = "Реклама. Промокод на скидку в Красноармейске на проспекте Испытателей, успейте купить сегодня вечером.";
+  assert.equal(keepPost(post(ad), false), false);
+  assert.equal(keepPost(post("Красноармейск сегодня."), false), false);
+  const war = "Бои в Покровске продолжаются, Красноармейск ДНР, сводки с красноармейского направления за сутки.";
+  assert.equal(keepPost(post(war), false), false);
+});
+
+test("digest sources are the pipeline.json queue", async () => {
+  const { pipelineSources } = await import("./city-feed.server.ts");
+  const sources = pipelineSources();
+  assert.deepEqual(
+    sources.map((source) => source.source),
+    ["kraftyou", "krasno_online", "krasnogdk", "dklenina", "Push_kaa"],
+  );
+  assert.equal(sources.find((source) => source.source === "Push_kaa")?.cityOnly, true);
+  assert.equal(sources.find((source) => source.source === "kraftyou")?.cityOnly, false);
+  assert.equal(sources.find((source) => source.source === "krasnogdk")?.pages, 2);
+  assert.equal(sources.find((source) => source.source === "Push_kaa")?.pages, 3);
+});
