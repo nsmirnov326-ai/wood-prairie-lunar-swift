@@ -1,16 +1,20 @@
 {
   "generated": "2026-12-06",
-  "note": "Короткая очередь на подключение. Только TG с t.me/s превью, высокая релевантность, статус live. VK и чаты не включены — антибот.",
+  "note": "Очередь на подключение. type: telegram (превью t.me/s) или html. adapter выбирает разбор. За один обход не больше двух страниц на источник. VK, чаты и adm-pushkino.ru не запрашиваем.",
   "pipeline": [
     {
       "handle": "kraftyou",
+      "type": "telegram",
+      "adapter": "telegram",
       "title": "Красноармейский Крафт",
       "cityOnly": false,
-      "pages": 3,
+      "pages": 2,
       "role": "главный местный канал: новости, ЖКХ-жалобы, афиша, происшествия"
     },
     {
       "handle": "krasno_online",
+      "type": "telegram",
+      "adapter": "telegram",
       "title": "Krasno Online",
       "cityOnly": false,
       "pages": 2,
@@ -18,6 +22,8 @@
     },
     {
       "handle": "krasnogdk",
+      "type": "telegram",
+      "adapter": "telegram",
       "title": "ГДК Красноармейск",
       "cityOnly": false,
       "pages": 2,
@@ -25,17 +31,50 @@
     },
     {
       "handle": "dklenina",
+      "type": "telegram",
+      "adapter": "telegram",
       "title": "ДК им. Ленина",
       "cityOnly": false,
-      "pages": 1,
+      "pages": 2,
       "role": "официальная афиша филиала ДК (Комсомольская, 5)"
     },
     {
       "handle": "Push_kaa",
+      "type": "telegram",
+      "adapter": "telegram",
       "title": "Администрация округа",
       "cityOnly": true,
-      "pages": 3,
+      "pages": 2,
       "role": "официальный канал администрации; фильтр по геокодеру"
+    },
+    {
+      "handle": "tvsmoru",
+      "type": "telegram",
+      "adapter": "telegram",
+      "title": "ТеплоВодоСнабжение",
+      "cityOnly": true,
+      "pages": 2,
+      "role": "ЖКХ, смесь городов; в сводку попадают только посты, которые геокодер признал Красноармейском"
+    },
+    {
+      "handle": "riamo",
+      "type": "html",
+      "adapter": "riamo",
+      "url": "https://riamo.ru/tag/krasnoarmejsk/",
+      "title": "РИАМО — тег «Красноармейск»",
+      "cityOnly": true,
+      "pages": 1,
+      "role": "страница тега: заголовок и лид. Чужой Красноармейск (ДНР) отсекает геокодер"
+    },
+    {
+      "handle": "regions",
+      "type": "html",
+      "adapter": "regions",
+      "url": "https://regions.ru/pushkino",
+      "title": "REGIONS.RU — Пушкино",
+      "cityOnly": true,
+      "pages": 1,
+      "role": "лента округа; в сводку только посты, где геокодер даёт is_krasnoarmeysk"
     }
   ],
   "reserve": [
@@ -43,11 +82,6 @@
       "handle": "krasnoarm_in",
       "title": "Красноармейский Инсайд",
       "note": "в основном округ, мало прямых упоминаний города"
-    },
-    {
-      "handle": "tvsmoru",
-      "title": "ТеплоВодоСнабжение",
-      "note": "ЖКХ, смесь городов, нужна фильтрация; тихий с октября"
     }
   ],
   "dropped": [
@@ -55,6 +89,7 @@
     "mbyghKrasnosrmeisk — мёртв с 2023",
     "pushkino_tower / pushkinobezb — политика, мало по городу",
     "все VK — антибот, зеркала в TG достаточно",
-    "чаты (kraftyouchat и др.) — нет t.me/s превью"
+    "чаты (kraftyouchat и др.) — нет t.me/s превью",
+    "adm-pushkino.ru — не запрашиваем"
   ]
 }
