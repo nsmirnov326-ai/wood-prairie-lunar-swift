@@ -1,10 +1,27 @@
 import { buildDigest, type CityDigest } from "./city-feed.ts";
+import pipelineFile from "./data/pipeline.json" with { type: "json" };
 
-const SOURCES = [
-  { source: "Push_kaa", title: "Администрация округа", cityOnly: true, pages: 4 },
-  { source: "pushkino_official", title: "Пушкино Новости", cityOnly: true, pages: 1 },
-  { source: "krasnonews", title: "Новости Красноармейска", cityOnly: false, pages: 1 },
-] as const;
+export type DigestSource = {
+  source: string;
+  title: string;
+  cityOnly: boolean;
+  pages: number;
+};
+
+type PipelineFile = {
+  pipeline: { handle: string; title: string; cityOnly: boolean; pages: number }[];
+};
+
+export function pipelineSources(file: PipelineFile = pipelineFile): DigestSource[] {
+  return file.pipeline.map((entry) => ({
+    source: entry.handle,
+    title: entry.title,
+    cityOnly: entry.cityOnly,
+    pages: entry.pages,
+  }));
+}
+
+const SOURCES = pipelineSources();
 
 const TTL_MS = 20 * 60 * 1000;
 

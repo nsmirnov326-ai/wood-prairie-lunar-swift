@@ -39,8 +39,16 @@ if os.environ.get('USE_PYMORPHY'):
     except Exception:
         _pm = None
 
+# «свой/свою/своим/…» нельзя схлопывать в «сво»: иначе мягкий маркер ДНР (−2)
+# срабатывает на местоимении, а не на аббревиатуре спецоперации.
+_SVOY = {
+    'свой', 'своя', 'свое', 'свою', 'своей', 'своею', 'своим', 'своего', 'своему',
+    'своем', 'свои', 'своих', 'своими',
+}
+
 def stem(tok):
     if tok.isdigit(): return tok
+    if tok in _SVOY: return tok
     if tok.startswith('красноармейск'):
         # «Красноармейск/-а/-е/-у» (город) ≠ «красноармейский/-ая/-ое/-ом...» (прилагательное)
         return 'красноармейск' if tok in _NOUN else 'красноармейск~adj'
@@ -153,22 +161,47 @@ TESTS = [
  ("Красноармейск", False, "голое название без контекста — «maybe» (score 2); с assume_local_source=True → True"),
  ("Красноармейская улица, дом 5, Красноармейский район", False, "прилагательное ≠ город"),
  ("Волонтёры из Красноармейска Московской области отправили помощь в ДНР", True, "мягкий маркер ДНР не перебивает «Московская область»"),
+ ("Коммунальщики несколько месяцев не могут устранить прорыв водопровода на Испытателей, 19. Вода течёт по всему проезду.", True, "«Испытателей, 19» без слова «проспект»"),
+ ("В лесопарке «Банный лес» зажглась ёлка, дети пришли со своими родителями", True, "местоимение «своими» не даёт штраф ДНР"),
+ ("Кафе «Бонсай» ищет официанта в свою дружную команду, оплата своевременная и график удобный", False, "ложный «сво» снят; кафе в справочнике нет, пост не проходит"),
+ ("Контракт на СВО: присоединяйся, подробности в военкомате города Пушкино у площади", False, "отдельный токен «СВО» по-прежнему штраф"),
 ]
 def run_tests():
     ok = 0
     for text, exp, why in TESTS:
         r = classify(text)
         good = r['is_krasnoarmeysk'] == exp
+        if 'Испытателей, 19' in text:
+            good = good and r['score'] >= 3 and any(m['entity'] == 'проспект испытателей' for m in r['matches'])
+        if 'Банный лес' in text and 'своими' in text:
+            good = good and r['parts']['penalty'] == 0
+        if text.startswith('Кафе «Бонсай»'):
+            good = good and r['parts']['penalty'] == 0 and r['score'] == 0
+        if text.startswith('Контракт на СВО'):
+            good = good and r['parts']['penalty'] >= 2
+        if 'помощь в ДНР' in text:
+            good = good and any(m['entity'] == 'днр' and m['weight'] < 0 for m in r['matches'])
         ok += good
         top = ', '.join(f"{m['entity']}({m['weight']})" for m in r['matches']) or '—'
         print(f"{'OK ' if good else 'FAIL'} | flag={r['is_krasnoarmeysk']!s:5} score={r['score']:>3} {r['confidence']:<6} | {text}\n      ожидалось={exp} ({why}); совпадения: {top}")
-    r = classify("Красноармейск", assume_local_source=True)
-    print(f"локальный источник: 'Красноармейск' → flag={r['is_krasnoarmeysk']} score={r['score']}")
+    local = classify("Красноармейск", assume_local_source=True)
+    bare = classify("Красноармейск", assume_local_source=False)
+    local_ok = local['is_krasnoarmeysk'] is True and local['score'] == 3 and bare['is_krasnoarmeysk'] is False and bare['score'] == 2
+    print(f"{'OK ' if local_ok else 'FAIL'} | локальный источник: 'Красноармейск' → flag={local['is_krasnoarmeysk']} score={local['score']}; без флага flag={bare['is_krasnoarmeysk']} score={bare['score']}")
     print(f"\nпройдено {ok}/{len(TESTS)}")
-    return ok == len(TESTS)
+    return ok == len(TESTS) and local_ok
+
+def classify_batch(items):
+    out = []
+    for item in items:
+        out.append(classify(item.get('text') or '', assume_local_source=bool(item.get('assume_local_source'))))
+    return out
 
 if __name__ == '__main__':
     a = sys.argv[1:]
     if not a or a[0] == '--tests': sys.exit(0 if run_tests() else 1)
+    if a[0] == '--batch':
+        print(json.dumps(classify_batch(json.load(sys.stdin)), ensure_ascii=False))
+        sys.exit(0)
     text = sys.stdin.read() if a[0] == '-' else ' '.join(a)
     print(json.dumps(classify(text), ensure_ascii=False, indent=2))

@@ -1,3 +1,5 @@
+import { classify as geoClassify } from "./geo/match.ts";
+
 export type Kind = "water" | "power" | "road" | "transport" | "afisha" | "news";
 
 export type RawPost = {
@@ -31,8 +33,6 @@ export type CityDigest = {
   events: { title: string; when: string; url: string }[];
 };
 
-const DONETSK = /покровск|днр|всу|зеленск|донецк/i;
-const CITY = /красноармейск/i;
 const AD = /реклама|промокод|\berid\b/i;
 const FRESH_MS = 4 * 24 * 60 * 60 * 1000;
 const LIST_MS = 14 * 24 * 60 * 60 * 1000;
@@ -109,11 +109,11 @@ function titleOf(text: string): { title: string; lead: string } {
 }
 
 export function keepPost(post: RawPost, cityOnly: boolean): boolean {
-  if (DONETSK.test(post.text)) return false;
   if (AD.test(post.text)) return false;
   if (post.text.replace(/\s/g, "").length < 40) return false;
-  if (cityOnly && !CITY.test(post.text)) return false;
-  return true;
+  // cityOnly — районный канал (Push_kaa): голое «Красноармейск» не проходит.
+  // Местный канал (cityOnly=false) получает assume_local_source.
+  return geoClassify(post.text, { assume_local_source: !cityOnly }).is_krasnoarmeysk;
 }
 
 export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number } {
