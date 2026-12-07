@@ -1,0 +1,43 @@
+# Every half hour, ask the live site to edit new posts.
+# GitHub runs this only after it is on the default branch (main).
+# If the site address or the secret is missing, the job stays green and does not send mail.
+
+name: Edit new posts
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  edit:
+    name: Ask the site to edit new posts
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Call the editor
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          LLM_CRON_TOKEN: ${{ secrets.LLM_CRON_TOKEN }}
+        run: |
+          set -euo pipefail
+          site="$(printf '%s' "${SITE_URL-}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          token="$(printf '%s' "${LLM_CRON_TOKEN-}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if [ -z "$site" ] || [ -z "$token" ]; then
+            echo "::notice title=Editor not called::Set the Actions variable SITE_URL (https://your-site.vercel.app) and the Actions secret LLM_CRON_TOKEN (the same value as on the website). Until then this job does nothing and stays green."
+            echo "SITE_URL or LLM_CRON_TOKEN is not set. Nothing was called."
+            exit 0
+          fi
+          site="${site%/}"
+          echo "Calling ${site}/api/llm/run"
+          curl --silent --show-error --fail-with-body \
+            --connect-timeout 20 \
+            --max-time 120 \
+            --retry 1 \
+            --retry-delay 15 \
+            --retry-all-errors \
+            -X POST \
+            -H "Authorization: Bearer ${token}" \
+            -H "Accept: application/json" \
+            "${site}/api/llm/run"
+          echo
