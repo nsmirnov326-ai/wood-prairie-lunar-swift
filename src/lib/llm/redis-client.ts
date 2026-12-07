@@ -1,25 +1,28 @@
 import { createClient } from "redis";
 import { readEnv } from "../env.server.ts";
+import { globalSlot } from "./disk.ts";
 import type { Kv } from "./kv.ts";
 
-let opening: Promise<Kv | null> | null = null;
-let failed = false;
+const KV_SLOT = Symbol.for("krasno.llm.sharedKv");
+
+type KvState = { opening: Promise<Kv | null> | null; failed: boolean };
 
 /** One connection for the budget, the edited posts and the locks. Absent URL means files. */
 export function sharedKv(): Promise<Kv | null> {
-  if (failed) return Promise.resolve(null);
+  const state = globalSlot(KV_SLOT, (): KvState => ({ opening: null, failed: false }));
+  if (state.failed) return Promise.resolve(null);
   const url = readEnv("REDIS_URL");
   if (!url) return Promise.resolve(null);
-  if (!opening) {
-    opening = connect(url).catch((error: unknown) => {
-      failed = true;
-      opening = null;
+  if (!state.opening) {
+    state.opening = connect(url).catch((error: unknown) => {
+      state.failed = true;
+      state.opening = null;
       const message = error instanceof Error ? error.message : "redis";
       console.error(`[store] Redis недоступен, остаётся файл: ${message}`);
       return null;
     });
   }
-  return opening;
+  return state.opening;
 }
 
 const RELEASE_LOCK =

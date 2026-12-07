@@ -1,5 +1,5 @@
 import type { CityDigest, CityItem } from "../city-feed.ts";
-import { peekCachedDigest } from "../city-feed.server.ts";
+import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
 import { requestEdit, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
@@ -41,6 +41,7 @@ export type CycleDeps = {
   digest: CityDigest | null;
   usePeek: boolean;
   peek: () => CityDigest | null;
+  load: () => Promise<CityDigest | null>;
   log: (report: CycleReport) => void;
 };
 
@@ -103,6 +104,7 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
     digest: override.digest ?? null,
     usePeek: !("digest" in override),
     peek: override.peek ?? peekCachedDigest,
+    load: override.load ?? ensureCachedDigest,
     log: override.log ?? defaultLog,
   };
 }
@@ -166,7 +168,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     return report;
   };
 
-  const digest = readDigest(deps);
+  const digest = await readDigest(deps);
   const snapshot = await Promise.resolve(deps.results.read(now));
   const pending = digest ? pendingOf(digest, snapshot) : [];
 
@@ -263,9 +265,16 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   });
 }
 
-function readDigest(deps: CycleDeps): CityDigest | null {
+async function readDigest(deps: CycleDeps): Promise<CityDigest | null> {
+  if (!deps.usePeek) return deps.digest;
   try {
-    return deps.usePeek ? deps.peek() : deps.digest;
+    const loaded = await deps.load();
+    if (loaded) return loaded;
+  } catch {
+    // Сводка не собралась. Ниже ещё раз смотрим кэш, который мог остаться на диске.
+  }
+  try {
+    return deps.peek();
   } catch {
     return null;
   }

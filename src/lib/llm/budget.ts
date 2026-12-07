@@ -1,4 +1,4 @@
-import { createPersistentStore } from "./disk.ts";
+import { createPersistentStore, globalSlot } from "./disk.ts";
 import type { Kv } from "./kv.ts";
 import { sharedKv } from "./redis-client.ts";
 import { moscowDay } from "./time.ts";
@@ -121,9 +121,8 @@ function parseJson(raw: string): unknown {
   }
 }
 
-let singleton: BudgetStore | null = null;
+const BUDGET_SINGLETON = Symbol.for("krasno.llm.budgetStore");
 
 export function budgetStore(): BudgetStore {
-  if (!singleton) singleton = createDurableBudget();
-  return singleton;
+  return globalSlot(BUDGET_SINGLETON, () => createDurableBudget());
 }

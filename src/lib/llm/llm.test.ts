@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import type { CityDigest, CityItem, CityMember, DigestOutage } from "../city-feed.ts";
+import { ensureCachedDigest } from "../city-feed.server.ts";
 import { presentDigest } from "../digest-view.ts";
 import { createBudgetStore, createMemoryBudget, createRedisBudget } from "./budget.ts";
 import type { FetchLike } from "./client.ts";
@@ -156,6 +157,7 @@ function deps(partial: Partial<CycleDeps> & Pick<CycleDeps, "digest" | "fetchImp
     lock: createMemoryLock(),
     usePeek: false,
     peek: () => null,
+    load: async () => null,
     log: () => {},
     ...partial,
   };
@@ -598,6 +600,9 @@ test("moderation hides a post and the public status does not show its text", asy
   });
   assert.equal(status.hidden, 1);
   assert.equal(status.pending, 0);
+  assert.equal(status.model, readLlmConfig().model);
+  assert.equal(JSON.stringify(status).includes("test-key"), false);
+  assert.equal("apiKey" in status, false);
   assert.equal(JSON.stringify(status).includes("Чужой город"), false);
   assert.equal(JSON.stringify(status).includes("вокзал"), false);
 
@@ -852,4 +857,208 @@ test("a broken cache directory still keeps the result in memory", () => {
     clusters: {},
   });
   assert.equal(store.read(NOW).items.keep?.headline, "Короткий заголовок");
+});
+
+test("a pass loads the digest when nothing is cached yet", async () => {
+  const post = item({
+    id: "boot",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой заголовок",
+    lead: "Сырой лид",
+  });
+  let loads = 0;
+  const results = createMemoryResults();
+  const report = await runLlmCycle({
+    now: NOW,
+    config: config(),
+    fetchImpl: async () =>
+      chat({
+        items: [modelItem("boot", { headline: "Фонарь у арки снова горит" })],
+        clusters: [],
+      }),
+    budget: createMemoryBudget({ day: "2026-12-07", used: 0, lastRunAt: null }),
+    results,
+    lock: createMemoryLock(),
+    peek: () => null,
+    load: async () => {
+      loads += 1;
+      return digest([post]);
+    },
+    log: () => {},
+  });
+  assert.equal(loads, 1);
+  assert.equal(report.sent, 1);
+  assert.equal(report.requestsUsedToday, 1);
+  assert.equal(report.pending, 0);
+  const pages = pagesWithLlm(digest([post]), results.read(NOW), NOW);
+  assert.equal(pages.news[0]?.title, "Фонарь у арки снова горит");
+});
+
+test("a fresh digest cache is reused and sources are not fetched again", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "digest-cache-"));
+  const file = join(dir, "city-digest.json");
+  const post = item({
+    id: "cached",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой заголовок",
+  });
+  writeFileSync(file, JSON.stringify({ at: Date.now(), data: digest([post]) }));
+  const previous = process.env.CITY_DIGEST_CACHE;
+  process.env.CITY_DIGEST_CACHE = file;
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls += 1;
+    throw new Error("source fetch");
+  }) as typeof fetch;
+  try {
+    const first = await ensureCachedDigest();
+    const second = await ensureCachedDigest();
+    assert.equal(calls, 0);
+    assert.equal(first?.items[0]?.title, "Сырой заголовок");
+    assert.equal(second?.items[0]?.id, "cached");
+  } finally {
+    globalThis.fetch = realFetch;
+    if (previous === undefined) delete process.env.CITY_DIGEST_CACHE;
+    else process.env.CITY_DIGEST_CACHE = previous;
+  }
+});
+
+async function loadCopy<T>(specifier: string): Promise<T> {
+  return (await import(specifier)) as T;
+}
+
+test("duplicated modules share the budget, the edits and lastRunAt", async () => {
+  const left = await import("./disk.ts");
+  const right = await loadCopy<typeof left>("./disk.ts?instance=disk-copy");
+  assert.notEqual(left.createPersistentStore, right.createPersistentStore);
+
+  const dir = mkdtempSync(join(tmpdir(), "llm-copies-"));
+  const budgetFile = join(dir, "llm-budget.json");
+  const parseBudget = (value: unknown) => {
+    if (!value || typeof value !== "object") return null;
+    const body = value as { day?: unknown; used?: unknown; lastRunAt?: unknown };
+    if (typeof body.day !== "string" || typeof body.used !== "number") return null;
+    return {
+      day: body.day,
+      used: body.used,
+      lastRunAt: typeof body.lastRunAt === "string" ? body.lastRunAt : null,
+    };
+  };
+  const reader = left.createPersistentStore({
+    name: "llm-budget.json",
+    file: budgetFile,
+    fallback: { day: "", used: 0, lastRunAt: null as string | null },
+    parse: parseBudget,
+  });
+  assert.equal(reader.read().used, 0);
+  const writer = right.createPersistentStore({
+    name: "llm-budget.json",
+    file: budgetFile,
+    fallback: { day: "", used: 0, lastRunAt: null as string | null },
+    parse: parseBudget,
+  });
+  writer.write({ day: "2026-12-07", used: 1, lastRunAt: "2026-12-07T09:31:00.000Z" });
+  assert.equal(reader.read().used, 1);
+  assert.equal(reader.read().lastRunAt, "2026-12-07T09:31:00.000Z");
+
+  const previousCache = process.env.LLM_CACHE_DIR;
+  process.env.LLM_CACHE_DIR = dir;
+  try {
+    const budgetA = await import("./budget.ts");
+    const budgetB = await loadCopy<typeof budgetA>("./budget.ts?instance=budget-copy");
+    assert.notEqual(budgetA.budgetStore, budgetB.budgetStore);
+    assert.equal(budgetA.budgetStore(), budgetB.budgetStore());
+    const resultsA = await import("./results.ts");
+    const resultsB = await loadCopy<typeof resultsA>("./results.ts?instance=results-copy");
+    assert.equal(resultsA.resultsStore(), resultsB.resultsStore());
+    resultsA.resultsStore().write({
+      items: { keep: stored({ id: "keep", headline: "Фонарь у арки снова горит" }) },
+      clusters: {},
+    });
+    const seen = await Promise.resolve(resultsB.resultsStore().read(NOW));
+    assert.equal(seen.items.keep?.headline, "Фонарь у арки снова горит");
+  } finally {
+    if (previousCache === undefined) delete process.env.LLM_CACHE_DIR;
+    else process.env.LLM_CACHE_DIR = previousCache;
+  }
+});
+
+test("a primed store sees a write from another process", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-proc-"));
+  const budgetFile = join(dir, "llm-budget.json");
+  const resultsFile = join(dir, "llm-results.json");
+  const budget = createBudgetStore(budgetFile);
+  const results = createResultsStore(resultsFile);
+  assert.equal(budget.read(NOW).used, 0);
+  assert.equal(budget.read(NOW).lastRunAt, null);
+  assert.equal(results.read(NOW).items.keep, undefined);
+
+  const budgetModule = fileURLToPath(new URL("./budget.ts", import.meta.url));
+  const resultsModule = fileURLToPath(new URL("./results.ts", import.meta.url));
+  const script = `
+    import { createBudgetStore } from ${JSON.stringify(budgetModule)};
+    import { createResultsStore } from ${JSON.stringify(resultsModule)};
+    createBudgetStore(${JSON.stringify(budgetFile)}).write({
+      day: "2026-12-07",
+      used: 4,
+      lastRunAt: "2026-12-07T09:40:00.000Z",
+    });
+    createResultsStore(${JSON.stringify(resultsFile)}).write({
+      items: {
+        keep: {
+          id: "keep",
+          savedAt: ${NOW},
+          headline: "Фонарь у арки снова горит",
+          lead: "Во дворе снова тихо.",
+          category: "news",
+          verdict: "publish",
+          reason: null,
+          fallback: "ok",
+        },
+      },
+      clusters: {},
+    });
+  `;
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(
+      process.execPath,
+      ["--experimental-strip-types", "--input-type=module", "-e", script],
+      { stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let err = "";
+    child.stderr.on("data", (chunk) => {
+      err += String(chunk);
+    });
+    child.on("error", reject);
+    child.on("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(err || `exit ${code}`));
+    });
+  });
+
+  assert.equal(budget.read(NOW).used, 4);
+  assert.equal(budget.read(NOW).lastRunAt, "2026-12-07T09:40:00.000Z");
+  const snapshot = results.read(NOW);
+  assert.equal(snapshot.items.keep?.headline, "Фонарь у арки снова горит");
+  const kept = item({
+    id: "keep",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой заголовок",
+    lead: "Сырой лид",
+  });
+  const waiting = item({
+    id: "wait",
+    at: "2026-12-07T11:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Ещё сырой",
+    lead: "Ещё лид",
+  });
+  const pages = pagesWithLlm(digest([kept, waiting]), snapshot, NOW);
+  assert.equal(pages.news.find((row) => row.id === "keep")?.title, "Фонарь у арки снова горит");
+  assert.equal(pages.news.find((row) => row.id === "wait")?.title, "Ещё сырой");
+  assert.equal(pages.news.find((row) => row.id === "wait")?.lead, "Ещё лид");
 });
