@@ -1,6 +1,6 @@
 import { closeSync, mkdirSync, openSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { cacheFile, readJson } from "./disk.ts";
+import { cacheFile, globalSlot, readJson } from "./disk.ts";
 import type { Kv } from "./kv.ts";
 import { sharedKv } from "./redis-client.ts";
 
@@ -161,9 +161,8 @@ export function createDurableLock(name: string, file = cacheFile(`${name}-lock.j
   };
 }
 
-let singleton: RunLock | null = null;
+const LOCK_SINGLETON = Symbol.for("krasno.llm.lockStore");
 
 export function lockStore(): RunLock {
-  if (!singleton) singleton = createDurableLock("llm");
-  return singleton;
+  return globalSlot(LOCK_SINGLETON, () => createDurableLock("llm"));
 }

@@ -8,6 +8,7 @@ import type { CityDigest } from "../city-feed.ts";
 
 export type LlmStatus = {
   enabled: boolean;
+  model: string;
   requestsUsedToday: number;
   dailyBudget: number;
   day: string;
@@ -34,6 +35,7 @@ export async function readStatus(
   }
   return {
     enabled: config.enabled,
+    model: config.model,
     requestsUsedToday: budget.used,
     dailyBudget: config.dailyBudget,
     day: budget.day,

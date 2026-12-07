@@ -1,4 +1,4 @@
-import { createPersistentStore } from "./disk.ts";
+import { createPersistentStore, globalSlot } from "./disk.ts";
 import type { Kv } from "./kv.ts";
 import { sharedKv } from "./redis-client.ts";
 
@@ -212,9 +212,8 @@ function parseJson(raw: string): unknown {
   }
 }
 
-let singleton: ResultsStore | null = null;
+const RESULTS_SINGLETON = Symbol.for("krasno.llm.resultsStore");
 
 export function resultsStore(): ResultsStore {
-  if (!singleton) singleton = createDurableResults();
-  return singleton;
+  return globalSlot(RESULTS_SINGLETON, () => createDurableResults());
 }

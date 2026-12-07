@@ -5,7 +5,9 @@ import pipelineFile from "./data/pipeline.json" with { type: "json" };
 import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin } from "./digest-view.ts";
 import { createJsonSeenStore } from "./dedup/store.ts";
 import type { DedupStats, SeenStore } from "./dedup/types.ts";
-import { createDurableLock } from "./llm/lock.ts";
+import { readEnv } from "./env.server.ts";
+import { globalSlot } from "./llm/disk.ts";
+import { createDurableLock, type RunLock } from "./llm/lock.ts";
 import { applyLlmEdits } from "./llm/merge.ts";
 import { resultsStore } from "./llm/results.ts";
 import { loadSources } from "./sources/load.server.ts";
@@ -49,20 +51,56 @@ export function pipelineSources(file: PipelineFile = pipelineFile): DigestSource
 const SOURCES = pipelineSources();
 
 const TTL_MS = 20 * 60 * 1000;
-const CACHE_FILE = join(process.cwd(), ".cache", "city-digest.json");
+const DIGEST_RUNTIME = Symbol.for("krasno.cityDigest.runtime");
 
-type Entry = { at: number; data: CityDigest; origin: Exclude<PageOrigin, "static"> };
+type Entry = {
+  at: number;
+  data: CityDigest;
+  origin: Exclude<PageOrigin, "static">;
+  file: string;
+};
 type Loaded = { digest: CityDigest | null; origin: PageOrigin; raw: CityDigest | null };
+type DigestRuntime = {
+  memory: Entry | null;
+  flight: Promise<Loaded> | null;
+  backoffUntil: number;
+  seen: SeenStore | null;
+  crawlLock: RunLock | null;
+};
 
-let memory: Entry | null = null;
-let flight: Promise<Loaded> | null = null;
-let backoffUntil = 0;
-let seen: SeenStore | null = null;
-const crawlLock = createDurableLock("crawl");
+function digestCacheFile(): string {
+  return readEnv("CITY_DIGEST_CACHE") || join(process.cwd(), ".cache", "city-digest.json");
+}
+
+function runtime(): DigestRuntime {
+  return globalSlot(
+    DIGEST_RUNTIME,
+    (): DigestRuntime => ({
+      memory: null,
+      flight: null,
+      backoffUntil: 0,
+      seen: null,
+      crawlLock: null,
+    }),
+  );
+}
+
+function ownMemory(): Entry | null {
+  const memory = runtime().memory;
+  if (!memory || memory.file !== digestCacheFile()) return null;
+  return memory;
+}
 
 function seenStore(): SeenStore {
-  if (!seen) seen = createJsonSeenStore();
-  return seen;
+  const slot = runtime();
+  if (!slot.seen) slot.seen = createJsonSeenStore();
+  return slot.seen;
+}
+
+function crawlLock(): RunLock {
+  const slot = runtime();
+  if (!slot.crawlLock) slot.crawlLock = createDurableLock("crawl");
+  return slot.crawlLock;
 }
 
 function isDigest(value: unknown): value is CityDigest {
@@ -79,7 +117,10 @@ function isDigest(value: unknown): value is CityDigest {
 
 function readDisk(): { at: number; data: CityDigest } | null {
   try {
-    const parsed = JSON.parse(readFileSync(CACHE_FILE, "utf8")) as { at?: unknown; data?: unknown };
+    const parsed = JSON.parse(readFileSync(digestCacheFile(), "utf8")) as {
+      at?: unknown;
+      data?: unknown;
+    };
     if (typeof parsed.at !== "number" || !isDigest(parsed.data)) return null;
     if (!parsed.data.sources.some((source) => source.ok)) return null;
     return { at: parsed.at, data: parsed.data };
@@ -90,8 +131,9 @@ function readDisk(): { at: number; data: CityDigest } | null {
 
 function writeDisk(entry: { at: number; data: CityDigest }) {
   try {
-    mkdirSync(dirname(CACHE_FILE), { recursive: true });
-    writeFileSync(CACHE_FILE, JSON.stringify(entry));
+    const file = digestCacheFile();
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(entry));
   } catch {
     // На Vercel каталог проекта только для чтения. Память процесса всё равно держит сводку.
   }
@@ -103,7 +145,7 @@ function remember(
   origin: Exclude<PageOrigin, "static">,
   persist: boolean,
 ) {
-  memory = { at, data, origin };
+  runtime().memory = { at, data, origin, file: digestCacheFile() };
   if (persist) writeDisk({ at, data });
 }
 
@@ -137,25 +179,25 @@ function emptyDigest(now: number): CityDigest {
 }
 
 async function crawl(now: number): Promise<Loaded> {
-  const previous = memory?.data ?? readDisk()?.data ?? null;
+  const previous = ownMemory()?.data ?? readDisk()?.data ?? null;
   try {
     const data = buildDigest(await loadSources(SOURCES), now, { seen: seenStore() });
     const picked = selectDigest(previous, data, false);
     if (picked.digest && picked.origin === "live") {
       remember(picked.digest, now, "live", true);
-      backoffUntil = 0;
+      runtime().backoffUntil = 0;
       return { digest: picked.digest, origin: "live", raw: data };
     }
     if (picked.digest) {
       remember(picked.digest, now, "cache", false);
-      backoffUntil = now + TTL_MS;
+      runtime().backoffUntil = now + TTL_MS;
       return { digest: picked.digest, origin: "cache", raw: data };
     }
-    backoffUntil = now + TTL_MS;
+    runtime().backoffUntil = now + TTL_MS;
     return { digest: null, origin: "static", raw: data };
   } catch {
     const picked = selectDigest(previous, null, true);
-    backoffUntil = now + TTL_MS;
+    runtime().backoffUntil = now + TTL_MS;
     if (picked.digest) {
       remember(picked.digest, now, "cache", false);
       return { digest: picked.digest, origin: "cache", raw: null };
@@ -165,38 +207,53 @@ async function crawl(now: number): Promise<Loaded> {
 }
 
 async function loadCityDigest(now = Date.now()): Promise<Loaded> {
+  const slot = runtime();
+  const memory = ownMemory();
   if (memory && now - memory.at < TTL_MS) {
     return { digest: memory.data, origin: memory.origin, raw: memory.data };
   }
   if (!memory) {
     const saved = readDisk();
     if (saved && now - saved.at < TTL_MS) {
-      memory = { at: saved.at, data: saved.data, origin: "live" };
+      slot.memory = { at: saved.at, data: saved.data, origin: "live", file: digestCacheFile() };
       return { digest: saved.data, origin: "live", raw: saved.data };
     }
   }
-  if (now < backoffUntil) {
+  if (now < slot.backoffUntil) {
     if (memory) return { digest: memory.data, origin: "cache", raw: memory.data };
     const saved = readDisk();
     if (saved) return { digest: saved.data, origin: "cache", raw: saved.data };
     return { digest: null, origin: "static", raw: null };
   }
-  if (!flight) {
-    flight = runCrawl(now).finally(() => {
-      flight = null;
+  if (!slot.flight) {
+    slot.flight = runCrawl(now).finally(() => {
+      runtime().flight = null;
     });
   }
-  return flight;
+  return slot.flight;
 }
 
 /** Сводка с диска или из памяти, без нового обхода лент. Редактура не должна дергать источники. */
 export function peekCachedDigest(): CityDigest | null {
+  const memory = ownMemory();
   if (memory) return memory.data;
   return readDisk()?.data ?? null;
 }
 
+/**
+ * Таймер редактуры вызывает это перед проходом, если сводки ещё нет в памяти.
+ * Свежий кэш (20 минут) возвращается как есть: источники, включая чужие адреса,
+ * чаще этого срока не запрашиваются.
+ */
+export async function ensureCachedDigest(now = Date.now()): Promise<CityDigest | null> {
+  const loaded = await loadCityDigest(now);
+  return loaded.digest ?? loaded.raw;
+}
+
 async function withLlm(digest: CityDigest, now: number): Promise<CityDigest> {
   try {
+    // Кэш сводки хранит сырые тексты. Правки читаются заново на каждый запрос,
+    // поэтому двадцатиминутный кэш не прячет уже готовую редактуру.
     return applyLlmEdits(digest, await Promise.resolve(resultsStore().read(now)));
   } catch {
     return digest;
@@ -213,7 +270,7 @@ function freshDisk(now: number): Loaded | null {
 async function runCrawl(now: number): Promise<Loaded> {
   let acquired = false;
   try {
-    acquired = await Promise.resolve(crawlLock.tryAcquire(now));
+    acquired = await Promise.resolve(crawlLock().tryAcquire(now));
   } catch {
     acquired = true;
   }
@@ -229,7 +286,7 @@ async function runCrawl(now: number): Promise<Loaded> {
   } finally {
     if (acquired) {
       try {
-        await Promise.resolve(crawlLock.release());
+        await Promise.resolve(crawlLock().release());
       } catch {
         // Срок замка всё равно его отпустит.
       }
