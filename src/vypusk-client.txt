@@ -37,8 +37,13 @@ const SEED=[{s:'Отдам даром',x:'Детская кроватка с м�
 const NAV=[['news','Новости','news'],['zhkh','ЖКХ','home'],['transport','Транспорт','bus'],['afisha','Афиша','cal'],['ads','Объявления','note'],['info','Справочник','book']];
 let LIVE=null,WAIT=true;
 const KIND={water:['ЖКХ','drop','#1E3A52','zhkh'],power:['ЖКХ','bolt','#9A6B1E','zhkh'],road:['Дороги','road','#B8432F','transport'],transport:['Транспорт','bus','#1E3A52','transport'],afisha:['Афиша','cal','#1A2330','afisha'],news:['Новости','news','#1E3A52','news']};
+function alsoOf(it){
+const names=[];
+for(const x of (it&&it.alsoReported)||[]){const name=x.source;if(name&&name!==it.sourceTitle&&names.indexOf(name)<0)names.push(name)}
+return names.join(', ');
+}
 function pool(){
-if(LIVE&&LIVE.items)return LIVE.items.map(it=>{const [r,ic,c,sec]=KIND[it.kind]||KIND.news;return {id:'p-'+it.id.replace(/[^\w]+/g,'-'),sec,r,ic,c,d:0,when:new Date(it.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),t:it.title,l:it.lead,p:[it.text],src:it.sourceTitle,href:it.url}});
+if(LIVE&&LIVE.items)return LIVE.items.map(it=>{const [r,ic,c,sec]=KIND[it.kind]||KIND.news;return {id:'p-'+it.id.replace(/[^\w]+/g,'-'),sec,r,ic,c,d:0,when:new Date(it.at).toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),t:it.title,l:it.lead,p:[it.text],src:it.sourceTitle,href:it.url,also:alsoOf(it)}});
 return WAIT?[]:A;
 }
 function ofKind(k){return pool().filter(a=>k==='zhkh'?a.sec==='zhkh':a.sec===k);}
@@ -73,7 +78,7 @@ for(let i=0;i<7;i++)SIL+=`M${309+58*i} 198h34v37h-34z`;
 const Gate=()=>html`<svg viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Московские ворота Вознесенской мануфактуры, 1878 год" dangerouslySetInnerHTML=${{__html:G}}/>`;
 const Mark=()=>html`<svg viewBox="96 62 808 540" aria-hidden="true"><path fillRule="evenodd" d=${SIL}/></svg>`;
 
-const Item=a=>html`<a key=${a.id} class="it" href=${'#'+a.id}><span class="tile" style=${{'--c':a.c}}>${Ic(a.ic)}</span><span><span class="rub">${a.r}, ${a.when||dm(a.d)}</span><h3>${a.t}</h3></span></a>`;
+const Item=a=>html`<a key=${a.id} class="it" href=${'#'+a.id}><span class="tile" style=${{'--c':a.c}}>${Ic(a.ic)}</span><span><span class="rub">${a.r}, ${a.when||dm(a.d)}</span><h3>${a.t}</h3>${a.also?html`<span class="mt">Также писали: ${a.also}</span>`:''}</span></a>`;
 const EvRow=([n,t,p,tm],i)=>{const d=D(n);return html`<div class="ev" key=${i}><div class="dd">${F(d,{day:'numeric'})}<small>${F(d,{month:'short'}).replace('.','')}</small></div><div><b>${t}</b><div class="mt">${F(d,{weekday:'long'})}, ${tm}, ${p}</div></div></div>`};
 
 function Feed({skip}){
@@ -92,14 +97,14 @@ function Home(){
 const list=pool();const m=list[0];
 return html`<div>
 <figure>${Gate()}<figcaption class="cap">Московские ворота Вознесенской мануфактуры, 1878 год. Заречный тупик.</figcaption></figure>
-${m?html`<section class="main"><div class="rub">${m.r}, ${m.when||dm(m.d)}</div><h2>${m.t}</h2><p class="lead">${m.l}</p><a class="btn" href=${'#'+m.id}>Читать материал</a></section>`:html`<section class="main"><h2>${WAIT?'Собираем сводку':'В лентах пока тихо'}</h2><p class="lead">${WAIT?'Берём сообщения городской газеты и администрации округа.':'Новых сообщений по Красноармейску нет.'}</p></section>`}
+${m?html`<section class="main"><div class="rub">${m.r}, ${m.when||dm(m.d)}</div><h2>${m.t}</h2><p class="lead">${m.l}</p>${m.also?html`<p class="mt">Также писали: ${m.also}</p>`:''}<a class="btn" href=${'#'+m.id}>Читать материал</a></section>`:html`<section class="main"><h2>${WAIT?'Собираем сводку':'В лентах пока тихо'}</h2><p class="lead">${WAIT?'Берём сообщения городской газеты и администрации округа.':'Новых сообщений по Красноармейску нет.'}</p></section>`}
 <div class="g"><${Feed} skip=${true}/><${Side}/></div></div>`}
 
 function Art({a}){
 const rest=pool().filter(x=>x.id!==a.id).slice(0,2);
 return html`<article class="pg"><a class="back" href="#home">На первую полосу</a>
 <div class="ban" style=${{'--c':a.c}}>${Ic(a.ic)}<span class="rub">${a.r}</span></div>
-<h1>${a.t}</h1><div class="mt">${a.when||dm(a.d)}${a.src?' · '+a.src:''}</div><p class="lead">${a.l}</p>
+<h1>${a.t}</h1><div class="mt">${a.when||dm(a.d)}${a.src?' · '+a.src:''}</div>${a.also?html`<div class="mt">Также писали: ${a.also}</div>`:''}<p class="lead">${a.l}</p>
 ${a.p.map((t,i)=>html`<p key=${i}>${t}</p>`)}
 ${a.href?html`<p><a class="btn" href=${a.href} target="_blank" rel="noreferrer">Источник</a></p>`:''}
 <h2>Читайте также</h2>${rest.map(Item)}</article>`}

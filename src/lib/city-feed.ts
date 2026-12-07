@@ -1,8 +1,20 @@
+import {
+  dedupePrepared,
+  type AlsoReported,
+  type DedupInfo,
+  type DedupStats,
+  type SeenStore,
+} from "./dedup/index.ts";
 import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
 import { extractOutages, type Outage } from "./extract/outages.ts";
 import { classify as geoClassify } from "./geo/match.ts";
 
 export type Kind = "water" | "power" | "road" | "transport" | "afisha" | "news";
+
+export type ForwardedFrom = {
+  name: string;
+  url: string | null;
+};
 
 export type RawPost = {
   id: string;
@@ -11,6 +23,8 @@ export type RawPost = {
   url: string;
   source: string;
   sourceTitle: string;
+  image?: string | null;
+  forwardedFrom?: ForwardedFrom | null;
 };
 
 export type CityItem = RawPost & {
@@ -18,6 +32,8 @@ export type CityItem = RawPost & {
   title: string;
   lead: string;
   fingerprint: string;
+  alsoReported: AlsoReported[];
+  dedup: DedupInfo;
 };
 
 export type SlotView = {
@@ -26,8 +42,18 @@ export type SlotView = {
   url?: string;
 };
 
-export type DigestOutage = Outage & { url: string; source: string };
-export type DigestAfisha = AfishaEvent & { url: string; source: string };
+export type DigestOutage = Outage & {
+  url: string;
+  source: string;
+  alsoReported: AlsoReported[];
+  dedup: DedupInfo;
+};
+export type DigestAfisha = AfishaEvent & {
+  url: string;
+  source: string;
+  alsoReported: AlsoReported[];
+  dedup: DedupInfo;
+};
 
 export type FeedBatch = {
   source: string;
@@ -47,13 +73,16 @@ export type CityDigest = {
   events: { title: string; when: string; url: string }[];
   outages: DigestOutage[];
   afisha: DigestAfisha[];
+  dedupStats: DedupStats;
+};
+
+export type DigestOptions = {
+  seen?: SeenStore;
 };
 
 const AD = /реклама|промокод|\berid\b/i;
 const FRESH_MS = 4 * 24 * 60 * 60 * 1000;
 const LIST_MS = 14 * 24 * 60 * 60 * 1000;
-
-const SOURCE_RANK: Record<string, number> = { Push_kaa: 2, krasnonews: 1 };
 
 export function decodeEntities(value: string): string {
   let out = value.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "");
@@ -85,6 +114,20 @@ export function parseTelegram(html: string, source: string, sourceTitle: string)
       .replace(/[ \t]+\n/g, "\n")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
+    const forwardHref = block.match(
+      /tgme_widget_message_forwarded_from_name[^>]*href="([^"]+)"/i,
+    )?.[1];
+    const forwardName = decodeEntities(
+      block.match(/tgme_widget_message_forwarded_from_name[^>]*>([^<]*)/i)?.[1] ?? "",
+    ).trim();
+    const imageRaw =
+      block.match(
+        /tgme_widget_message_photo_wrap[^>]*background-image:\s*url\('([^']+)'\)/i,
+      )?.[1] ??
+      block.match(
+        /tgme_widget_message_photo_wrap[^>]*background-image:\s*url\(&quot;([^&]+)&quot;\)/i,
+      )?.[1] ??
+      null;
     posts.push({
       id,
       at,
@@ -92,6 +135,10 @@ export function parseTelegram(html: string, source: string, sourceTitle: string)
       url: `https://t.me/${id}`,
       source,
       sourceTitle,
+      image: imageRaw && /^https?:\/\//i.test(imageRaw) ? imageRaw : null,
+      forwardedFrom: forwardName
+        ? { name: forwardName, url: forwardHref ? absoluteHttp(forwardHref) : null }
+        : null,
     });
   }
   return posts;
@@ -141,37 +188,66 @@ export function keepPost(post: RawPost, cityOnly: boolean): boolean {
   return geoClassify(post.text, { assume_local_source: !cityOnly }).is_krasnoarmeysk;
 }
 
-export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number } {
-  const byPrint = new Map<string, CityItem>();
-  const seenId = new Set<string>();
-  let dropped = 0;
-  const sorted = [...posts].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  for (const post of sorted) {
-    if (seenId.has(post.id)) {
-      dropped += 1;
-      continue;
-    }
-    seenId.add(post.id);
-    const print = fingerprint(post.text);
-    if (!print) continue;
-    const next: CityItem = {
-      ...post,
-      ...titleOf(post.text),
-      kind: classify(post.text),
-      fingerprint: print,
-    };
-    const prev = byPrint.get(print);
-    if (!prev) {
-      byPrint.set(print, next);
-      continue;
-    }
-    dropped += 1;
-    const prevRank = SOURCE_RANK[prev.source] ?? 0;
-    const nextRank = SOURCE_RANK[next.source] ?? 0;
-    if (nextRank > prevRank) byPrint.set(print, next);
+function absoluteHttp(value: string): string | null {
+  if (/^https?:\/\//i.test(value)) return value;
+  if (value.startsWith("//")) return `https:${value}`;
+  return null;
+}
+
+function preparePost(post: RawPost) {
+  let outages: Outage[] = [];
+  let afisha: AfishaEvent[] = [];
+  try {
+    outages = extractOutages(post.text, post.at);
+  } catch {
+    outages = [];
   }
-  const items = [...byPrint.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
-  return { items, dropped };
+  try {
+    afisha = extractAfisha(post.text, post.at);
+  } catch {
+    afisha = [];
+  }
+  return {
+    ...post,
+    ...titleOf(post.text),
+    kind: classify(post.text),
+    fingerprint: fingerprint(post.text),
+    outages,
+    afisha,
+  };
+}
+
+function toCityItem(
+  post: ReturnType<typeof preparePost> & { alsoReported: AlsoReported[]; dedup: DedupInfo },
+): CityItem {
+  return {
+    id: post.id,
+    at: post.at,
+    text: post.text,
+    url: post.url,
+    source: post.source,
+    sourceTitle: post.sourceTitle,
+    image: post.image ?? null,
+    forwardedFrom: post.forwardedFrom ?? null,
+    kind: post.kind,
+    title: post.title,
+    lead: post.lead,
+    fingerprint: post.fingerprint,
+    alsoReported: post.alsoReported,
+    dedup: post.dedup,
+  };
+}
+
+export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number } {
+  const result = dedupePrepared(posts.map(preparePost), { stages: ["exact"] });
+  return {
+    items: result.items.map((item) =>
+      toCityItem(
+        item as ReturnType<typeof preparePost> & { alsoReported: AlsoReported[]; dedup: DedupInfo },
+      ),
+    ),
+    dropped: result.dropped,
+  };
 }
 
 function slotLine(item: CityItem | undefined, sourceOk: boolean, quiet: string): SlotView {
@@ -193,19 +269,11 @@ function postsOf(batch: FeedBatch): RawPost[] {
   return [];
 }
 
-function collect<T>(items: CityItem[], read: (item: CityItem) => T[]): T[] {
-  const out: T[] = [];
-  for (const item of items) {
-    try {
-      out.push(...read(item));
-    } catch {
-      // один кривой текст не роняет всю сводку
-    }
-  }
-  return out;
-}
-
-export function buildDigest(batches: FeedBatch[], now = Date.now()): CityDigest {
+export function buildDigest(
+  batches: FeedBatch[],
+  now = Date.now(),
+  options: DigestOptions = {},
+): CityDigest {
   const sources = batches.map((batch) => ({
     id: batch.source,
     title: batch.title,
@@ -218,12 +286,21 @@ export function buildDigest(batches: FeedBatch[], now = Date.now()): CityDigest 
       if (keepPost(post, batch.cityOnly)) raw.push(post);
     }
   }
-  const { items: unique, dropped } = dedupe(raw);
-  const items = unique.filter((item) => now - Date.parse(item.at) < LIST_MS);
+  const deduped = dedupePrepared(raw.map(preparePost), {
+    now,
+    seen: options.seen,
+    freshWithinMs: LIST_MS,
+  });
+  const freshItems = deduped.items.filter((item) => now - Date.parse(item.at) < LIST_MS);
+  const asItem = (item: (typeof freshItems)[number]) =>
+    toCityItem(
+      item as ReturnType<typeof preparePost> & { alsoReported: AlsoReported[]; dedup: DedupInfo },
+    );
+  const listed = freshItems.map(asItem);
   const fresh = (kind: Kind) =>
-    items.find((item) => item.kind === kind && now - Date.parse(item.at) < FRESH_MS);
+    listed.find((item) => item.kind === kind && now - Date.parse(item.at) < FRESH_MS);
   const anyOk = sources.some((source) => source.ok);
-  const events = items
+  const events = listed
     .filter((item) => item.kind === "afisha")
     .slice(0, 6)
     .map((item) => ({
@@ -236,25 +313,29 @@ export function buildDigest(batches: FeedBatch[], now = Date.now()): CityDigest 
       }),
       url: item.url,
     }));
-  const outages = collect(items, (item) =>
-    extractOutages(item.text, item.at).map((outage) => ({
+  const outages: DigestOutage[] = freshItems.flatMap((item) =>
+    item.outages.map((outage) => ({
       ...outage,
       url: item.url,
       source: item.source,
+      alsoReported: item.alsoReported,
+      dedup: item.dedup,
     })),
   );
-  const afisha = collect(items, (item) =>
-    extractAfisha(item.text, item.at).map((event) => ({
+  const afisha: DigestAfisha[] = freshItems.flatMap((item) =>
+    item.afisha.map((event) => ({
       ...event,
       url: item.url,
       source: item.source,
+      alsoReported: item.alsoReported,
+      dedup: item.dedup,
     })),
   );
   return {
     updatedAt: new Date(now).toISOString(),
-    dropped,
+    dropped: deduped.dropped,
     sources,
-    items: items.slice(0, 30),
+    items: listed.slice(0, 30),
     slots: {
       water: slotLine(fresh("water"), anyOk, "Свежих сообщений о воде нет"),
       power: slotLine(fresh("power"), anyOk, "Свежих сообщений о свете нет"),
@@ -263,5 +344,6 @@ export function buildDigest(batches: FeedBatch[], now = Date.now()): CityDigest 
     events,
     outages: outages.slice(0, 40),
     afisha: afisha.slice(0, 30),
+    dedupStats: deduped.stats,
   };
 }
