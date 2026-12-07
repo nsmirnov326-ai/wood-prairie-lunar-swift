@@ -5,6 +5,8 @@ import pipelineFile from "./data/pipeline.json" with { type: "json" };
 import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin } from "./digest-view.ts";
 import { createJsonSeenStore } from "./dedup/store.ts";
 import type { DedupStats, SeenStore } from "./dedup/types.ts";
+import { applyLlmEdits } from "./llm/merge.ts";
+import { resultsStore } from "./llm/results.ts";
 import { loadSources } from "./sources/load.server.ts";
 
 export type SourceType = "telegram" | "html";
@@ -185,10 +187,24 @@ async function loadCityDigest(now = Date.now()): Promise<Loaded> {
   return flight;
 }
 
+/** Сводка с диска или из памяти, без нового обхода лент. Редактура не должна дергать источники. */
+export function peekCachedDigest(): CityDigest | null {
+  if (memory) return memory.data;
+  return readDisk()?.data ?? null;
+}
+
+function withLlm(digest: CityDigest, now: number): CityDigest {
+  try {
+    return applyLlmEdits(digest, resultsStore().read(now));
+  } catch {
+    return digest;
+  }
+}
+
 export async function getCityDigest(): Promise<CityDigest> {
   const now = Date.now();
   const loaded = await loadCityDigest(now);
-  return loaded.digest ?? loaded.raw ?? emptyDigest(now);
+  return withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now);
 }
 
 export async function getCityPages(now = Date.now()): Promise<PageBundle> {
@@ -196,7 +212,8 @@ export async function getCityPages(now = Date.now()): Promise<PageBundle> {
     const loaded = await loadCityDigest(now);
     const origin =
       loaded.origin === "cache" ? "cache" : loaded.origin === "live" ? "live" : "static";
-    return pagesFromDigest(loaded.digest, origin, now);
+    if (!loaded.digest || origin === "static") return pagesFromDigest(null, "static", now);
+    return pagesFromDigest(withLlm(loaded.digest, now), origin, now);
   } catch {
     return pagesFromDigest(null, "static", now);
   }

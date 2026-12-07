@@ -6,6 +6,7 @@ dist/
 .nitro/
 .env
 .env.*
+!.env.example
 *.log
 .DS_Store
 .project_id

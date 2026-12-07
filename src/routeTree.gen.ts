@@ -18,6 +18,8 @@ import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
+import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +66,16 @@ const NewsSlugRoute = NewsSlugRouteImport.update({
   path: '/news/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiLlmRunRoute = ApiLlmRunRouteImport.update({
+  id: '/api/llm/run',
+  path: '/api/llm/run',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiLlmStatusRoute = ApiLlmStatusRouteImport.update({
+  id: '/api/llm/status',
+  path: '/api/llm/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +87,8 @@ export interface FileRoutesByFullPath {
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/api/llm/run': typeof ApiLlmRunRoute
+  '/api/llm/status': typeof ApiLlmStatusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +100,8 @@ export interface FileRoutesByTo {
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/api/llm/run': typeof ApiLlmRunRoute
+  '/api/llm/status': typeof ApiLlmStatusRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,6 +114,8 @@ export interface FileRoutesById {
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/api/llm/run': typeof ApiLlmRunRoute
+  '/api/llm/status': typeof ApiLlmStatusRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +129,8 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/api/digest'
     | '/news/$slug'
+    | '/api/llm/run'
+    | '/api/llm/status'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +142,8 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/api/digest'
     | '/news/$slug'
+    | '/api/llm/run'
+    | '/api/llm/status'
   id:
     | '__root__'
     | '/'
@@ -133,6 +155,8 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/api/digest'
     | '/news/$slug'
+    | '/api/llm/run'
+    | '/api/llm/status'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -145,6 +169,8 @@ export interface RootRouteChildren {
   ZhkhRoute: typeof ZhkhRoute
   ApiDigestRoute: typeof ApiDigestRoute
   NewsSlugRoute: typeof NewsSlugRoute
+  ApiLlmRunRoute: typeof ApiLlmRunRoute
+  ApiLlmStatusRoute: typeof ApiLlmStatusRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +238,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/llm/run': {
+      id: '/api/llm/run'
+      path: '/api/llm/run'
+      fullPath: '/api/llm/run'
+      preLoaderRoute: typeof ApiLlmRunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/llm/status': {
+      id: '/api/llm/status'
+      path: '/api/llm/status'
+      fullPath: '/api/llm/status'
+      preLoaderRoute: typeof ApiLlmStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -225,6 +265,8 @@ const rootRouteChildren: RootRouteChildren = {
   ZhkhRoute: ZhkhRoute,
   ApiDigestRoute: ApiDigestRoute,
   NewsSlugRoute: NewsSlugRoute,
+  ApiLlmRunRoute: ApiLlmRunRoute,
+  ApiLlmStatusRoute: ApiLlmStatusRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

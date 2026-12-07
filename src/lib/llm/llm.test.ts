@@ -1,0 +1,788 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import type { CityDigest, CityItem, CityMember, DigestOutage } from "../city-feed.ts";
+import { presentDigest } from "../digest-view.ts";
+import { createBudgetStore, createMemoryBudget } from "./budget.ts";
+import type { FetchLike } from "./client.ts";
+import { readLlmConfig, type LlmConfig } from "./config.ts";
+import { rewriteInventsFacts } from "./guard.ts";
+import { handleLlmRun, readStatus } from "./http.ts";
+import { createFileLock, createMemoryLock, LOCK_STALE_MS } from "./lock.ts";
+import { pagesWithLlm } from "./merge.ts";
+import { writeJson } from "./disk.ts";
+import {
+  emptySnapshot,
+  createMemoryResults,
+  createResultsStore,
+  type LlmSnapshot,
+  type StoredItem,
+} from "./results.ts";
+import { runLlmCycle, type CycleDeps, type CycleReport } from "./run.ts";
+import { parseModelContent } from "./schema.ts";
+import { moscowDay } from "./time.ts";
+
+const NOW = Date.parse("2026-12-07T09:30:00.000Z");
+const BEFORE_MIDNIGHT = Date.parse("2026-12-07T20:30:00.000Z");
+const AFTER_MIDNIGHT = Date.parse("2026-12-07T21:30:00.000Z");
+
+function config(partial: Partial<LlmConfig> = {}): LlmConfig {
+  return {
+    enabled: true,
+    apiKey: "test-key",
+    baseUrl: "https://api.deepseek.com",
+    model: "deepseek-chat",
+    cronToken: "cron-secret",
+    intervalMs: 30 * 60 * 1000,
+    dailyBudget: 50,
+    batchSize: 8,
+    maxInputChars: 12_000,
+    resultTtlMs: 7 * 24 * 60 * 60 * 1000,
+    ...partial,
+  };
+}
+
+function item(partial: Partial<CityItem> & Pick<CityItem, "id" | "at" | "text">): CityItem {
+  return {
+    url: `https://t.me/kraftyou/${partial.id}`,
+    source: "kraftyou",
+    sourceTitle: "Крафт",
+    image: "https://cdn.example/photo.jpg",
+    forwardedFrom: null,
+    kind: "news",
+    title: partial.text.slice(0, 80),
+    lead: partial.text,
+    fingerprint: partial.id,
+    alsoReported: [],
+    dedup: { clusterId: partial.id, stage: "none", score: 1, borderline: false },
+    ...partial,
+  };
+}
+
+function outage(url: string, partial: Partial<DigestOutage> = {}): DigestOutage {
+  return {
+    type: "water",
+    dates: ["2026-12-08"],
+    timeFrom: "09:00",
+    timeTo: "13:00",
+    places: ["улица Чкалова"],
+    title: "Воду отключат",
+    source: "kraftyou",
+    url,
+    alsoReported: [],
+    dedup: { clusterId: url, stage: "none", score: 1, borderline: false },
+    ...partial,
+  };
+}
+
+function digest(items: CityItem[], extra: Partial<CityDigest> = {}): CityDigest {
+  return {
+    updatedAt: "2026-12-07T09:30:00.000Z",
+    dropped: 0,
+    sources: [{ id: "kraftyou", title: "Крафт", ok: true }],
+    items,
+    slots: {
+      water: { state: "no", line: "Свежих сообщений о воде нет" },
+      power: { state: "no", line: "Свежих сообщений о свете нет" },
+      road: { state: "no", line: "Свежих сообщений о дорогах нет" },
+    },
+    events: [],
+    outages: [],
+    afisha: [],
+    dedupStats: {
+      before: items.length,
+      after: items.length,
+      clusters: 0,
+      borderline: 0,
+      stages: { exact: 0, fact: 0, fuzzy: 0 },
+      outagesBefore: 0,
+      outagesAfter: 0,
+      afishaBefore: 0,
+      afishaAfter: 0,
+      examples: [],
+      borderlineExamples: [],
+    },
+    ...extra,
+  };
+}
+
+function modelItem(id: string, partial: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    id,
+    headline: "Короткий заголовок",
+    lead: "Во дворе снова тихо.",
+    category: "news",
+    verdict: "publish",
+    reason: null,
+    ...partial,
+  };
+}
+
+function chat(content: unknown, status = 200): Response {
+  const text = typeof content === "string" ? content : JSON.stringify(content);
+  return new Response(JSON.stringify({ choices: [{ message: { content: text } }] }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+type Call = { url: string; auth: string; body: string };
+
+function recordingFetch(handler: (call: Call, index: number) => Response): {
+  fetchImpl: FetchLike;
+  calls: Call[];
+} {
+  const calls: Call[] = [];
+  const fetchImpl: FetchLike = async (url, init) => {
+    const headers = new Headers(init?.headers);
+    const call = { url, auth: headers.get("authorization") ?? "", body: String(init?.body ?? "") };
+    calls.push(call);
+    return handler(call, calls.length - 1);
+  };
+  return { fetchImpl, calls };
+}
+
+function deps(partial: Partial<CycleDeps> & Pick<CycleDeps, "digest" | "fetchImpl">): CycleDeps {
+  return {
+    now: NOW,
+    config: config(),
+    budget: createMemoryBudget({ day: "2026-12-07", used: 0, lastRunAt: null }),
+    results: createMemoryResults(),
+    lock: createMemoryLock(),
+    usePeek: false,
+    peek: () => null,
+    log: () => {},
+    ...partial,
+  };
+}
+
+function stored(partial: Partial<StoredItem> & Pick<StoredItem, "id">): StoredItem {
+  return {
+    savedAt: NOW,
+    headline: "Короткий заголовок",
+    lead: "Во дворе снова тихо.",
+    category: "news",
+    verdict: "publish",
+    reason: null,
+    fallback: "ok",
+    ...partial,
+  };
+}
+
+test("moscow day rolls at midnight in Europe/Moscow", () => {
+  assert.equal(moscowDay(BEFORE_MIDNIGHT), "2026-12-07");
+  assert.equal(moscowDay(AFTER_MIDNIGHT), "2026-12-08");
+});
+
+test("disabled without a key: no calls and pages stay raw", async () => {
+  const off = readLlmConfig({});
+  assert.equal(off.enabled, false);
+  assert.equal(off.baseUrl, "https://api.deepseek.com");
+  assert.equal(off.model, "deepseek-chat");
+  assert.equal(off.dailyBudget, 50);
+  assert.equal(off.intervalMs, 30 * 60 * 1000);
+
+  const named = readLlmConfig({
+    DEEPSEEK_API_KEY: "k",
+    DEEPSEEK_BASE_URL: "https://api.deepseek.com/",
+    DEEPSEEK_MODEL: "deepseek-reasoner",
+  });
+  assert.equal(named.enabled, true);
+  assert.equal(named.baseUrl, "https://api.deepseek.com");
+  assert.equal(named.model, "deepseek-reasoner");
+
+  const post = item({
+    id: "raw",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой заголовок",
+    lead: "Сырой лид",
+  });
+  const source = digest([post]);
+  let calls = 0;
+  const report = await runLlmCycle(
+    deps({
+      digest: source,
+      config: config({ enabled: false, apiKey: null }),
+      fetchImpl: async () => {
+        calls += 1;
+        throw new Error("must not call");
+      },
+    }),
+  );
+  assert.equal(calls, 0);
+  assert.equal(report.skipped, "disabled");
+  assert.equal(report.requested, false);
+
+  const raw = presentDigest(source, NOW, "live");
+  const same = pagesWithLlm(source, emptySnapshot(), NOW, "live");
+  assert.deepEqual(
+    same.news.map((row) => [row.title, row.lead, row.text]),
+    raw.news.map((row) => [row.title, row.lead, row.text]),
+  );
+});
+
+test("batches oldest items first and does not call when nothing is new", async () => {
+  const posts = ["c", "a", "b"].map((id, index) =>
+    item({
+      id,
+      at: new Date(Date.parse("2026-12-07T06:00:00.000Z") + index * 3600_000).toISOString(),
+      text: `Сообщение ${id} про двор на Чкалова без новых чисел.`,
+    }),
+  );
+  posts[0]!.at = "2026-12-07T10:00:00.000Z";
+  posts[1]!.at = "2026-12-07T06:00:00.000Z";
+  posts[2]!.at = "2026-12-07T08:00:00.000Z";
+  const source = digest(posts);
+  const seen: string[][] = [];
+  const { fetchImpl, calls } = recordingFetch((call) => {
+    const body = JSON.parse(call.body) as { messages: { content: string }[] };
+    const payload = JSON.parse(body.messages[1]?.content ?? "{}") as { items: { id: string }[] };
+    seen.push(payload.items.map((row) => row.id));
+    return chat({
+      items: payload.items.map((row) => modelItem(row.id, { headline: `Заголовок ${row.id}` })),
+      clusters: [],
+    });
+  });
+  const budget = createMemoryBudget({ day: "2026-12-07", used: 0, lastRunAt: null });
+  const results = createMemoryResults();
+  const shared = {
+    digest: source,
+    fetchImpl,
+    budget,
+    results,
+    lock: createMemoryLock(),
+    config: config({ batchSize: 2 }),
+    now: NOW,
+  };
+  const first = await runLlmCycle(deps(shared));
+  assert.equal(first.sent, 2);
+  assert.equal(first.requested, true);
+  assert.deepEqual(seen, [["a", "b"]]);
+  assert.equal(calls[0]?.url, "https://api.deepseek.com/chat/completions");
+  assert.equal(calls[0]?.auth, "Bearer test-key");
+  assert.match(calls[0]?.body ?? "", /"model":"deepseek-chat"/);
+
+  const second = await runLlmCycle(deps(shared));
+  assert.deepEqual(seen[1], ["c"]);
+  assert.equal(second.sent, 1);
+
+  const third = await runLlmCycle(deps(shared));
+  assert.equal(third.requested, false);
+  assert.equal(third.skipped, "idle");
+  assert.equal(calls.length, 2);
+});
+
+test("daily budget stops calls and Moscow midnight resets the counter", async () => {
+  const post = item({
+    id: "budget",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const source = digest([post]);
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return chat({ items: [modelItem("budget")], clusters: [] });
+  };
+  const budget = createMemoryBudget({ day: "2026-12-07", used: 50, lastRunAt: null });
+  const blocked = await runLlmCycle(
+    deps({
+      digest: source,
+      fetchImpl,
+      budget,
+      now: BEFORE_MIDNIGHT,
+      results: createMemoryResults(),
+    }),
+  );
+  assert.equal(calls, 0);
+  assert.equal(blocked.skipped, "budget");
+  assert.equal(blocked.requestsUsedToday, 50);
+
+  const opened = await runLlmCycle(
+    deps({
+      digest: source,
+      fetchImpl,
+      budget,
+      now: AFTER_MIDNIGHT,
+      results: createMemoryResults(),
+    }),
+  );
+  assert.equal(calls, 1);
+  assert.equal(opened.requested, true);
+  assert.equal(opened.requestsUsedToday, 1);
+  assert.equal(budget.read(AFTER_MIDNIGHT).day, "2026-12-08");
+  assert.equal(budget.read(AFTER_MIDNIGHT).used, 1);
+});
+
+test("saved results survive a new store and are not sent again", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-persist-"));
+  const post = item({
+    id: "keep",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const source = digest([post]);
+  let calls = 0;
+  const fetchImpl: FetchLike = async () => {
+    calls += 1;
+    return chat({
+      items: [modelItem("keep", { headline: "Фонарь на Чкалова снова горит" })],
+      clusters: [],
+    });
+  };
+  const firstResults = createResultsStore(join(dir, "llm-results.json"));
+  const firstBudget = createBudgetStore(join(dir, "llm-budget.json"));
+  await runLlmCycle(
+    deps({ digest: source, fetchImpl, results: firstResults, budget: firstBudget, now: NOW }),
+  );
+  assert.equal(calls, 1);
+
+  const again = await runLlmCycle(
+    deps({
+      digest: source,
+      fetchImpl,
+      results: createResultsStore(join(dir, "llm-results.json")),
+      budget: createBudgetStore(join(dir, "llm-budget.json")),
+      now: NOW,
+    }),
+  );
+  assert.equal(calls, 1);
+  assert.equal(again.requested, false);
+  assert.equal(again.skipped, "idle");
+  assert.equal(again.requestsUsedToday, 1);
+});
+
+test("a held lock skips the run and two overlapping runs share one request", async () => {
+  const post = item({
+    id: "lock",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const source = digest([post]);
+  const held = createMemoryLock();
+  assert.equal(held.tryAcquire(NOW), true);
+  let calls = 0;
+  const blocked = await runLlmCycle(
+    deps({
+      digest: source,
+      lock: held,
+      fetchImpl: async () => {
+        calls += 1;
+        return chat({ items: [], clusters: [] });
+      },
+    }),
+  );
+  assert.equal(blocked.skipped, "locked");
+  assert.equal(calls, 0);
+  held.release();
+
+  const dir = mkdtempSync(join(tmpdir(), "llm-lock-"));
+  const file = join(dir, "llm-lock.json");
+  const first = createFileLock(file);
+  const second = createFileLock(file);
+  assert.equal(first.tryAcquire(NOW), true);
+  assert.equal(second.tryAcquire(NOW), false);
+  first.release();
+  assert.equal(second.tryAcquire(NOW + 1), true);
+  second.release();
+  writeJson(file, { token: "other", startedAt: NOW - LOCK_STALE_MS - 5_000 });
+  assert.equal(createFileLock(file).tryAcquire(NOW), true);
+
+  let slow = 0;
+  const lock = createMemoryLock();
+  const results = createMemoryResults();
+  const budget = createMemoryBudget({ day: "2026-12-07", used: 0, lastRunAt: null });
+  const fetchImpl: FetchLike = async () => {
+    slow += 1;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return chat({ items: [modelItem("lock")], clusters: [] });
+  };
+  const shared = deps({ digest: source, fetchImpl, lock, results, budget, now: NOW });
+  const [left, right] = await Promise.all([runLlmCycle(shared), runLlmCycle(shared)]);
+  assert.equal(slow, 1);
+  assert.equal(left.sent, 1);
+  assert.equal(right.sent, 1);
+  assert.equal(left.requestsUsedToday, 1);
+});
+
+test("invalid JSON is retried once and then the raw text stays", async () => {
+  const post = item({
+    id: "bad",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой заголовок",
+    lead: "Сырой лид",
+  });
+  const source = digest([post]);
+  const { fetchImpl, calls } = recordingFetch(() => chat("это не json"));
+  const results = createMemoryResults();
+  const first = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
+  assert.equal(calls.length, 2);
+  assert.equal(first.sent, 0);
+  assert.equal(first.attempts, 2);
+  const pages = pagesWithLlm(source, results.read(NOW), NOW);
+  assert.equal(pages.news[0]?.title, "Сырой заголовок");
+  assert.equal(pages.news[0]?.lead, "Сырой лид");
+
+  const second = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
+  assert.equal(calls.length, 2);
+  assert.equal(second.requested, false);
+});
+
+test("a bad reply followed by a valid one is accepted on the single retry", async () => {
+  const post = item({
+    id: "retry",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  let n = 0;
+  const report = await runLlmCycle(
+    deps({
+      digest: digest([post]),
+      fetchImpl: async () => {
+        n += 1;
+        if (n === 1) return chat("{");
+        return chat({
+          items: [modelItem("retry", { headline: "Фонарь у арки снова горит" })],
+          clusters: [],
+        });
+      },
+    }),
+  );
+  assert.equal(n, 2);
+  assert.equal(report.sent, 1);
+  assert.equal(report.requestsUsedToday, 2);
+});
+
+test("invented numbers and a new month drop the rewrite", async () => {
+  assert.equal(rewriteInventsFacts("с 9:00 до 13:00", "с 9:00 до 13:00"), false);
+  assert.equal(rewriteInventsFacts("7 декабря", "7 января"), true);
+  assert.equal(rewriteInventsFacts("фонарь", "счёт 5000"), true);
+
+  const clean = item({
+    id: "clean",
+    at: "2026-12-07T07:00:00.000Z",
+    text: "Во дворе на Чкалова 8 декабря с 9:00 до 13:00 не будет воды.",
+    title: "Сырой чистый",
+  });
+  const dirty = item({
+    id: "dirty",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Сырой фонарь",
+    lead: "Сырой лид фонаря",
+  });
+  const water = outage(clean.url);
+  const source = digest([dirty, clean], { outages: [water] });
+  const results = createMemoryResults();
+  await runLlmCycle(
+    deps({
+      digest: source,
+      results,
+      fetchImpl: async () =>
+        chat({
+          items: [
+            modelItem("clean", {
+              headline: "Воды не будет 8 декабря",
+              lead: "На Чкалова отключение с 9:00 до 13:00.",
+              category: "жкх",
+            }),
+            modelItem("dirty", {
+              headline: "Фонарь починили за 5000 рублей",
+              lead: "Работы прошли 7 января.",
+            }),
+          ],
+          clusters: [],
+        }),
+    }),
+  );
+  const pages = pagesWithLlm(source, results.read(NOW), NOW);
+  const kept = pages.news.find((row) => row.id === "clean");
+  const dropped = pages.news.find((row) => row.id === "dirty");
+  assert.equal(kept?.title, "Воды не будет 8 декабря");
+  assert.equal(kept?.section, "zhkh");
+  assert.equal(kept?.text, clean.text);
+  assert.equal(dropped?.title, "Сырой фонарь");
+  assert.equal(dropped?.lead, "Сырой лид фонаря");
+  assert.equal(pages.outages[0]?.place, "улица Чкалова");
+  assert.equal(pages.outages[0]?.time, "9:00–13:00");
+  assert.equal(
+    pages.news.find((row) => row.id === "clean")?.image,
+    "https://cdn.example/photo.jpg",
+  );
+});
+
+test("moderation hides a post and the public status does not show its text", async () => {
+  const hidden = item({
+    id: "away",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "В Покровске Донецкой области перекрыли дорогу у вокзала.",
+    title: "Чужой город",
+    lead: "Текст, которого не должно быть на сайте",
+    url: "https://t.me/kraftyou/away",
+  });
+  const local = item({
+    id: "home",
+    at: "2026-12-07T07:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+    title: "Местный фонарь",
+  });
+  const logs: string[] = [];
+  const results = createMemoryResults();
+  const report = await runLlmCycle(
+    deps({
+      digest: digest([hidden, local], {
+        outages: [outage(hidden.url)],
+        slots: {
+          water: { state: "yes", line: hidden.text, url: hidden.url },
+          power: { state: "no", line: "Свежих сообщений о свете нет" },
+          road: { state: "no", line: "Свежих сообщений о дорогах нет" },
+        },
+      }),
+      results,
+      log: (row) => logs.push(JSON.stringify(row)),
+      fetchImpl: async () =>
+        chat({
+          items: [
+            modelItem("away", {
+              headline: "Перекрыли дорогу",
+              lead: "Секретная подробность про вокзал.",
+              verdict: "hide",
+              reason: "other_town",
+            }),
+            modelItem("home", { headline: "Фонарь на Чкалова" }),
+          ],
+          clusters: [],
+        }),
+    }),
+  );
+  const pages = pagesWithLlm(
+    digest([hidden, local], {
+      outages: [outage(hidden.url)],
+      slots: {
+        water: { state: "yes", line: hidden.text, url: hidden.url },
+        power: { state: "no", line: "Свежих сообщений о свете нет" },
+        road: { state: "no", line: "Свежих сообщений о дорогах нет" },
+      },
+    }),
+    results.read(NOW),
+    NOW,
+  );
+  assert.equal(
+    pages.news.some((row) => row.title.includes("Чужой") || row.lead.includes("не должно")),
+    false,
+  );
+  assert.equal(
+    pages.news.some((row) => row.id === "home"),
+    true,
+  );
+  assert.equal(pages.outages.length, 0);
+  assert.equal(pages.slots.water.state, "no");
+  assert.match(logs.join("\n"), /"id":"away"/);
+  assert.match(logs.join("\n"), /other_town/);
+  assert.equal(logs.join("\n").includes("test-key"), false);
+  assert.equal(logs.join("\n").includes("Секретная подробность"), false);
+  assert.equal(logs.join("\n").includes("вокзал"), false);
+  assert.equal(report.hidden[0]?.reason, "other_town");
+
+  const status = readStatus(NOW, {
+    budget: createMemoryBudget({ day: "2026-12-07", used: 1, lastRunAt: null }),
+    results,
+    peek: () => digest([hidden, local]),
+  });
+  assert.equal(status.hidden, 1);
+  assert.equal(status.pending, 0);
+  assert.equal(JSON.stringify(status).includes("Чужой город"), false);
+  assert.equal(JSON.stringify(status).includes("вокзал"), false);
+
+  const criticism = parseModelContent(
+    JSON.stringify({
+      items: [modelItem("x", { verdict: "hide", reason: "критика власти" })],
+      clusters: [],
+    }),
+  );
+  assert.deepEqual(criticism?.rejectedIds, ["x"]);
+  assert.equal(criticism?.items.length, 0);
+});
+
+test("a borderline cluster splits when the model says the stories differ", async () => {
+  const road: CityMember = {
+    id: "road",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "У Московских ворот продолжается ремонт пешеходной дорожки.",
+    url: "https://t.me/kraftyou/road",
+    source: "kraftyou",
+    sourceTitle: "Крафт",
+    image: null,
+    forwardedFrom: null,
+    kind: "news",
+    title: "Ремонт дорожки",
+    lead: "Ремонт у ворот",
+    fingerprint: "road",
+    outages: [],
+    afisha: [],
+  };
+  const school: CityMember = {
+    id: "school",
+    at: "2026-12-07T09:00:00.000Z",
+    text: "В школе номер 1 прошёл урок безопасности для младших классов.",
+    url: "https://t.me/riamo/school",
+    source: "riamo",
+    sourceTitle: "РИАМО",
+    image: null,
+    forwardedFrom: null,
+    kind: "news",
+    title: "Урок в школе",
+    lead: "Урок безопасности",
+    fingerprint: "school",
+    outages: [],
+    afisha: [],
+  };
+  const merged = item({
+    id: "road",
+    at: road.at,
+    text: road.text,
+    title: road.title,
+    lead: road.lead,
+    url: road.url,
+    alsoReported: [
+      { source: "РИАМО", url: school.url, title: school.title, publishedAt: school.at },
+    ],
+    dedup: { clusterId: "fuzzy-gates", stage: "fuzzy", score: 0.5, borderline: true },
+    members: [road, school],
+  });
+  let asked = "";
+  const results = createMemoryResults();
+  await runLlmCycle(
+    deps({
+      digest: digest([merged]),
+      results,
+      fetchImpl: async (_url, init) => {
+        asked = String(init?.body ?? "");
+        return chat({
+          items: [modelItem("road", { headline: "Дорожку у ворот ремонтируют" })],
+          clusters: [{ clusterId: "fuzzy-gates", sameStory: false }],
+        });
+      },
+    }),
+  );
+  assert.match(asked, /fuzzy-gates/);
+  assert.match(asked, /урок безопасности/);
+  const pages = pagesWithLlm(digest([merged]), results.read(NOW), NOW);
+  const titles = pages.news.map((row) => row.title).sort();
+  assert.deepEqual(titles, ["Дорожку у ворот ремонтируют", "Урок в школе"]);
+  assert.equal(
+    pages.news.every((row) => row.also === ""),
+    true,
+  );
+
+  const kept: LlmSnapshot = {
+    items: { road: stored({ id: "road", headline: "Дорожку у ворот ремонтируют" }) },
+    clusters: { "fuzzy-gates": { clusterId: "fuzzy-gates", sameStory: true, savedAt: NOW } },
+  };
+  const together = pagesWithLlm(digest([merged]), kept, NOW);
+  assert.equal(together.news.length, 1);
+  assert.match(together.news[0]?.also ?? "", /РИАМО/);
+});
+
+test("edits merge into pages while regex fields and the photo stay", async () => {
+  const post = item({
+    id: "page",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова 8 декабря с 9:00 до 13:00 не будет воды.",
+    title: "Длинный сырой заголовок про отключение воды на Чкалова",
+    lead: "Сырой лид целиком повторяет источник и не должен остаться.",
+  });
+  const source = digest([post], { outages: [outage(post.url)] });
+  const snapshot: LlmSnapshot = {
+    items: {
+      page: stored({
+        id: "page",
+        headline: "Воды не будет на Чкалова",
+        lead: "8 декабря с 9:00 до 13:00 воды не будет.",
+        category: "жкх",
+      }),
+    },
+    clusters: {},
+  };
+  const pages = pagesWithLlm(source, snapshot, NOW);
+  assert.equal(pages.news[0]?.title, "Воды не будет на Чкалова");
+  assert.equal(pages.news[0]?.lead, "8 декабря с 9:00 до 13:00 воды не будет.");
+  assert.equal(pages.news[0]?.text, post.text);
+  assert.equal(pages.news[0]?.image, "https://cdn.example/photo.jpg");
+  assert.equal(pages.news[0]?.section, "zhkh");
+  assert.equal(pages.notices[0]?.id, "page");
+  assert.equal(pages.outages[0]?.place, "улица Чкалова");
+  assert.equal(pages.outages[0]?.time, "9:00–13:00");
+  assert.equal(pages.origin, "live");
+});
+
+test("the cron endpoint rejects a missing token and does not run", async () => {
+  let ran = 0;
+  const request = (authorization?: string) =>
+    new Request("https://example.test/api/llm/run", {
+      method: "POST",
+      headers: authorization ? { authorization } : {},
+    });
+  const denied = await handleLlmRun(request(), {
+    token: "cron-secret",
+    run: async () => {
+      ran += 1;
+      return {} as CycleReport;
+    },
+  });
+  assert.equal(denied.status, 401);
+  const wrong = await handleLlmRun(request("Bearer other"), {
+    token: "cron-secret",
+    run: async () => {
+      ran += 1;
+      return {} as CycleReport;
+    },
+  });
+  assert.equal(wrong.status, 401);
+  const open = await handleLlmRun(request("Bearer cron-secret"), {
+    token: null,
+    run: async () => {
+      ran += 1;
+      return {} as CycleReport;
+    },
+  });
+  assert.equal(open.status, 401);
+  assert.equal(ran, 0);
+  const report: CycleReport = {
+    enabled: true,
+    requested: true,
+    sent: 1,
+    attempts: 1,
+    requestsUsedToday: 1,
+    dailyBudget: 50,
+    pending: 0,
+    skipped: null,
+    hidden: [{ id: "away", reason: "spam" }],
+    error: null,
+  };
+  const allowed = await handleLlmRun(request("Bearer cron-secret"), {
+    token: "cron-secret",
+    run: async () => report,
+  });
+  assert.equal(allowed.status, 200);
+  const body = (await allowed.json()) as { hidden: { id: string; reason: string }[]; sent: number };
+  assert.equal(body.sent, 1);
+  assert.equal(body.hidden[0]?.reason, "spam");
+  assert.equal(JSON.stringify(body).includes("test-key"), false);
+});
+
+test("a broken cache directory still keeps the result in memory", () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-ro-"));
+  const blocker = join(dir, "not-dir");
+  writeFileSync(blocker, "x");
+  const store = createResultsStore(join(blocker, "llm-results.json"));
+  store.write({
+    items: { keep: stored({ id: "keep" }) },
+    clusters: {},
+  });
+  assert.equal(store.read(NOW).items.keep?.headline, "Короткий заголовок");
+});

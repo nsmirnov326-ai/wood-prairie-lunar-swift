@@ -1,0 +1,97 @@
+import { timingSafeEqual } from "node:crypto";
+import { peekCachedDigest } from "../city-feed.server.ts";
+import { budgetStore, type BudgetStore } from "./budget.ts";
+import { isLongRunningServer, readLlmConfig } from "./config.ts";
+import { resultsStore, type ResultsStore } from "./results.ts";
+import { runLlmCycle, type CycleReport } from "./run.ts";
+import type { CityDigest } from "../city-feed.ts";
+
+export type LlmStatus = {
+  enabled: boolean;
+  requestsUsedToday: number;
+  dailyBudget: number;
+  day: string;
+  lastRunAt: string | null;
+  pending: number;
+  hidden: number;
+  intervalMs: number;
+  scheduler: "interval" | "cron";
+};
+
+export function readStatus(
+  now = Date.now(),
+  deps?: { budget?: BudgetStore; results?: ResultsStore; peek?: () => CityDigest | null },
+): LlmStatus {
+  const config = readLlmConfig();
+  const budget = (deps?.budget ?? budgetStore()).read(now);
+  const snapshot = (deps?.results ?? resultsStore()).read(now);
+  let pending = 0;
+  try {
+    const digest = (deps?.peek ?? peekCachedDigest)();
+    pending = digest ? digest.items.filter((item) => !snapshot.items[item.id]).length : 0;
+  } catch {
+    pending = 0;
+  }
+  return {
+    enabled: config.enabled,
+    requestsUsedToday: budget.used,
+    dailyBudget: config.dailyBudget,
+    day: budget.day,
+    lastRunAt: budget.lastRunAt,
+    pending,
+    hidden: Object.values(snapshot.items).filter(
+      (item) => item.verdict === "hide" && item.fallback !== "invalid",
+    ).length,
+    intervalMs: config.intervalMs,
+    scheduler: isLongRunningServer() ? "interval" : "cron",
+  };
+}
+
+export function handleLlmStatus(now = Date.now()): Response {
+  return Response.json(readStatus(now), { headers: { "cache-control": "no-store" } });
+}
+
+function providedToken(request: Request): string | null {
+  const header = request.headers.get("authorization") ?? "";
+  if (header.toLowerCase().startsWith("bearer ")) return header.slice(7).trim() || null;
+  return request.headers.get("x-llm-token")?.trim() || null;
+}
+
+function tokenMatches(provided: string | null, expected: string): boolean {
+  if (!provided) return false;
+  const left = Buffer.from(provided);
+  const right = Buffer.from(expected);
+  if (left.length !== right.length) return false;
+  return timingSafeEqual(left, right);
+}
+
+export async function handleLlmRun(
+  request: Request,
+  options?: { run?: () => Promise<CycleReport>; token?: string | null },
+): Promise<Response> {
+  const token = options && "token" in options ? (options.token ?? null) : readLlmConfig().cronToken;
+  if (!token || !tokenMatches(providedToken(request), token)) {
+    return Response.json(
+      { error: "unauthorized" },
+      { status: 401, headers: { "cache-control": "no-store" } },
+    );
+  }
+  const report = await (options?.run ?? (() => runLlmCycle()))();
+  return Response.json(publicReport(report), { headers: { "cache-control": "no-store" } });
+}
+
+/** Ответ крону: счётчики и причины скрытия, без текстов новостей и без ключа. */
+export function publicReport(report: CycleReport) {
+  return {
+    enabled: report.enabled,
+    requested: report.requested,
+    sent: report.sent,
+    attempts: report.attempts,
+    requestsUsedToday: report.requestsUsedToday,
+    dailyBudget: report.dailyBudget,
+    pending: report.pending,
+    skipped: report.skipped,
+    hidden: report.hidden,
+    error: report.error,
+  };
+}

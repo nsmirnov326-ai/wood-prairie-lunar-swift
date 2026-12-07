@@ -339,6 +339,9 @@ test("пограничный пересказ помечается, но мод�
     assert.equal(items.length, 1);
     assert.equal(items[0]?.dedup.borderline, true);
     assert.equal(items[0]?.dedup.stage, "fuzzy");
+    assert.equal(items[0]?.members?.length, 2);
+    assert.ok(items[0]?.members?.some((member) => member.url.endsWith("/p")));
+    assert.ok(items[0]?.members?.some((member) => member.url.includes("riamo.ru")));
   } else {
     assert.fail(`ожидался пограничный балл, получилось ${score}`);
   }
