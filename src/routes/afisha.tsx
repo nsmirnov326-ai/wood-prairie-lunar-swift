@@ -1,11 +1,15 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { EVENTS, articlesBy, formatDate } from "@/lib/content";
+import { createFileRoute } from "@tanstack/react-router";
 import { Kicker } from "@/components/site-shell";
+import { loadCityPages } from "@/lib/city-pages";
+import type { EventView } from "@/lib/digest-view";
 
-export const Route = createFileRoute("/afisha")({ component: AfishaPage });
+export const Route = createFileRoute("/afisha")({
+  loader: () => loadCityPages(),
+  component: AfishaPage,
+});
 
 function AfishaPage() {
-  const items = articlesBy("afisha");
+  const pages = Route.useLoaderData();
   return (
     <div>
       <Kicker>Афиша</Kicker>
@@ -13,28 +17,48 @@ function AfishaPage() {
       <p className="mt-3 max-w-2xl text-muted">
         Дата, место, кто проводит. Без этого карточка не выходит.
       </p>
-      <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-        {EVENTS.map((event) => (
-          <li key={event.title} className="border border-line p-5">
-            <p className="font-serif text-3xl text-brick">{event.date}</p>
-            <h2 className="mt-2 font-serif text-2xl">{event.title}</h2>
-            <p className="mt-2 text-muted">{event.place}</p>
-          </li>
-        ))}
-      </ul>
-      <ul className="mt-10">
-        {items.map((a) => (
-          <li key={a.slug}>
-            <h2 className="font-serif text-2xl">
-              <Link to="/news/$slug" params={{ slug: a.slug }} className="hover:text-brick">
-                {a.title}
-              </Link>
-            </h2>
-            <p className="mt-2 text-muted">{a.lead}</p>
-            <p className="mt-1 text-sm text-muted tabular-nums">{formatDate(a.date)}</p>
-          </li>
-        ))}
-      </ul>
+      {pages.events.length ? (
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
+          {pages.events.map((event) => (
+            <EventCard key={event.id} event={event} />
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-8 text-muted">{pages.emptyEvents}</p>
+      )}
     </div>
+  );
+}
+
+function EventCard({ event }: { event: EventView }) {
+  const extra = [event.weekday, event.time, event.price, event.age].filter(Boolean).join(", ");
+  const body = (
+    <>
+      <p className="font-serif text-3xl text-brick">
+        {event.day}
+        {event.month ? ` ${event.month}` : ""}
+      </p>
+      <h2 className="mt-2 font-serif text-2xl">{event.title}</h2>
+      {event.place ? <p className="mt-2 text-muted">{event.place}</p> : null}
+      {extra ? <p className="mt-1 text-sm text-muted">{extra}</p> : null}
+      {event.also ? <p className="mt-1 text-sm text-muted">{event.also}</p> : null}
+    </>
+  );
+  return (
+    <li className="border border-line p-5">
+      {event.href ? (
+        <a
+          href={event.href}
+          target="_blank"
+          rel="noreferrer"
+          className="block"
+          style={{ color: "inherit", textDecoration: "none" }}
+        >
+          {body}
+        </a>
+      ) : (
+        body
+      )}
+    </li>
   );
 }
