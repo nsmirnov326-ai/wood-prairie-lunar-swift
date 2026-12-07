@@ -10,6 +10,7 @@ import {
   compareAuthInvariant,
   probeDevAuthEnabled,
 } from "./check-auth-invariant.mjs";
+import { readEnv } from "./read-env.mjs";
 import {
   baselineComparison,
   bodyTextPrefix,
@@ -59,7 +60,7 @@ if (baselineRequested) {
   }
 }
 
-const timeoutMs = Number(process.env.BROWSER_SMOKE_TIMEOUT_MS || 45000);
+const timeoutMs = Number(readEnv("BROWSER_SMOKE_TIMEOUT_MS") || 45000);
 
 const VIEWPORTS = [
   { name: "desktop", width: 1280, height: 800, screenshot: outPng },

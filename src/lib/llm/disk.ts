@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { readEnv } from "../env.server.ts";
 
 /**
  * JSON на диске, как кэш сводки и дедупа.
@@ -9,7 +10,7 @@ import { dirname, join } from "node:path";
  */
 
 export function cacheFile(name: string): string {
-  const root = process.env.LLM_CACHE_DIR?.trim() || join(process.cwd(), ".cache");
+  const root = readEnv("LLM_CACHE_DIR") || join(process.cwd(), ".cache");
   return join(root, name);
 }
 

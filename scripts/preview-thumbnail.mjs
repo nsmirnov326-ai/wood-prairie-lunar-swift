@@ -5,6 +5,7 @@
 // not download the file.
 import { chromium } from "playwright";
 import { checkedOutputPath, checkedUrl } from "./browser-guard.mjs";
+import { readEnv } from "./read-env.mjs";
 
 // The service always passes a loopback URL and a /tmp path; the checks keep that
 // true when the script is invoked by hand.
@@ -13,7 +14,7 @@ const outPng = checkedOutputPath(process.argv[3] || "/tmp/preview-thumbnail.png"
   "/tmp",
   "/workspace",
 ]);
-const timeoutMs = Number(process.env.PREVIEW_THUMBNAIL_TIMEOUT_MS || 45000);
+const timeoutMs = Number(readEnv("PREVIEW_THUMBNAIL_TIMEOUT_MS") || 45000);
 
 const browser = await chromium.launch({
   headless: true,

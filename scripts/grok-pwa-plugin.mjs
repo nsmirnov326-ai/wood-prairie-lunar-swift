@@ -16,6 +16,7 @@ import {
   renderInstallPageHtml,
   renderWebManifest,
   snapshotOgIdentity,
+  envText,
 } from "./grok-pwa-shared.mjs";
 
 export const GROK_OG_IDENTITY_ID = "virtual:grok-og-identity";
@@ -167,7 +168,7 @@ export function grokPwaPlugin() {
     },
     transformIndexHtml(html) {
       return injectGrokPwaHead(html, {
-        host: process.env.VITE_PUBLIC_HOSTNAME ?? "",
+        host: envText("VITE_PUBLIC_HOSTNAME"),
         cwd: root,
       });
     },

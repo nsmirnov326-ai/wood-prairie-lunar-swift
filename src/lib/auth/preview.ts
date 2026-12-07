@@ -16,10 +16,12 @@
  * not kept in this repo. This is a dedicated, low-privilege client
  * (preview-only, `*.grok-sandbox.com`).
  */
+import { readEnv } from "../env.server.ts";
+
 export const PREVIEW_CLIENT_ID = "grok_preview";
 // The shared preview secret is not stored in the repo. Set
 // GROK_PREVIEW_CLIENT_SECRET in the environment (it must match the broker).
-export const PREVIEW_CLIENT_SECRET = process.env.GROK_PREVIEW_CLIENT_SECRET ?? "";
+export const PREVIEW_CLIENT_SECRET = readEnv("GROK_PREVIEW_CLIENT_SECRET") ?? "";
 
 /** The shared auth broker issuer (OIDC discovery lives under it). */
 export const GROK_ISSUER_DEFAULT = "https://auth.grok.me";

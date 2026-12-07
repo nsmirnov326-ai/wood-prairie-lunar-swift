@@ -1,6 +1,14 @@
+import { readEnv as readEnvValue, BUILD_STUB, stripBuildStubs } from "../../scripts/read-env.mjs";
+
+export { BUILD_STUB, stripBuildStubs };
+
+/** Bracket read. Empty strings and the RelaxDev build stub are unset. */
+export function readEnv(key: string, source: NodeJS.ProcessEnv = process.env): string | undefined {
+  return readEnvValue(key, source);
+}
+
 export function env(key: string): string | undefined {
-  const v = process.env[key]?.trim();
-  return v || undefined;
+  return readEnv(key);
 }
 
 /**

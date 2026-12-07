@@ -109,7 +109,7 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
 
 async function execute(deps: CycleDeps): Promise<CycleReport> {
   if (!deps.config.enabled) {
-    const budget = deps.budget.read(deps.now);
+    const budget = await Promise.resolve(deps.budget.read(deps.now));
     return {
       enabled: false,
       requested: false,
@@ -123,8 +123,8 @@ async function execute(deps: CycleDeps): Promise<CycleReport> {
       error: null,
     };
   }
-  if (!deps.lock.tryAcquire(deps.now)) {
-    const budget = deps.budget.read(deps.now);
+  if (!(await Promise.resolve(deps.lock.tryAcquire(deps.now)))) {
+    const budget = await Promise.resolve(deps.budget.read(deps.now));
     const report: CycleReport = {
       enabled: true,
       requested: false,
@@ -143,13 +143,13 @@ async function execute(deps: CycleDeps): Promise<CycleReport> {
   try {
     return await editPending(deps);
   } finally {
-    deps.lock.release();
+    await Promise.resolve(deps.lock.release());
   }
 }
 
 async function editPending(deps: CycleDeps): Promise<CycleReport> {
   const { config, now } = deps;
-  let budget = deps.budget.read(now);
+  let budget = await Promise.resolve(deps.budget.read(now));
   const finish = (
     partial: Pick<
       CycleReport,
@@ -167,7 +167,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   };
 
   const digest = readDigest(deps);
-  const snapshot = deps.results.read(now);
+  const snapshot = await Promise.resolve(deps.results.read(now));
   const pending = digest ? pendingOf(digest, snapshot) : [];
 
   if (budget.used >= config.dailyBudget) {
@@ -185,7 +185,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   const batch = selectBatch(pending, config.batchSize, config.maxInputChars);
   if (!batch.length) {
     budget = stamp(budget, now);
-    deps.budget.write(budget);
+    await Promise.resolve(deps.budget.write(budget));
     return finish({
       requested: false,
       sent: 0,
@@ -205,7 +205,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   let error: string | null = null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    budget = deps.budget.read(now);
+    budget = await Promise.resolve(deps.budget.read(now));
     if (budget.used >= config.dailyBudget) break;
     attempts += 1;
     const outcome = await requestEdit({
@@ -220,7 +220,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     }
     spent += 1;
     budget = { ...budget, used: budget.used + 1, lastRunAt: new Date(now).toISOString() };
-    deps.budget.write(budget);
+    await Promise.resolve(deps.budget.write(budget));
     if (outcome.kind === "http") {
       error = `http ${outcome.status}`;
       break;
@@ -235,8 +235,10 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
 
   if (!accepted) {
     if (invalidAttempts > 0 && !error) markInvalid(batch, snapshot, now);
-    if (invalidAttempts > 0 && !error) deps.results.write(snapshot);
-    const left = digest ? pendingOf(digest, deps.results.read(now)).length : 0;
+    if (invalidAttempts > 0 && !error) await Promise.resolve(deps.results.write(snapshot));
+    const left = digest
+      ? pendingOf(digest, await Promise.resolve(deps.results.read(now))).length
+      : 0;
     return finish({
       requested: spent > 0,
       sent: 0,
@@ -249,7 +251,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   }
 
   const hidden = storeAccepted(batch, accepted, snapshot, now);
-  deps.results.write(snapshot);
+  await Promise.resolve(deps.results.write(snapshot));
   return finish({
     requested: true,
     sent: batch.length,
@@ -333,9 +335,9 @@ function storeAccepted(
   return hidden;
 }
 
-export function readLlmSnapshot(now = Date.now()): LlmSnapshot {
+export async function readLlmSnapshot(now = Date.now()): Promise<LlmSnapshot> {
   try {
-    return resultsStore().read(now);
+    return await Promise.resolve(resultsStore().read(now));
   } catch {
     return emptySnapshot();
   }

@@ -24,6 +24,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { constants as osConstants } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripBuildStubs } from "./read-env.mjs";
 
 export const APP_ENV_REL_PATH = ".grok/app-env.json";
 
@@ -60,9 +61,13 @@ export function readAppEnv(root) {
   }
 }
 
-/** File values under the process environment: an explicit override wins. */
+/**
+ * File values under the process environment: an explicit override wins.
+ * The RelaxDev build stub is dropped first, so it cannot replace
+ * `VITE_AUTH_ENABLED=false` from `.grok/app-env.json`.
+ */
 export function mergeAppEnv(appEnv, processEnv) {
-  return { ...appEnv, ...processEnv };
+  return { ...appEnv, ...stripBuildStubs(processEnv) };
 }
 
 /**

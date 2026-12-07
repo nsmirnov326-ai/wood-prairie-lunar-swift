@@ -18,13 +18,13 @@ export type LlmStatus = {
   scheduler: "interval" | "cron";
 };
 
-export function readStatus(
+export async function readStatus(
   now = Date.now(),
   deps?: { budget?: BudgetStore; results?: ResultsStore; peek?: () => CityDigest | null },
-): LlmStatus {
+): Promise<LlmStatus> {
   const config = readLlmConfig();
-  const budget = (deps?.budget ?? budgetStore()).read(now);
-  const snapshot = (deps?.results ?? resultsStore()).read(now);
+  const budget = await Promise.resolve((deps?.budget ?? budgetStore()).read(now));
+  const snapshot = await Promise.resolve((deps?.results ?? resultsStore()).read(now));
   let pending = 0;
   try {
     const digest = (deps?.peek ?? peekCachedDigest)();
@@ -47,8 +47,8 @@ export function readStatus(
   };
 }
 
-export function handleLlmStatus(now = Date.now()): Response {
-  return Response.json(readStatus(now), { headers: { "cache-control": "no-store" } });
+export async function handleLlmStatus(now = Date.now()): Promise<Response> {
+  return Response.json(await readStatus(now), { headers: { "cache-control": "no-store" } });
 }
 
 function providedToken(request: Request): string | null {

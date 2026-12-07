@@ -5,6 +5,7 @@ import pipelineFile from "./data/pipeline.json" with { type: "json" };
 import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin } from "./digest-view.ts";
 import { createJsonSeenStore } from "./dedup/store.ts";
 import type { DedupStats, SeenStore } from "./dedup/types.ts";
+import { createDurableLock } from "./llm/lock.ts";
 import { applyLlmEdits } from "./llm/merge.ts";
 import { resultsStore } from "./llm/results.ts";
 import { loadSources } from "./sources/load.server.ts";
@@ -57,6 +58,7 @@ let memory: Entry | null = null;
 let flight: Promise<Loaded> | null = null;
 let backoffUntil = 0;
 let seen: SeenStore | null = null;
+const crawlLock = createDurableLock("crawl");
 
 function seenStore(): SeenStore {
   if (!seen) seen = createJsonSeenStore();
@@ -180,7 +182,7 @@ async function loadCityDigest(now = Date.now()): Promise<Loaded> {
     return { digest: null, origin: "static", raw: null };
   }
   if (!flight) {
-    flight = crawl(now).finally(() => {
+    flight = runCrawl(now).finally(() => {
       flight = null;
     });
   }
@@ -193,18 +195,52 @@ export function peekCachedDigest(): CityDigest | null {
   return readDisk()?.data ?? null;
 }
 
-function withLlm(digest: CityDigest, now: number): CityDigest {
+async function withLlm(digest: CityDigest, now: number): Promise<CityDigest> {
   try {
-    return applyLlmEdits(digest, resultsStore().read(now));
+    return applyLlmEdits(digest, await Promise.resolve(resultsStore().read(now)));
   } catch {
     return digest;
+  }
+}
+
+function freshDisk(now: number): Loaded | null {
+  const saved = readDisk();
+  if (!saved || now - saved.at >= TTL_MS) return null;
+  return { digest: saved.data, origin: "cache", raw: saved.data };
+}
+
+/** One crawl at a time. The other copy, during a deploy, keeps the cache it already has. */
+async function runCrawl(now: number): Promise<Loaded> {
+  let acquired = false;
+  try {
+    acquired = await Promise.resolve(crawlLock.tryAcquire(now));
+  } catch {
+    acquired = true;
+  }
+  if (!acquired) {
+    const saved = freshDisk(now);
+    if (saved) return saved;
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    const again = freshDisk(now);
+    if (again) return again;
+  }
+  try {
+    return await crawl(now);
+  } finally {
+    if (acquired) {
+      try {
+        await Promise.resolve(crawlLock.release());
+      } catch {
+        // Срок замка всё равно его отпустит.
+      }
+    }
   }
 }
 
 export async function getCityDigest(): Promise<CityDigest> {
   const now = Date.now();
   const loaded = await loadCityDigest(now);
-  return withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now);
+  return await withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now);
 }
 
 export async function getCityPages(now = Date.now()): Promise<PageBundle> {
@@ -213,7 +249,7 @@ export async function getCityPages(now = Date.now()): Promise<PageBundle> {
     const origin =
       loaded.origin === "cache" ? "cache" : loaded.origin === "live" ? "live" : "static";
     if (!loaded.digest || origin === "static") return pagesFromDigest(null, "static", now);
-    return pagesFromDigest(withLlm(loaded.digest, now), origin, now);
+    return pagesFromDigest(await withLlm(loaded.digest, now), origin, now);
   } catch {
     return pagesFromDigest(null, "static", now);
   }

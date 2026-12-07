@@ -34,6 +34,23 @@ function hasGlobbedMigrations(root: string): boolean {
  * На долгом dev-сервере редактура стартует сама, не дожидаясь первого посетителя.
  * Без DEEPSEEK_API_KEY цикл ничего не вызывает.
  */
+function outboundProxyPlugin(): Plugin {
+  return {
+    name: "city-outbound-proxy",
+    apply: "serve",
+    async configureServer(server) {
+      try {
+        const mod = (await server.ssrLoadModule("/src/lib/http-proxy.server.ts")) as {
+          installEnvProxy?: () => Promise<boolean>;
+        };
+        await mod.installEnvProxy?.();
+      } catch (error) {
+        console.error("[proxy] failed to start", error);
+      }
+    },
+  };
+}
+
 function llmSchedulerPlugin(): Plugin {
   return {
     name: "city-llm-scheduler",
@@ -179,6 +196,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    outboundProxyPlugin(),
     llmSchedulerPlugin(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
@@ -192,7 +210,11 @@ export default defineConfig(({ command, isPreview }) => ({
     ...(command === "build" || isPreview
       ? [
           nitro({
-            preset: "vercel",
+            // Long-lived Node server. RelaxDev (and `npm start`) run
+            // `.output/server/index.mjs`, which reads PORT and listens on
+            // HOST / NITRO_HOST. The old `vercel` preset built a serverless
+            // function and never opened a port.
+            preset: "node-server",
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.

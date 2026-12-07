@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import type { CityDigest, CityItem, CityMember, DigestOutage } from "../city-feed.ts";
 import { presentDigest } from "../digest-view.ts";
-import { createBudgetStore, createMemoryBudget } from "./budget.ts";
+import { createBudgetStore, createMemoryBudget, createRedisBudget } from "./budget.ts";
 import type { FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
 import { rewriteInventsFacts } from "./guard.ts";
 import { handleLlmRun, readStatus } from "./http.ts";
-import { createFileLock, createMemoryLock, LOCK_STALE_MS } from "./lock.ts";
+import { createFileLock, createMemoryLock, createRedisLock, LOCK_STALE_MS } from "./lock.ts";
+import { createMemoryKv } from "./kv.ts";
 import { pagesWithLlm } from "./merge.ts";
 import { writeJson } from "./disk.ts";
 import {
@@ -180,7 +183,7 @@ test("disabled without a key: no calls and pages stay raw", async () => {
   const off = readLlmConfig({});
   assert.equal(off.enabled, false);
   assert.equal(off.baseUrl, "https://api.deepseek.com");
-  assert.equal(off.model, "deepseek-chat");
+  assert.equal(off.model, "deepseek-flash");
   assert.equal(off.dailyBudget, 50);
   assert.equal(off.intervalMs, 30 * 60 * 1000);
 
@@ -588,7 +591,7 @@ test("moderation hides a post and the public status does not show its text", asy
   assert.equal(logs.join("\n").includes("вокзал"), false);
   assert.equal(report.hidden[0]?.reason, "other_town");
 
-  const status = readStatus(NOW, {
+  const status = await readStatus(NOW, {
     budget: createMemoryBudget({ day: "2026-12-07", used: 1, lastRunAt: null }),
     results,
     peek: () => digest([hidden, local]),
@@ -773,6 +776,70 @@ test("the cron endpoint rejects a missing token and does not run", async () => {
   assert.equal(body.sent, 1);
   assert.equal(body.hidden[0]?.reason, "spam");
   assert.equal(JSON.stringify(body).includes("test-key"), false);
+});
+
+test("two processes cannot hold the file lock at the same time", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-lock-race-"));
+  const file = join(dir, "llm-lock.json");
+  const lockModule = fileURLToPath(new URL("./lock.ts", import.meta.url));
+  const script = `
+    import { createFileLock } from ${JSON.stringify(lockModule)};
+    const lock = createFileLock(${JSON.stringify(file)});
+    const ok = lock.tryAcquire(${NOW});
+    if (!ok) process.exit(2);
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    lock.release();
+    process.exit(0);
+  `;
+  const run = () =>
+    new Promise<number>((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        ["--experimental-strip-types", "--input-type=module", "-e", script],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let err = "";
+      child.stderr.on("data", (chunk) => {
+        err += String(chunk);
+      });
+      child.on("error", reject);
+      child.on("exit", (code) => {
+        if (code === 0 || code === 2) resolve(code ?? 1);
+        else reject(new Error(err || `exit ${code}`));
+      });
+    });
+  const [left, right] = await Promise.all([run(), run()]);
+  assert.deepEqual([left, right].sort(), [0, 2]);
+  const third = createFileLock(file);
+  assert.equal(third.tryAcquire(NOW + 60_000), true);
+  third.release();
+});
+
+test("two redis locks let only one runner through until the key expires", async () => {
+  let clock = 1_000;
+  const kv = createMemoryKv(() => clock);
+  const first = createRedisLock(kv, "llm", "runner-a");
+  const second = createRedisLock(kv, "llm", "runner-b");
+  assert.equal(await first.tryAcquire(clock), true);
+  assert.equal(await second.tryAcquire(clock), false);
+  clock += LOCK_STALE_MS + 5;
+  assert.equal(await second.tryAcquire(clock), true);
+  await first.release();
+  assert.equal(await kv.get("krasno:llm:lock"), "runner-b");
+  await second.release();
+  assert.equal(await kv.get("krasno:llm:lock"), null);
+});
+
+test("redis budget keeps the counter for the Moscow day", async () => {
+  const kv = createMemoryKv();
+  const store = createRedisBudget(kv);
+  await store.write({ day: "2026-12-07", used: 4, lastRunAt: "2026-12-07T09:00:00.000Z" });
+  const same = await store.read(NOW);
+  assert.equal(same.used, 4);
+  assert.equal(same.day, "2026-12-07");
+  const next = await store.read(AFTER_MIDNIGHT);
+  assert.equal(next.day, "2026-12-08");
+  assert.equal(next.used, 0);
 });
 
 test("a broken cache directory still keeps the result in memory", () => {

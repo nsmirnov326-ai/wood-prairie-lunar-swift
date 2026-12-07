@@ -19,6 +19,20 @@ export const USER_AGENT =
 
 const BLOCKED = /adm-pushkino\.ru|vk\.com|vk\.ru|\bm\.vk\.com/i;
 
+let telegramNetworkNoted = false;
+
+function noteTelegramNetwork(error: unknown) {
+  if (telegramNetworkNoted) return;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  if (!/fetch|network|timeout|timed out|ETIMEDOUT|ENETUNREACH|ECONNREFUSED|EAI_AGAIN|abort|unreachable/i.test(message)) {
+    return;
+  }
+  telegramNetworkNoted = true;
+  console.error(
+    "[sources] Превью Telegram не открылось. На RelaxDev добавьте переменную TG_OPTION=1 — это сеть IPv6, без неё серверы платформы не достучатся до Telegram. Если страница канала всё равно пустая, возьмите адрес прокси: вкладка «Переменные» → «Webhook / Proxy» → «Получить адрес прокси», и запишите его в RELAXDEV_PROXY_URL.",
+  );
+}
+
 async function fetchText(url: string, fetchImpl: typeof fetch): Promise<string> {
   if (BLOCKED.test(url)) throw new Error("этот адрес не запрашиваем");
   const response = await fetchImpl(url, {
@@ -60,6 +74,7 @@ async function pullTelegram(source: LoadableSource, fetchImpl: typeof fetch): Pr
     }
   } catch (error) {
     if (!chunks.length) {
+      noteTelegramNetwork(error);
       return {
         source: source.source,
         title: source.title,
