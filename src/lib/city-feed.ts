@@ -2,6 +2,7 @@ import {
   dedupePrepared,
   type AlsoReported,
   type DedupInfo,
+  type DedupPost,
   type DedupStats,
   type SeenStore,
 } from "./dedup/index.ts";
@@ -27,6 +28,24 @@ export type RawPost = {
   forwardedFrom?: ForwardedFrom | null;
 };
 
+/** Участник пограничного кластера. Нужен, чтобы модель могла разъединить разные сюжеты. */
+export type CityMember = {
+  id: string;
+  at: string;
+  text: string;
+  url: string;
+  source: string;
+  sourceTitle: string;
+  image: string | null;
+  forwardedFrom: ForwardedFrom | null;
+  kind: Kind;
+  title: string;
+  lead: string;
+  fingerprint: string;
+  outages: Outage[];
+  afisha: AfishaEvent[];
+};
+
 export type CityItem = RawPost & {
   kind: Kind;
   title: string;
@@ -34,6 +53,7 @@ export type CityItem = RawPost & {
   fingerprint: string;
   alsoReported: AlsoReported[];
   dedup: DedupInfo;
+  members?: CityMember[];
 };
 
 export type SlotView = {
@@ -217,10 +237,49 @@ function preparePost(post: RawPost) {
   };
 }
 
-function toCityItem(
-  post: ReturnType<typeof preparePost> & { alsoReported: AlsoReported[]; dedup: DedupInfo },
-): CityItem {
+function asKind(value: string): Kind {
+  if (
+    value === "water" ||
+    value === "power" ||
+    value === "road" ||
+    value === "transport" ||
+    value === "afisha" ||
+    value === "news"
+  ) {
+    return value;
+  }
+  return "news";
+}
+
+function toCityMember(post: DedupPost): CityMember {
   return {
+    id: post.id,
+    at: post.at,
+    text: post.text,
+    url: post.url,
+    source: post.source,
+    sourceTitle: post.sourceTitle,
+    image: post.image ?? null,
+    forwardedFrom: post.forwardedFrom
+      ? { name: post.forwardedFrom.name, url: post.forwardedFrom.url ?? null }
+      : null,
+    kind: asKind(post.kind),
+    title: post.title,
+    lead: post.lead,
+    fingerprint: post.fingerprint,
+    outages: post.outages,
+    afisha: post.afisha,
+  };
+}
+
+function toCityItem(
+  post: ReturnType<typeof preparePost> & {
+    alsoReported: AlsoReported[];
+    dedup: DedupInfo;
+    members?: DedupPost[];
+  },
+): CityItem {
+  const item: CityItem = {
     id: post.id,
     at: post.at,
     text: post.text,
@@ -236,6 +295,8 @@ function toCityItem(
     alsoReported: post.alsoReported,
     dedup: post.dedup,
   };
+  if (post.members?.length) item.members = post.members.map(toCityMember);
+  return item;
 }
 
 export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number } {

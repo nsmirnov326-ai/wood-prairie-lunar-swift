@@ -54,8 +54,15 @@ type Item = DedupPost & {
   originals: Item[];
 };
 
+export type PublishedItem = DedupPost & {
+  alsoReported: AlsoReported[];
+  dedup: DedupInfo;
+  /** Тексты участников только у пограничного кластера: модели есть из чего решить, один это сюжет или нет. */
+  members?: DedupPost[];
+};
+
 export type DedupeResult = {
-  items: (DedupPost & { alsoReported: AlsoReported[]; dedup: DedupInfo })[];
+  items: PublishedItem[];
   dropped: number;
   stats: DedupStats;
 };
@@ -521,8 +528,27 @@ function summarize(
   };
 }
 
-function publish(item: Item): DedupPost & { alsoReported: AlsoReported[]; dedup: DedupInfo } {
+function toMember(item: Item): DedupPost {
   return {
+    id: item.id,
+    at: item.at,
+    text: item.text,
+    url: item.url,
+    source: item.source,
+    sourceTitle: item.sourceTitle,
+    image: item.image ?? null,
+    forwardedFrom: item.forwardedFrom ?? null,
+    kind: item.kind,
+    title: item.title,
+    lead: item.lead,
+    fingerprint: item.fingerprint,
+    outages: item.outages,
+    afisha: item.afisha,
+  };
+}
+
+function publish(item: Item): PublishedItem {
+  const published: PublishedItem = {
     id: item.id,
     at: item.at,
     text: item.text,
@@ -540,6 +566,9 @@ function publish(item: Item): DedupPost & { alsoReported: AlsoReported[]; dedup:
     alsoReported: item.alsoReported,
     dedup: item.dedup,
   };
+  const members = leaves(item);
+  if (item.dedup.borderline && members.length > 1) published.members = members.map(toMember);
+  return published;
 }
 
 function timeOf(item: { at: string }): number {

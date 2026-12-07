@@ -30,6 +30,27 @@ function hasGlobbedMigrations(root: string): boolean {
  * migrations — no schema to apply — skips it entirely rather than paying for a
  * PGLite instance it never queries.
  */
+/**
+ * На долгом dev-сервере редактура стартует сама, не дожидаясь первого посетителя.
+ * Без DEEPSEEK_API_KEY цикл ничего не вызывает.
+ */
+function llmSchedulerPlugin(): Plugin {
+  return {
+    name: "city-llm-scheduler",
+    apply: "serve",
+    async configureServer(server) {
+      try {
+        const mod = (await server.ssrLoadModule("/src/lib/llm/scheduler.ts")) as {
+          startLlmScheduler?: () => boolean;
+        };
+        mod.startLlmScheduler?.();
+      } catch (error) {
+        console.error("[llm] scheduler failed to start", error);
+      }
+    },
+  };
+}
+
 function pgliteBootstrapPlugin(): Plugin {
   return {
     name: "app-builder:pglite-bootstrap",
@@ -158,6 +179,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   plugins: [
+    llmSchedulerPlugin(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
