@@ -254,7 +254,7 @@ async function withLlm(digest: CityDigest, now: number): Promise<CityDigest> {
   try {
     // Кэш сводки хранит сырые тексты. Правки читаются заново на каждый запрос,
     // поэтому двадцатиминутный кэш не прячет уже готовую редактуру.
-    return applyLlmEdits(digest, await Promise.resolve(resultsStore().read(now)));
+    return applyLlmEdits(digest, await Promise.resolve(resultsStore().read(now)), now);
   } catch {
     return digest;
   }

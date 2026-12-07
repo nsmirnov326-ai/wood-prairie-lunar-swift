@@ -9,6 +9,7 @@ import {
 import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
 import { extractOutages, type Outage } from "./extract/outages.ts";
 import { classify as geoClassify } from "./geo/match.ts";
+import { splitSentences } from "./sentences.ts";
 
 export type Kind = "water" | "power" | "road" | "transport" | "afisha" | "news";
 
@@ -194,7 +195,7 @@ export function classify(text: string): Kind {
 
 function titleOf(text: string): { title: string; lead: string } {
   const flat = text.replace(/\s+/g, " ").trim();
-  const cut = flat.split(/(?<=[.!?])\s+/)[0] ?? flat;
+  const cut = splitSentences(flat)[0] ?? flat;
   const title = (cut.length > 140 ? `${cut.slice(0, 137)}…` : cut) || "Сообщение";
   const lead = flat.slice(title.replace(/…$/, "").length).trim() || flat;
   return { title, lead: lead.slice(0, 280) };

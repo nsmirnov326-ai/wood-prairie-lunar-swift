@@ -1,6 +1,13 @@
 import type { CityDigest, CityItem, CityMember, Kind } from "../city-feed.ts";
 import type { PageBundle, PageOrigin } from "../digest-view.ts";
 import { presentDigest } from "../digest-view.ts";
+import { endsWithAbbrevOrInitial, splitSentences } from "../sentences.ts";
+import {
+  GUARD_VERSION,
+  categoryChangeAllowed,
+  rewriteCutsOff,
+  rewriteInventsFacts,
+} from "./guard.ts";
 import type { LlmCategory, LlmSnapshot, StoredItem } from "./results.ts";
 
 const QUIET = {
@@ -17,7 +24,7 @@ export function clampHeadline(value: string): string {
 
 export function clampLead(value: string): string {
   const flat = value.replace(/\s+/g, " ").trim();
-  const parts = flat.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const parts = splitSentences(flat).filter(Boolean);
   const short = (parts.length > 3 ? parts.slice(0, 3).join(" ") : flat).trim();
   if (short.length <= 600) return short;
   return `${short.slice(0, 599).trimEnd()}…`;
@@ -34,14 +41,45 @@ function kindFromCategory(category: LlmCategory, current: Kind): Kind {
   return current;
 }
 
-function applyStored(item: CityItem, stored: StoredItem | undefined): CityItem {
+function keepRewrite(
+  source: string,
+  raw: string | null,
+  clamp: (value: string) => string,
+  stale: boolean,
+): string | null {
+  if (!raw?.trim()) return null;
+  const clamped = clamp(raw);
+  if (endsWithAbbrevOrInitial(clamped)) return null;
+  if (stale && rewriteCutsOff(source, clamped)) return null;
+  return clamped;
+}
+
+/**
+ * Старая запись (другая версия охраны) сверяется с сырым текстом ещё раз.
+ * Проваленный заголовок, лид или рубрика не подставляются: на странице остаётся оригинал.
+ * Сама запись в хранилище живёт, повторный запрос к модели не нужен.
+ */
+function applyStored(item: CityItem, stored: StoredItem | undefined, now: number): CityItem {
   if (!stored || stored.fallback === "invalid") return item;
-  const next: CityItem = { ...item, members: item.members };
-  if (stored.fallback !== "invented") {
-    if (stored.headline?.trim()) next.title = clampHeadline(stored.headline);
-    if (stored.lead?.trim()) next.lead = clampLead(stored.lead);
+  const stale = (stored.guardVersion ?? 0) !== GUARD_VERSION;
+  let headline = stored.fallback === "invented" ? null : stored.headline;
+  let lead = stored.fallback === "invented" ? null : stored.lead;
+  let category = stored.category;
+  if (stale && stored.fallback !== "invented" && (headline || lead)) {
+    if (rewriteInventsFacts(item.text, `${headline ?? ""}\n${lead ?? ""}`)) {
+      headline = null;
+      lead = null;
+    }
   }
-  if (stored.category) next.kind = kindFromCategory(stored.category, item.kind);
+  if (stale && category && !categoryChangeAllowed(item.kind, category, item.text, item.at, now)) {
+    category = null;
+  }
+  const next: CityItem = { ...item, members: item.members };
+  const title = keepRewrite(item.title, headline, clampHeadline, stale);
+  const shownLead = keepRewrite(item.text, lead, clampLead, stale);
+  if (title) next.title = title;
+  if (shownLead) next.lead = shownLead;
+  if (category) next.kind = kindFromCategory(category, item.kind);
   return next;
 }
 
@@ -76,7 +114,11 @@ function touches(digest: CityDigest, snapshot: LlmSnapshot): boolean {
  * Пустой снимок возвращает тот же объект: страницы не меняются, пока модели нечего применить.
  * Даты, окна и адреса отключений и афиши остаются из regex, не из текста модели.
  */
-export function applyLlmEdits(digest: CityDigest, snapshot: LlmSnapshot): CityDigest {
+export function applyLlmEdits(
+  digest: CityDigest,
+  snapshot: LlmSnapshot,
+  now = Date.now(),
+): CityDigest {
   if (!touches(digest, snapshot)) return digest;
   const hiddenUrls = new Set<string>();
   const splitUrls = new Set<string>();
@@ -100,7 +142,7 @@ export function applyLlmEdits(digest: CityDigest, snapshot: LlmSnapshot): CityDi
           hiddenUrls.add(member.url);
           continue;
         }
-        const city = applyStored(memberItem(member, item.dedup.clusterId), memberStored);
+        const city = applyStored(memberItem(member, item.dedup.clusterId), memberStored, now);
         nextItems.push(city);
         for (const outage of member.outages) {
           extraOutages.push({
@@ -123,7 +165,7 @@ export function applyLlmEdits(digest: CityDigest, snapshot: LlmSnapshot): CityDi
       }
       continue;
     }
-    nextItems.push(applyStored(item, stored));
+    nextItems.push(applyStored(item, stored, now));
   }
 
   const dropUrl = (url: string) => hiddenUrls.has(url) || splitUrls.has(url);
@@ -162,5 +204,5 @@ export function pagesWithLlm(
   now: number,
   origin: Exclude<PageOrigin, "static"> = "live",
 ): PageBundle {
-  return presentDigest(applyLlmEdits(digest, snapshot), now, origin);
+  return presentDigest(applyLlmEdits(digest, snapshot, now), now, origin);
 }

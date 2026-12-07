@@ -3,7 +3,7 @@ import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
 import { requestEdit, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
-import { rewriteInventsFacts } from "./guard.ts";
+import { GUARD_VERSION, guardModelFields } from "./guard.ts";
 import { lockStore, type RunLock } from "./lock.ts";
 import { payloadChars, payloadFor } from "./prompt.ts";
 import {
@@ -298,6 +298,7 @@ function blank(id: string, now: number, fallback: StoredItem["fallback"]): Store
     verdict: "publish",
     reason: null,
     fallback,
+    guardVersion: GUARD_VERSION,
   };
 }
 
@@ -316,17 +317,18 @@ function storeAccepted(
       snapshot.items[item.id] = blank(item.id, now, "invalid");
       continue;
     }
-    const invented = rewriteInventsFacts(item.text, `${model.headline}\n${model.lead}`);
+    const guarded = guardModelFields(item, model, now);
     const reason = model.verdict === "hide" ? model.reason : null;
     snapshot.items[item.id] = {
       id: item.id,
       savedAt: now,
-      headline: invented ? null : model.headline,
-      lead: invented ? null : model.lead,
-      category: model.category,
+      headline: guarded.headline,
+      lead: guarded.lead,
+      category: guarded.category,
       verdict: model.verdict,
       reason,
-      fallback: invented ? "invented" : "ok",
+      fallback: guarded.invented ? "invented" : "ok",
+      guardVersion: GUARD_VERSION,
     };
     if (model.verdict === "hide" && reason) hidden.push({ id: item.id, reason });
   }
