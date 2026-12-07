@@ -3,7 +3,18 @@
  * Любое новое число или новый месяц — пересказ выбрасываем, на странице остаётся сырой текст.
  * Поля, которые достал regex (адреса, окна отключений, цены афиши), моделью не подменяются отдельно:
  * в сводку они не попадают из этого ответа вообще.
+ *
+ * Обрыв лида («ДК им. В. И.») и смена рубрики на афишу без будущей даты тоже отбраковываются.
+ * GUARD_VERSION растёт, когда правила становятся строже: старые записи без этой версии
+ * перепроверяются при чтении, без нового запроса к модели.
  */
+
+import { findDates, moscowYmd, ymdString } from "../extract/when.ts";
+import { endsWithAbbrevOrInitial } from "../sentences.ts";
+import type { LlmCategory } from "./results.ts";
+
+/** Записи без поля — версия 0. Единица — проверка выдуманных чисел, до обрыва и рубрик. */
+export const GUARD_VERSION = 2;
 
 const MONTHS: { re: RegExp; stem: string }[] = [
   { re: /январ\p{L}*/gu, stem: "январ" },
@@ -67,4 +78,99 @@ export function rewriteInventsFacts(source: string, rewrite: string): boolean {
     if (!days.has(stem)) return true;
   }
   return false;
+}
+
+function squash(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function endsLikeSentence(text: string): boolean {
+  const flat = squash(text).replace(/[»"'”)\]]+$/u, "");
+  return /[.!?]$/u.test(flat) && !endsWithAbbrevOrInitial(flat);
+}
+
+function factKeys(text: string): Set<string> {
+  const body = text.replace(/https?:\/\/\S+/gi, " ");
+  const keys = new Set<string>();
+  for (const atom of atoms(body)) keys.add(`n:${atom}`);
+  for (const stem of stems(body, MONTHS)) keys.add(`m:${stem}`);
+  for (const stem of stems(body, WEEKDAYS)) keys.add(`d:${stem}`);
+  return keys;
+}
+
+/** В пересказе не осталось большинства чисел, месяцев или дней недели источника. */
+function dropsFacts(source: string, rewrite: string): boolean {
+  const known = factKeys(source);
+  if (known.size === 0) return false;
+  const kept = factKeys(rewrite);
+  let hit = 0;
+  for (const key of known) if (kept.has(key)) hit++;
+  return hit * 2 < known.size;
+}
+
+/**
+ * Пересказ обрывается на полуслове.
+ * Либо заканчивается сокращением или инициалом,
+ * либо заметно короче источника, не дописан до точки и теряет факты.
+ */
+export function rewriteCutsOff(source: string, rewrite: string): boolean {
+  const dst = squash(rewrite);
+  const src = squash(source);
+  if (!dst) return false;
+  if (endsWithAbbrevOrInitial(dst)) return true;
+  if (endsLikeSentence(dst)) return false;
+  if (!src) return false;
+  const muchShorter = dst.length < src.length * 0.6 && src.length - dst.length >= 20;
+  if (!muchShorter) return false;
+  return dropsFacts(src, dst);
+}
+
+/** Есть дата события не раньше сегодняшнего московского дня. Строка про продажу билетов не считается. */
+export function hasUpcomingEventDate(text: string, postedAt: string, now: number): boolean {
+  const today = moscowYmd(new Date(now).toISOString());
+  if (!today) return false;
+  const todayKey = ymdString(today.y, today.m, today.d);
+  return findDates(text, postedAt, { skipMeta: true }).some((hit) => hit.date >= todayKey);
+}
+
+/**
+ * Смену рубрики принимаем только если она согласована с датами из regex.
+ * Будущая дата события — афиша допустима. Будущей даты нет — афиша недопустима.
+ * ЖКХ, транспорт и новости между собой эта проверка не трогает.
+ * Если смена не согласована, остаётся рубрика конвейера.
+ */
+export function categoryChangeAllowed(
+  pipelineKind: string,
+  modelCategory: LlmCategory,
+  text: string,
+  postedAt: string,
+  now: number,
+): boolean {
+  const toAfisha = modelCategory === "афиша";
+  const fromAfisha = pipelineKind === "afisha";
+  if (toAfisha === fromAfisha) return true;
+  const upcoming = hasUpcomingEventDate(text, postedAt, now);
+  if (toAfisha) return upcoming;
+  return !upcoming;
+}
+
+export function guardModelFields(
+  source: { title: string; text: string; kind: string; at: string },
+  model: { headline: string; lead: string; category: LlmCategory },
+  now: number,
+): {
+  headline: string | null;
+  lead: string | null;
+  category: LlmCategory | null;
+  invented: boolean;
+} {
+  const invented = rewriteInventsFacts(source.text, `${model.headline}\n${model.lead}`);
+  return {
+    invented,
+    headline: invented || rewriteCutsOff(source.title, model.headline) ? null : model.headline,
+    lead: invented || rewriteCutsOff(source.text, model.lead) ? null : model.lead,
+    category: categoryChangeAllowed(source.kind, model.category, source.text, source.at, now)
+      ? model.category
+      : null,
+  };
 }

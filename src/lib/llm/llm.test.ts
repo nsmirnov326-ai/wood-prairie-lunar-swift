@@ -5,17 +5,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import type { CityDigest, CityItem, CityMember, DigestOutage } from "../city-feed.ts";
+import { classify, type CityDigest, type CityItem, type CityMember, type DigestOutage } from "../city-feed.ts";
 import { ensureCachedDigest } from "../city-feed.server.ts";
 import { presentDigest } from "../digest-view.ts";
+import { splitSentences } from "../sentences.ts";
 import { createBudgetStore, createMemoryBudget, createRedisBudget } from "./budget.ts";
 import type { FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
-import { rewriteInventsFacts } from "./guard.ts";
+import {
+  GUARD_VERSION,
+  categoryChangeAllowed,
+  hasUpcomingEventDate,
+  rewriteCutsOff,
+  rewriteInventsFacts,
+} from "./guard.ts";
 import { handleLlmRun, readStatus } from "./http.ts";
 import { createFileLock, createMemoryLock, createRedisLock, LOCK_STALE_MS } from "./lock.ts";
 import { createMemoryKv } from "./kv.ts";
-import { pagesWithLlm } from "./merge.ts";
+import { clampLead, pagesWithLlm } from "./merge.ts";
+import { SYSTEM_PROMPT } from "./prompt.ts";
 import { writeJson } from "./disk.ts";
 import {
   emptySnapshot,
@@ -172,6 +180,7 @@ function stored(partial: Partial<StoredItem> & Pick<StoredItem, "id">): StoredIt
     verdict: "publish",
     reason: null,
     fallback: "ok",
+    guardVersion: GUARD_VERSION,
     ...partial,
   };
 }
@@ -187,6 +196,7 @@ test("disabled without a key: no calls and pages stay raw", async () => {
   assert.equal(off.baseUrl, "https://api.deepseek.com");
   assert.equal(off.model, "deepseek-flash");
   assert.equal(off.dailyBudget, 50);
+  assert.equal(off.batchSize, 8);
   assert.equal(off.intervalMs, 30 * 60 * 1000);
 
   const named = readLlmConfig({
@@ -1061,4 +1071,262 @@ test("a primed store sees a write from another process", async () => {
   assert.equal(pages.news.find((row) => row.id === "keep")?.title, "Фонарь у арки снова горит");
   assert.equal(pages.news.find((row) => row.id === "wait")?.title, "Ещё сырой");
   assert.equal(pages.news.find((row) => row.id === "wait")?.lead, "Ещё лид");
+});
+
+const DISCO =
+  "🪩 «Зимнее диско» — новогодний концерт в ДК им. В. И. Ленина\n\n19 декабря в 17:00 приглашаем вас на новогодний отчётный концерт творческих коллективов Дома культуры!\n\nНа одной сцене встретятся самые юные артисты и взрослые коллективы. Приходите всей семьёй.\n\n📅 19 декабря в 17:00\n📍 ДК им. В. И. Ленина, Красноармейск\n🎟 Старт продаж билетов — 7 декабря в 18:00";
+
+const CINEMA =
+  "Премьера. С 5 декабря в кинозале городского Дворца культуры стартует показ фильма «Очень сказочные дела». Сеансы 5 декабря в 20:00 и 6 декабря в 18:30. Кинозал ГДК, ул. Академика Янгеля, д. 33.";
+
+const BANNY =
+  "Первый день зимы в Лесопарке «Банный лес» получился по-настоящему волшебным — ведь именно в этот день зажглась главная Новогодняя красавица нашего лесопарка! Детвора вместе с Дедом Морозом зажгли огни на ёлке. На веранде гостей ждал спектакль «Тайна Волшебной ёлки». Ребята писали письма на мастер-классе «Волшебная почта».";
+
+const POSTED = "2026-12-02T10:00:00.000Z";
+const BEFORE_CINEMA = Date.parse("2026-12-03T09:00:00.000Z");
+
+test("sentence splits keep Russian abbreviations and initials intact", () => {
+  const lead = clampLead(
+    "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт концерт «Зимнее диско». На сцене встретятся юные и взрослые коллективы. Приходите всей семьёй. Билеты уже в продаже.",
+  );
+  assert.match(lead, /Ленина/);
+  assert.equal(lead.includes("ДК им. В. И."), true);
+  assert.equal(lead.endsWith("В. И."), false);
+  assert.equal(lead.includes("Билеты уже"), false);
+
+  const address = splitSentences(
+    "Концерт пройдёт по адресу: г. Красноармейск, ул. Ленина, д. 5, стр. 2. Начало в 17:00.",
+  );
+  assert.equal(address.length, 2);
+  assert.match(address[0] ?? "", /ул\. Ленина, д\. 5, стр\. 2/);
+
+  const initials = splitSentences("В. И. Ленин открыл дом культуры. Дальше была программа.");
+  assert.equal(initials.length, 2);
+  assert.match(initials[0] ?? "", /Ленин открыл/);
+
+  const pronoun = splitSentences("Это я. Дальше обычный рассказ про двор.");
+  assert.equal(pronoun.length, 2);
+  assert.equal(pronoun[0], "Это я.");
+});
+
+test("a cut-off rewrite is rejected and a finished short sentence is kept", () => {
+  assert.equal(rewriteCutsOff(DISCO, "19 декабря в 17:00 ДК им. В. И."), true);
+  assert.equal(rewriteCutsOff(DISCO, "Концерт в ДК им."), true);
+  assert.equal(rewriteCutsOff("Концерт в ДК им. В. И. Ленина", "ДК им. В. И."), true);
+  assert.equal(
+    rewriteCutsOff(
+      DISCO,
+      "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт концерт «Зимнее диско».",
+    ),
+    false,
+  );
+  assert.equal(rewriteCutsOff(DISCO, "Зимний концерт"), true);
+  assert.equal(rewriteCutsOff("Концерт в ДК им. В. И. Ленина", "Зимнее диско"), false);
+  assert.match(SYSTEM_PROMPT, /афиша/);
+  assert.match(SYSTEM_PROMPT, /будущ/);
+  assert.match(SYSTEM_PROMPT, /кино/);
+});
+
+test("afisha moves follow regex dates, and the Banny les report stays news", () => {
+  assert.equal(classify(DISCO), "afisha");
+  assert.equal(hasUpcomingEventDate(DISCO, POSTED, NOW), true);
+  assert.equal(categoryChangeAllowed("news", "афиша", DISCO, POSTED, NOW), true);
+  assert.equal(categoryChangeAllowed("afisha", "news", DISCO, POSTED, NOW), false);
+
+  assert.equal(classify(CINEMA), "news");
+  assert.equal(hasUpcomingEventDate(CINEMA, POSTED, NOW), false);
+  assert.equal(categoryChangeAllowed("news", "афиша", CINEMA, POSTED, NOW), false);
+  assert.equal(hasUpcomingEventDate(CINEMA, POSTED, BEFORE_CINEMA), true);
+  assert.equal(categoryChangeAllowed("news", "афиша", CINEMA, POSTED, BEFORE_CINEMA), true);
+
+  assert.equal(classify(BANNY), "afisha");
+  assert.equal(hasUpcomingEventDate(BANNY, POSTED, NOW), false);
+  assert.equal(categoryChangeAllowed("afisha", "news", BANNY, POSTED, NOW), true);
+  assert.equal(categoryChangeAllowed("news", "жкх", "Воды не будет 8 декабря.", POSTED, NOW), true);
+
+  const report = item({
+    id: "banny",
+    at: POSTED,
+    text: BANNY,
+    kind: "afisha",
+    title: "Ёлка в Банном лесу",
+    lead: "Сырой отчёт о зажжении ёлки в Банном лесу.",
+  });
+  const pages = pagesWithLlm(
+    digest([report]),
+    {
+      items: {
+        banny: stored({
+          id: "banny",
+          guardVersion: 0,
+          headline: "В Банном лесу зажгли ёлку",
+          lead: "Первый день зимы в лесопарке зажгли главную ёлку, дети смотрели спектакль.",
+          category: "news",
+        }),
+      },
+      clusters: {},
+    },
+    NOW,
+  );
+  assert.equal(pages.news[0]?.section, "news");
+  assert.equal(pages.news[0]?.title, "В Банном лесу зажгли ёлку");
+});
+
+test("a stored cut-off lead is dropped on read and is not sent to the model again", async () => {
+  const post = item({
+    id: "disco",
+    at: POSTED,
+    text: DISCO,
+    kind: "news",
+    title: "Сырой заголовок диско",
+    lead: "Сырой лид диско про концерт 19 декабря.",
+  });
+  const dir = mkdtempSync(join(tmpdir(), "llm-stale-"));
+  const file = join(dir, "llm-results.json");
+  writeFileSync(
+    file,
+    JSON.stringify({
+      items: {
+        disco: {
+          id: "disco",
+          savedAt: NOW,
+          headline: "Зимнее диско",
+          lead: "19 декабря в 17:00 ДК им. В. И.",
+          category: "афиша",
+          verdict: "publish",
+          reason: null,
+          fallback: "ok",
+        },
+        titled: {
+          id: "titled",
+          savedAt: NOW,
+          headline: "ДК им. В. И.",
+          lead: "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт концерт.",
+          category: "афиша",
+          verdict: "publish",
+          reason: null,
+          fallback: "ok",
+        },
+      },
+      clusters: {},
+    }),
+  );
+  const snapshot = createResultsStore(file).read(NOW);
+  assert.equal(snapshot.items.disco?.guardVersion, 0);
+  const discoPages = pagesWithLlm(digest([post]), snapshot, NOW);
+  const disco = discoPages.news.find((row) => row.id === "disco");
+  assert.equal(disco?.lead, "Сырой лид диско про концерт 19 декабря.");
+  assert.equal(disco?.title, "Зимнее диско");
+  assert.equal(disco?.section, "afisha");
+
+  const titled = item({
+    id: "titled",
+    at: POSTED,
+    text: DISCO,
+    title: "Сырой заголовок с Лениным",
+    lead: "Сырой лид",
+  });
+  const titledPages = pagesWithLlm(digest([titled]), snapshot, NOW);
+  assert.equal(titledPages.news[0]?.title, "Сырой заголовок с Лениным");
+  assert.match(titledPages.news[0]?.lead ?? "", /Ленина/);
+
+  let calls = 0;
+  const report = await runLlmCycle(
+    deps({
+      digest: digest([post, titled]),
+      results: createResultsStore(file),
+      fetchImpl: async () => {
+        calls += 1;
+        throw new Error("must not call");
+      },
+    }),
+  );
+  assert.equal(calls, 0);
+  assert.equal(report.requested, false);
+  assert.equal(report.skipped, "idle");
+});
+
+test("new edits keep a whole venue name and refuse a dateless afisha move", async () => {
+  const disco = item({
+    id: "disco",
+    at: POSTED,
+    text: DISCO,
+    kind: "news",
+    title: "Сырой заголовок диско",
+    lead: "Сырой лид диско",
+  });
+  const cinema = item({
+    id: "cinema",
+    at: POSTED,
+    text: CINEMA,
+    kind: "news",
+    title: "Сырой кинозаголовок",
+    lead: "Сырой кинолид про сеансы 5 и 6 декабря.",
+  });
+  const forest = item({
+    id: "banny",
+    at: POSTED,
+    text: BANNY,
+    kind: "afisha",
+    title: "Сырой отчёт",
+    lead: "Сырой лид отчёта о ёлке.",
+  });
+  const results = createMemoryResults();
+  let calls = 0;
+  await runLlmCycle(
+    deps({
+      digest: digest([disco, cinema, forest]),
+      results,
+      fetchImpl: async () => {
+        calls += 1;
+        return chat({
+          items: [
+            modelItem("disco", {
+              headline: "Зимнее диско",
+              lead: "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт концерт. На сцене юные и взрослые коллективы. Приходите всей семьёй.",
+              category: "афиша",
+            }),
+            modelItem("cinema", {
+              headline: "Премьера в кинозале",
+              lead: "5 и 6 декабря в кинозале ГДК идут сеансы.",
+              category: "афиша",
+            }),
+            modelItem("banny", {
+              headline: "В Банном лесу зажгли ёлку",
+              lead: "В первый день зимы в Банном лесу зажгли ёлку и показали спектакль.",
+              category: "news",
+            }),
+          ],
+          clusters: [],
+        });
+      },
+    }),
+  );
+  assert.equal(calls, 1);
+  const saved = results.read(NOW);
+  assert.equal(saved.items.disco?.guardVersion, GUARD_VERSION);
+  assert.equal(saved.items.cinema?.category, null);
+  assert.equal(saved.items.banny?.category, "news");
+  assert.match(saved.items.disco?.lead ?? "", /Ленина/);
+
+  const pages = pagesWithLlm(digest([disco, cinema, forest]), saved, NOW);
+  const byId = new Map(pages.news.map((row) => [row.id, row]));
+  assert.match(byId.get("disco")?.lead ?? "", /им\. В\. И\. Ленина/);
+  assert.equal(byId.get("disco")?.section, "afisha");
+  assert.equal(byId.get("cinema")?.section, "news");
+  assert.equal(byId.get("cinema")?.lead, "5 и 6 декабря в кинозале ГДК идут сеансы.");
+  assert.equal(byId.get("banny")?.section, "news");
+
+  const again = await runLlmCycle(
+    deps({
+      digest: digest([disco, cinema, forest]),
+      results,
+      fetchImpl: async () => {
+        calls += 1;
+        throw new Error("must not call");
+      },
+    }),
+  );
+  assert.equal(calls, 1);
+  assert.equal(again.skipped, "idle");
 });
