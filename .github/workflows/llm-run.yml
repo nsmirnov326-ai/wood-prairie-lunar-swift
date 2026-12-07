@@ -1,5 +1,6 @@
-# Every half hour, ask the live site to edit new posts.
-# GitHub runs this only after it is on the default branch (main).
+# Optional backup. On RelaxDev the site edits posts itself every 30 minutes.
+# This job does nothing unless the Actions variable SITE_URL is set.
+# GitHub runs it only after it is on the default branch (main).
 # If the site address or the secret is missing, the job stays green and does not send mail.
 
 name: Edit new posts
@@ -24,7 +25,7 @@ jobs:
           site="$(printf '%s' "${SITE_URL-}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
           token="$(printf '%s' "${LLM_CRON_TOKEN-}" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
           if [ -z "$site" ] || [ -z "$token" ]; then
-            echo "::notice title=Editor not called::Set the Actions variable SITE_URL (https://your-site.vercel.app) and the Actions secret LLM_CRON_TOKEN (the same value as on the website). Until then this job does nothing and stays green."
+            echo "::notice title=Editor not called::Optional backup. On RelaxDev leave SITE_URL empty: the site runs the editor itself. To use this job, set the Actions variable SITE_URL (https://your-site) and the Actions secret LLM_CRON_TOKEN (the same value as on the website). Until then this job does nothing and stays green."
             echo "SITE_URL or LLM_CRON_TOKEN is not set. Nothing was called."
             exit 0
           fi

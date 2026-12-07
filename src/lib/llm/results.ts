@@ -1,4 +1,8 @@
 import { createPersistentStore } from "./disk.ts";
+import type { Kv } from "./kv.ts";
+import { sharedKv } from "./redis-client.ts";
+
+const RESULTS_KEY = "krasno:llm:results";
 
 export const HIDE_REASONS = [
   "illegal",
@@ -37,6 +41,11 @@ export type LlmSnapshot = {
 };
 
 export type ResultsStore = {
+  read(now: number): LlmSnapshot | Promise<LlmSnapshot>;
+  write(snapshot: LlmSnapshot): void | Promise<void>;
+};
+
+export type SyncResultsStore = {
   read(now: number): LlmSnapshot;
   write(snapshot: LlmSnapshot): void;
 };
@@ -115,7 +124,7 @@ function fresh(snapshot: LlmSnapshot, now: number, ttlMs: number): LlmSnapshot {
   return { items, clusters };
 }
 
-export function createMemoryResults(initial?: LlmSnapshot, ttlMs = RESULT_TTL_MS): ResultsStore {
+export function createMemoryResults(initial?: LlmSnapshot, ttlMs = RESULT_TTL_MS): SyncResultsStore {
   let state = initial ?? emptySnapshot();
   return {
     read(now) {
@@ -130,7 +139,7 @@ export function createMemoryResults(initial?: LlmSnapshot, ttlMs = RESULT_TTL_MS
   };
 }
 
-export function createResultsStore(file?: string, ttlMs = RESULT_TTL_MS): ResultsStore {
+export function createResultsStore(file?: string, ttlMs = RESULT_TTL_MS): SyncResultsStore {
   const disk = createPersistentStore({
     name: "llm-results.json",
     file,
@@ -147,9 +156,65 @@ export function createResultsStore(file?: string, ttlMs = RESULT_TTL_MS): Result
   };
 }
 
+export function createRedisResults(kv: Kv, ttlMs = RESULT_TTL_MS): ResultsStore {
+  return {
+    async read(now) {
+      const raw = await kv.get(RESULTS_KEY);
+      const parsed = raw ? parseSnapshot(parseJson(raw)) : null;
+      return fresh(parsed ?? emptySnapshot(), now, ttlMs);
+    },
+    async write(snapshot) {
+      await kv.set(RESULTS_KEY, JSON.stringify(snapshot));
+    },
+  };
+}
+
+/** Redis keeps edited posts across a redeploy. The file is the fallback and a local copy. */
+export function createDurableResults(file?: string, ttlMs = RESULT_TTL_MS): ResultsStore {
+  const disk = createResultsStore(file, ttlMs);
+  return {
+    async read(now) {
+      const kv = await sharedKv();
+      if (!kv) return disk.read(now);
+      try {
+        const raw = await kv.get(RESULTS_KEY);
+        if (raw) {
+          const parsed = parseSnapshot(parseJson(raw));
+          if (parsed) return fresh(parsed, now, ttlMs);
+        }
+        const seeded = await Promise.resolve(disk.read(now));
+        if (Object.keys(seeded.items).length || Object.keys(seeded.clusters).length) {
+          await kv.set(RESULTS_KEY, JSON.stringify(seeded));
+        }
+        return seeded;
+      } catch {
+        return disk.read(now);
+      }
+    },
+    async write(snapshot) {
+      await Promise.resolve(disk.write(snapshot));
+      const kv = await sharedKv();
+      if (!kv) return;
+      try {
+        await kv.set(RESULTS_KEY, JSON.stringify(snapshot));
+      } catch {
+        // The file copy is already written.
+      }
+    },
+  };
+}
+
+function parseJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 let singleton: ResultsStore | null = null;
 
 export function resultsStore(): ResultsStore {
-  if (!singleton) singleton = createResultsStore();
+  if (!singleton) singleton = createDurableResults();
   return singleton;
 }

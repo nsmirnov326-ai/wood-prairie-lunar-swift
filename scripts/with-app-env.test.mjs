@@ -15,7 +15,7 @@ import {
 
 const execFileAsync = promisify(execFile);
 const WRAPPER = join(projectRoot(), "scripts/with-app-env.mjs");
-const PRINT_FLAG = "process.stdout.write(String(process.env.VITE_AUTH_ENABLED));";
+const PRINT_FLAG = 'process.stdout.write(String(process.env["VITE_AUTH_ENABLED"]));';
 
 function makeWorkspace(appEnvJson) {
   const root = mkdtempSync(join(tmpdir(), "app-env-"));
@@ -48,6 +48,15 @@ test("a missing app-env.json is a clean no-op", () => {
 test("reads the app env from a workspace", () => {
   const root = makeWorkspace('{"VITE_AUTH_ENABLED":"false"}');
   assert.deepEqual(readAppEnv(root), { VITE_AUTH_ENABLED: "false" });
+});
+
+test("the RelaxDev build stub does not override the file", () => {
+  const merged = mergeAppEnv(
+    { VITE_AUTH_ENABLED: "false" },
+    { VITE_AUTH_ENABLED: "auto-generated-stub-for-build", PATH: "/usr/bin" },
+  );
+  assert.equal(merged.VITE_AUTH_ENABLED, "false");
+  assert.equal(merged.PATH, "/usr/bin");
 });
 
 test("an explicit process-env override wins over the file", () => {

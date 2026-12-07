@@ -258,8 +258,8 @@ test("rejects Vercel system hosts as og:image origins", () => {
 });
 
 test("published VITE_PUBLIC_HOSTNAME wins over request Host for og:image", () => {
-  const prev = process.env.VITE_PUBLIC_HOSTNAME;
-  process.env.VITE_PUBLIC_HOSTNAME = "plum-plaza-reef-dream.grok.me";
+  const prev = process.env["VITE_PUBLIC_HOSTNAME"];
+  process.env["VITE_PUBLIC_HOSTNAME"] = "plum-plaza-reef-dream.grok.me";
   try {
     const vercelHost = injectGrokPwaHead("<html><head><title>RACK</title></head></html>", {
       host: "01a020b6-803a-71a2-bb47-e2bec57eb9a2-662k8x1l1-xai-org.vercel.app",
@@ -281,14 +281,14 @@ test("published VITE_PUBLIC_HOSTNAME wins over request Host for og:image", () =>
     );
     assert.doesNotMatch(otherPublicHost, /custom\.example\.com/);
   } finally {
-    if (prev === undefined) delete process.env.VITE_PUBLIC_HOSTNAME;
-    else process.env.VITE_PUBLIC_HOSTNAME = prev;
+    if (prev === undefined) delete process.env["VITE_PUBLIC_HOSTNAME"];
+    else process.env["VITE_PUBLIC_HOSTNAME"] = prev;
   }
 });
 
 test("vercel Host without a public hostname emits no og:image", () => {
-  const prev = process.env.VITE_PUBLIC_HOSTNAME;
-  delete process.env.VITE_PUBLIC_HOSTNAME;
+  const prev = process.env["VITE_PUBLIC_HOSTNAME"];
+  delete process.env["VITE_PUBLIC_HOSTNAME"];
   try {
     const out = injectGrokPwaHead("<html><head><title>RACK</title></head></html>", {
       host: "01a020b6-803a-71a2-bb47-e2bec57eb9a2-662k8x1l1-xai-org.vercel.app",
@@ -297,8 +297,8 @@ test("vercel Host without a public hostname emits no og:image", () => {
     assert.doesNotMatch(out, /property="og:image"/);
     assert.doesNotMatch(out, /vercel\.app/);
   } finally {
-    if (prev === undefined) delete process.env.VITE_PUBLIC_HOSTNAME;
-    else process.env.VITE_PUBLIC_HOSTNAME = prev;
+    if (prev === undefined) delete process.env["VITE_PUBLIC_HOSTNAME"];
+    else process.env["VITE_PUBLIC_HOSTNAME"] = prev;
   }
 });
 
@@ -381,8 +381,8 @@ test("streaming injector matches </HEAD> case-insensitively", () => {
 });
 
 test("omits the extensions script when the deployer disables it", () => {
-  const previous = process.env.VITE_GROK_EXTENSIONS;
-  process.env.VITE_GROK_EXTENSIONS = "0";
+  const previous = process.env["VITE_GROK_EXTENSIONS"];
+  process.env["VITE_GROK_EXTENSIONS"] = "0";
   try {
     const baked =
       '<html><head><script src="https://grok.com/grok-app-builder/extensions.js" data-project-id="old" defer></script></head></html>';
@@ -394,14 +394,14 @@ test("omits the extensions script when the deployer disables it", () => {
     const twice = injectGrokPwaHead(out, { appName: "Demo", projectId: "proj-123" });
     assert.equal(out, twice);
   } finally {
-    if (previous === undefined) delete process.env.VITE_GROK_EXTENSIONS;
-    else process.env.VITE_GROK_EXTENSIONS = previous;
+    if (previous === undefined) delete process.env["VITE_GROK_EXTENSIONS"];
+    else process.env["VITE_GROK_EXTENSIONS"] = previous;
   }
 });
 
 test("keeps the extensions script on commercial when the deployer enables it", () => {
-  const previous = process.env.VITE_GROK_EXTENSIONS;
-  process.env.VITE_GROK_EXTENSIONS = "1";
+  const previous = process.env["VITE_GROK_EXTENSIONS"];
+  process.env["VITE_GROK_EXTENSIONS"] = "1";
   try {
     const out = injectGrokPwaHead("<html><head></head></html>", {
       appName: "Demo",
@@ -410,8 +410,8 @@ test("keeps the extensions script on commercial when the deployer enables it", (
     assert.match(out, /src="https:\/\/grok\.com\/grok-app-builder\/extensions\.js"/);
     assert.match(out, /data-project-id="proj-123"/);
   } finally {
-    if (previous === undefined) delete process.env.VITE_GROK_EXTENSIONS;
-    else process.env.VITE_GROK_EXTENSIONS = previous;
+    if (previous === undefined) delete process.env["VITE_GROK_EXTENSIONS"];
+    else process.env["VITE_GROK_EXTENSIONS"] = previous;
   }
 });
 

@@ -110,10 +110,18 @@ export function publicAppHost(hostHeader) {
  * request host / X-Forwarded-Host. Never prefer request Host on a published
  * app — Envoy rewrites it to `*.vercel.app`.
  */
+const BUILD_STUB = "auto-generated-stub-for-build";
+
+/** Bracket read. The RelaxDev build stub is treated as unset. */
+export function envText(name) {
+  const raw = typeof process !== "undefined" ? process.env?.[name] : "";
+  const text = String(raw ?? "").trim();
+  if (!text || text === BUILD_STUB) return "";
+  return text;
+}
+
 export function resolvePublicHost(hostHeader) {
-  return (
-    publicAppHost(process.env?.VITE_PUBLIC_HOSTNAME) || publicAppHost(hostHeader)
-  );
+  return publicAppHost(envText("VITE_PUBLIC_HOSTNAME")) || publicAppHost(hostHeader);
 }
 
 export function isInstallQuery(url) {
@@ -203,23 +211,19 @@ export function grokPwaHeadTags(appName = DEFAULT_APP_NAME) {
 export const GROK_EXTENSIONS_SCRIPT_SRC = "https://grok.com/grok-app-builder/extensions.js";
 
 export function readGrokProjectId() {
-  const fromProcess = typeof process !== "undefined" ? process.env?.VITE_PROJECT_ID : "";
-  return String(fromProcess ?? "").trim();
+  return envText("VITE_PROJECT_ID");
 }
 
 export function readGrokExtensionsEnabled() {
-  const fromProcess = typeof process !== "undefined" ? process.env?.VITE_GROK_EXTENSIONS : "";
-  return String(fromProcess ?? "").trim() !== "0";
+  return envText("VITE_GROK_EXTENSIONS") !== "0";
 }
 
 export function readXCreator() {
-  const fromProcess = typeof process !== "undefined" ? process.env?.X_CREATOR : "";
-  return String(fromProcess ?? "").trim();
+  return envText("X_CREATOR");
 }
 
 export function readXCreatorId() {
-  const fromProcess = typeof process !== "undefined" ? process.env?.X_CREATOR_ID : "";
-  return String(fromProcess ?? "").trim();
+  return envText("X_CREATOR_ID");
 }
 
 export function grokXCreatorHeadTags(creator = readXCreator(), creatorId = readXCreatorId()) {
@@ -294,7 +298,7 @@ export function customOgAssetPath(cwd = process.cwd()) {
 }
 
 export function ogServiceUrl() {
-  const fromEnv = String(process.env?.VITE_OG_SERVICE_URL ?? "").trim();
+  const fromEnv = envText("VITE_OG_SERVICE_URL");
   return (fromEnv || OG_SERVICE_URL_DEFAULT).replace(/\/+$/, "");
 }
 

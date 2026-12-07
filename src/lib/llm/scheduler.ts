@@ -1,3 +1,4 @@
+import { readEnv } from "../env.server.ts";
 import { isLongRunningServer, readLlmConfig } from "./config.ts";
 import { runLlmCycle } from "./run.ts";
 
@@ -6,7 +7,7 @@ let started = false;
 /** Интервал внутри долгого процесса. На serverless функция сразу выходит. */
 export function startLlmScheduler(): boolean {
   if (started) return true;
-  if (process.env.npm_lifecycle_event === "build") return false;
+  if (readEnv("npm_lifecycle_event") === "build") return false;
   if (!isLongRunningServer()) {
     console.info("[llm] interval off, external cron can POST /api/llm/run");
     return false;

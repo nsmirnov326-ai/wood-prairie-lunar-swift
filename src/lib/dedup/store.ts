@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { readEnv } from "../env.server.ts";
 import type { SeenRecord, SeenStore } from "./types.ts";
 
 /**
@@ -50,7 +51,7 @@ export function createJsonSeenStore(file = defaultSeenPath()): SeenStore {
 }
 
 function defaultSeenPath(): string {
-  return process.env.DEDUP_STORE_PATH || join(process.cwd(), ".cache", "dedup-seen.json");
+  return readEnv("DEDUP_STORE_PATH") || join(process.cwd(), ".cache", "dedup-seen.json");
 }
 
 function readRecords(file: string): SeenRecord[] {

@@ -6,6 +6,7 @@
  * into a PNG the agent can read, and write it anywhere.
  */
 import { resolve, sep } from "node:path";
+import { readEnv } from "./read-env.mjs";
 
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
@@ -21,7 +22,7 @@ export function checkedUrl(url) {
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     fail(`only http/https URLs are allowed, got ${parsed.protocol} in ${url}`);
   }
-  if (!LOOPBACK_HOSTNAMES.has(parsed.hostname) && process.env.BROWSER_ALLOW_EXTERNAL_HOST !== "1") {
+  if (!LOOPBACK_HOSTNAMES.has(parsed.hostname) && readEnv("BROWSER_ALLOW_EXTERNAL_HOST") !== "1") {
     fail(
       `${parsed.hostname} is not a loopback host; these scripts screenshot the ` +
         `local dev server. Set BROWSER_ALLOW_EXTERNAL_HOST=1 to override.`,
