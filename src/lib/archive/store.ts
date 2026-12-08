@@ -1,4 +1,5 @@
 import pg from "pg";
+import { isCommercialAd } from "../ads.ts";
 import { digestPassed, type CityDigest, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
 import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
@@ -304,6 +305,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
           $2::text IS NULL
           OR to_char(published_at AT TIME ZONE 'Europe/Moscow', 'YYYY-MM') = $2
         )
+        AND id NOT IN (SELECT id FROM admin_deleted)
     `;
     const params = [kinds, query.month || null];
     const totalResult = await pool.query<{ n: number }>(
@@ -327,7 +329,11 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        GROUP BY 1
        ORDER BY 1 DESC`,
     );
-    const cards = cardsFromRows(rows.rows, shot, now);
+    const cards = cardsFromRows(
+      rows.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`)),
+      shot,
+      now,
+    );
     await rememberRubrics(rows.rows, cards);
     const shown = query.rubric ? cards.filter((card) => card.section === query.rubric) : cards;
     return {
@@ -413,6 +419,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
            )
          )
          ${stemGuard}
+         AND id NOT IN (SELECT id FROM admin_deleted)
          ORDER BY score DESC, published_at DESC NULLS LAST, id DESC
          LIMIT 20`,
         [plan.prefix, plan.likes, plan.stems, headlineOptions()],
@@ -440,6 +447,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
                word_similarity($4, coalesce(venue, ''))
              ) > 0.6
            ${stemGuard}
+           AND id NOT IN (SELECT id FROM admin_deleted)
            ORDER BY sim DESC, published_at DESC NULLS LAST, id DESC
            LIMIT 20`,
           [plan.prefix, plan.likes, plan.stems, query],
@@ -449,7 +457,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         found = { rows: [] };
       }
     }
-    const cards = cardsFromRows(found.rows, shot, now, found.rows.some((row) => row.title_hl) ? "fts" : "trigram", query);
+    const visible = found.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`));
+    const cards = cardsFromRows(visible, shot, now, visible.some((row) => row.title_hl) ? "fts" : "trigram", query);
     await rememberRubrics(found.rows, cards);
     return { enabled: true, unavailable: false, query, items: cards };
   }
@@ -461,11 +470,12 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
   ): Promise<ArchiveCard | null> {
     await ensure();
     const result = await pool.query<StoredArchiveRow>(
-      `SELECT ${COLUMNS} FROM archive_items WHERE id = $1`,
+      `SELECT ${COLUMNS} FROM archive_items
+       WHERE id = $1 AND id NOT IN (SELECT id FROM admin_deleted)`,
       [id],
     );
     const row = result.rows[0];
-    if (!row) return null;
+    if (!row || isCommercialAd(`${row.title}\n${row.body}`)) return null;
     const shot = snapshot ?? (await readSnapshot(now));
     return cardsFromRows([row], shot, now)[0] ?? null;
   }

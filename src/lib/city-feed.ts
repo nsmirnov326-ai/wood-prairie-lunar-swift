@@ -9,6 +9,7 @@ import {
 import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
 import { extractOutages, type Outage } from "./extract/outages.ts";
 import { acceptForScope, type SourceScope } from "./geo/match.ts";
+import { isCommercialAd } from "./ads.ts";
 import { splitSentences } from "./sentences.ts";
 import { isForeignArticleUrl, isPushkinoArticleUrl } from "./sources/article.ts";
 
@@ -156,7 +157,6 @@ export function digestPassed(digest: CityDigest): PassedPost[] {
   }));
 }
 
-const AD = /реклама|промокод|\berid\b/i;
 const FRESH_MS = 4 * 24 * 60 * 60 * 1000;
 const LIST_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -335,7 +335,7 @@ export function effectiveScope(scope: SourceScope, section: RawPost["section"]):
 }
 
 export function keepPost(post: RawPost, scope: SourceScope): boolean {
-  if (AD.test(post.text)) return false;
+  if (isCommercialAd(post.text)) return false;
   if (post.text.replace(/\s/g, "").length < 40) return false;
   const section = placeSection(post);
   if (section === "foreign") return false;

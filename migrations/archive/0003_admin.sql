@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS admin_deleted (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL DEFAULT '',
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

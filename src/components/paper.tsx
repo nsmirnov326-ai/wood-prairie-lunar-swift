@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
 import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-view";
 import { eventMeta } from "@/lib/digest-view";
 import { GATE_SVG, MARK_PATH, iconPath, type PaperIcon } from "@/components/paper-mark";
@@ -111,9 +111,33 @@ function outbound(href: string | null, external: boolean) {
   };
 }
 
+const AdminOn = createContext(false);
+
+export function AdminDelete({ id, url = "" }: { id: string; url?: string }) {
+  const admin = useContext(AdminOn);
+  if (!admin) return null;
+  return (
+    <button
+      className="x"
+      type="button"
+      onClick={() => {
+        if (!confirm("Удалить эту публикацию?")) return;
+        void fetch("/api/admin/delete", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ id, url }),
+        }).then(() => location.reload());
+      }}
+    >
+      Удалить
+    </button>
+  );
+}
+
 function Item({ item }: { item: NewsView }) {
   return (
-    <a className="it" {...outbound(item.href, item.external)}>
+    <div>
+      <a className="it" {...outbound(item.href, item.external)}>
       <Tile color={item.color} icon={item.icon} image={item.image} />
       <span>
         <span className="rub">
@@ -124,6 +148,8 @@ function Item({ item }: { item: NewsView }) {
         {item.also ? <span className="mt">{item.also}</span> : null}
       </span>
     </a>
+      <AdminDelete id={item.id} url={item.href ?? ""} />
+    </div>
   );
 }
 
@@ -314,6 +340,7 @@ function Home({ pages }: { pages: PageBundle }) {
               Читать материал
             </a>
           ) : null}
+          <AdminDelete id={lead.id} url={lead.href ?? ""} />
         </section>
       ) : (
         <section className="main">
@@ -572,6 +599,7 @@ export function IssueFrame({
   query = "",
   current,
   homeHash = true,
+  admin = false,
   children,
 }: {
   pages: PageBundle;
@@ -580,6 +608,7 @@ export function IssueFrame({
   query?: string;
   current?: Section;
   homeHash?: boolean;
+  admin?: boolean;
   children: React.ReactNode;
 }) {
   const [big, setBig] = useState(false);
@@ -612,6 +641,7 @@ export function IssueFrame({
     </button>
   );
   return (
+    <AdminOn.Provider value={admin}>
     <div>
       <div className="w">
         <div className="q">{pages.banner}</div>
@@ -667,8 +697,20 @@ export function IssueFrame({
         </nav>
         {children}
       </div>
-      <footer className="w ft">Красноармейск Сегодня. {pages.banner}</footer>
+      <footer className="w ft">
+        Красноармейск Сегодня. {pages.banner}{" "}
+        <a href="/admin" style={{ color: "inherit", opacity: 0.4, textDecoration: "none" }}>
+          ©
+        </a>
+        {admin ? (
+          <>
+            {" "}
+            <a href="/admin">Написать публикацию</a>
+          </>
+        ) : null}
+      </footer>
     </div>
+    </AdminOn.Provider>
   );
 }
 
@@ -676,10 +718,12 @@ export function Paper({
   pages,
   initial = "home",
   archive = false,
+  admin = false,
 }: {
   pages: PageBundle;
   initial?: Section;
   archive?: boolean;
+  admin?: boolean;
 }) {
   const [section, setSection] = useState<Section>(initial);
   useEffect(() => {
@@ -693,7 +737,7 @@ export function Paper({
     return () => window.removeEventListener("hashchange", read);
   }, [initial]);
   return (
-    <IssueFrame pages={pages} archive={archive} current={section}>
+    <IssueFrame pages={pages} archive={archive} current={section} admin={admin}>
       {section === "home" ? <Home pages={pages} /> : null}
       {section === "news" ? (
         <div className="pg">
