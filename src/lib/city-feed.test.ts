@@ -80,7 +80,8 @@ test("city filter and digest slots", () => {
     false,
   );
   assert.equal(digest.slots.water.state, "yes");
-  assert.match(digest.slots.water.line, /Испытателей/);
+  assert.match(digest.slots.water.line, /Красноармейска/);
+  assert.equal(digest.slots.water.line.endsWith("…"), false);
   assert.equal(digest.slots.power.state, "no");
   assert.equal(digest.events.length, 1);
   assert.ok(

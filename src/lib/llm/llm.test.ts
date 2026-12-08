@@ -32,7 +32,13 @@ import {
   type LlmSnapshot,
   type StoredItem,
 } from "./results.ts";
-import { requestsForFullCoverage, runLlmCycle, type CycleDeps, type CycleReport } from "./run.ts";
+import {
+  passesRewriteCutoff,
+  requestsForFullCoverage,
+  runLlmCycle,
+  type CycleDeps,
+  type CycleReport,
+} from "./run.ts";
 import { parseModelContent } from "./schema.ts";
 import { moscowDay } from "./time.ts";
 
@@ -1378,6 +1384,9 @@ test("a full rewrite is stored and a new number in the body is dropped", async (
   assert.equal(saved.items.lamp?.guardVersion, GUARD_VERSION);
   assert.equal(saved.items.lamp?.sourceChars, text.length);
   assert.match(SYSTEM_PROMPT, /полный пересказ/);
+  assert.match(SYSTEM_PROMPT, /третье лицо/);
+  assert.equal(passesRewriteCutoff({ id: "old" }, new Set(["old"])), false);
+  assert.equal(passesRewriteCutoff({ id: "new" }, new Set(["old"])), true);
 
   const poisoned = applyLlmEdits(
     digest([post]),

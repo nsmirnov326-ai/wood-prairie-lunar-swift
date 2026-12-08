@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { IssueFrame } from "@/components/paper";
 import { loadArchiveItem } from "@/lib/archive/pages";
@@ -28,6 +29,41 @@ function eventLabel(date: string, time: string | null): string {
   return [day, time].filter(Boolean).join(", ");
 }
 
+function canGoBack(): boolean {
+  if (window.history.length <= 1) return false;
+  try {
+    return Boolean(document.referrer) && new URL(document.referrer).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function BackLink() {
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    setBack(canGoBack());
+  }, []);
+  if (back) {
+    return (
+      <a
+        className="back"
+        href="/"
+        onClick={(event) => {
+          event.preventDefault();
+          history.back();
+        }}
+      >
+        ← Назад
+      </a>
+    );
+  }
+  return (
+    <a className="back" href="/">
+      ← Назад
+    </a>
+  );
+}
+
 function ArchiveItemPage() {
   const { pages, data } = Route.useLoaderData();
   const item = data.item;
@@ -36,11 +72,9 @@ function ArchiveItemPage() {
   return (
     <>
       <style>{css}</style>
-      <IssueFrame pages={pages} archive={data.enabled} archiveCurrent>
+      <IssueFrame pages={pages} archive={data.enabled} archiveCurrent homeHash={false}>
         <article className="pg story">
-          <a className="back" href="/archive">
-            Архив
-          </a>
+          <BackLink />
           {item ? (
             <>
               <p className="rub">

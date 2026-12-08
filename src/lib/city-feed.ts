@@ -447,10 +447,9 @@ export function dedupe(posts: RawPost[]): { items: CityItem[]; dropped: number }
 
 function slotLine(item: CityItem | undefined, sourceOk: boolean, quiet: string): SlotView {
   if (item) {
-    const line = item.text.replace(/\s+/g, " ").trim();
     return {
       state: "yes",
-      line: line.length > 110 ? `${line.slice(0, 107)}…` : line,
+      line: shownHeadline(item.title, item.text),
       url: item.url,
     };
   }
