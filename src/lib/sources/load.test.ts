@@ -40,7 +40,7 @@ test("телеграм не листает больше двух страниц"
       {
         source: "tvsmoru",
         title: "ТеплоВодоСнабжение",
-        cityOnly: true,
+        scope: "region",
         pages: 9,
         type: "telegram",
         adapter: "telegram",

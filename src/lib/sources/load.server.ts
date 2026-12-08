@@ -1,10 +1,10 @@
-import { parseTelegram, type FeedBatch, type RawPost } from "../city-feed.ts";
+import { parseTelegram, type FeedBatch, type RawPost, type SourceScope } from "../city-feed.ts";
 import { parseRegionsPage, parseRiamoPage, type ParsedPost } from "./html.ts";
 
 export type LoadableSource = {
   source: string;
   title: string;
-  cityOnly: boolean;
+  scope: SourceScope;
   pages: number;
   type: "telegram" | "html";
   adapter: string;
@@ -82,7 +82,7 @@ async function pullTelegram(source: LoadableSource, fetchImpl: typeof fetch): Pr
       return {
         source: source.source,
         title: source.title,
-        cityOnly: source.cityOnly,
+        scope: source.scope,
         error: error instanceof Error ? error.message : "сеть",
       };
     }
@@ -91,14 +91,14 @@ async function pullTelegram(source: LoadableSource, fetchImpl: typeof fetch): Pr
     return {
       source: source.source,
       title: source.title,
-      cityOnly: source.cityOnly,
+      scope: source.scope,
       error: "пустой ответ",
     };
   }
   return {
     source: source.source,
     title: source.title,
-    cityOnly: source.cityOnly,
+    scope: source.scope,
     posts: parseTelegram(chunks.join("\n"), source.source, source.title),
   };
 }
@@ -108,7 +108,7 @@ async function pullHtml(source: LoadableSource, fetchImpl: typeof fetch): Promis
     return {
       source: source.source,
       title: source.title,
-      cityOnly: source.cityOnly,
+      scope: source.scope,
       error: "нет адреса",
     };
   }
@@ -123,14 +123,14 @@ async function pullHtml(source: LoadableSource, fetchImpl: typeof fetch): Promis
     return {
       source: source.source,
       title: source.title,
-      cityOnly: source.cityOnly,
+      scope: source.scope,
       error: "неизвестный адаптер",
     };
   }
   return {
     source: source.source,
     title: source.title,
-    cityOnly: source.cityOnly,
+    scope: source.scope,
     posts: asPosts(parsed, source),
   };
 }
@@ -146,7 +146,7 @@ export async function loadSource(
     return {
       source: source.source,
       title: source.title,
-      cityOnly: source.cityOnly,
+      scope: source.scope,
       error: error instanceof Error ? error.message : "сеть",
     };
   }

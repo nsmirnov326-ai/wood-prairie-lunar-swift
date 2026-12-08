@@ -130,3 +130,45 @@ export function parseArticlePage(html: string, pageUrl: string): ArticleParse | 
   if (text.replace(/\s/g, "").length < 80) return null;
   return { text, image: originalImage(html, article, pageUrl) };
 }
+
+export type ArticleSection = "pushkino" | "foreign";
+
+function pathnameOf(url: string): string {
+  try {
+    return new URL(url).pathname;
+  } catch {
+    return url;
+  }
+}
+
+/** Рубрика «спецоперация» в адресе — чужой Красноармейск, даже если в лиде только название. */
+export function isForeignArticleUrl(url: string): boolean {
+  return /\/spetsoperatsija\//i.test(pathnameOf(url));
+}
+
+/** Раздел или путь Пушкино: regions.ru/pushkino/… и такой же фрагмент в адресе статьи. */
+export function isPushkinoArticleUrl(url: string): boolean {
+  return /\/pushkino\//i.test(pathnameOf(url));
+}
+
+const FOREIGN_TAG = /\/tag\/(?:dnr|donbass|denis-pushilin|pushilin|spetsoperatsija|svo)\//i;
+const PUSHKINO_TAG = /\/tag\/(?:pushkino|pushkinskij[\w-]*|pushkinskiy[\w-]*)\//i;
+
+function unescapeMarks(html: string): string {
+  return html.replace(/\\"/g, '"');
+}
+
+/**
+ * Рубрика, тег или путь статьи. Тело новости не смотрим: слово «Пушкино»
+ * в тексте ещё не значит, что материал из пушкинской ленты.
+ */
+export function articleSection(html: string, pageUrl: string): ArticleSection | undefined {
+  const marked = unescapeMarks(html);
+  const foreignCrumb = /"@type"\s*:\s*"ListItem"[\s\S]{0,240}?"name"\s*:\s*"Спецоперация"/i.test(marked);
+  if (isForeignArticleUrl(pageUrl) || FOREIGN_TAG.test(html) || foreignCrumb) return "foreign";
+  const pushkinoCrumb =
+    /"@type"\s*:\s*"ListItem"[\s\S]{0,240}?"name"\s*:\s*"Пушкино"/i.test(marked) ||
+    /"@type"\s*:\s*"ListItem"[\s\S]{0,240}?"name"\s*:\s*"Пушкинский(?:\s+городской)?\s+округ"/i.test(marked);
+  if (isPushkinoArticleUrl(pageUrl) || PUSHKINO_TAG.test(html) || pushkinoCrumb) return "pushkino";
+  return undefined;
+}
