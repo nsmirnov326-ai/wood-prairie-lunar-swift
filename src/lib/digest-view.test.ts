@@ -149,7 +149,7 @@ test("maps source fields and does not invent the missing ones", () => {
       outages: [
         outage({
           type: "water",
-          url: "https://t.me/kraftyou/9",
+          url: "https://t.me/kraftyou/2",
           title: "Не будет горячей воды на улице Чкалова",
           dates: ["2026-12-08"],
           timeFrom: "09:00",
@@ -192,8 +192,8 @@ test("maps source fields and does not invent the missing ones", () => {
     ["new", "old"],
   );
   const fresh = pages.news[0];
-  assert.equal(fresh?.href, "https://t.me/kraftyou/2");
-  assert.equal(fresh?.external, true);
+  assert.equal(fresh?.href, "/archive/new");
+  assert.equal(fresh?.external, false);
   assert.equal(fresh?.image, "https://cdn.example/lamp.jpg");
   assert.equal(fresh?.also, "Также писали: Администрация округа");
   assert.equal(fresh?.lead, "Фонарь снова горит.");
@@ -204,7 +204,8 @@ test("maps source fields and does not invent the missing ones", () => {
   assert.equal(hot?.place, "улица Чкалова");
   assert.equal(hot?.when, "Завтра");
   assert.equal(hot?.time, "9:00–17:00");
-  assert.equal(hot?.href, "https://t.me/kraftyou/9");
+  assert.equal(hot?.href, "/archive/new");
+  assert.equal(hot?.external, false);
   assert.match(hot?.also ?? "", /ТеплоВодоСнабжение/);
   assert.equal(outageWhen(hot ?? { when: null, time: null }), "Завтра, 9:00–17:00");
 
@@ -220,7 +221,8 @@ test("maps source fields and does not invent the missing ones", () => {
   assert.equal(concert?.place, null);
   assert.equal(concert?.price, null);
   assert.equal(concert?.age, null);
-  assert.equal(concert?.href, "https://t.me/krasnogdk/5");
+  assert.equal(concert?.href, null);
+  assert.equal(concert?.external, false);
   assert.equal(
     eventMeta(concert ?? { weekday: null, time: null, place: null, price: null, age: null }),
     eventMeta({

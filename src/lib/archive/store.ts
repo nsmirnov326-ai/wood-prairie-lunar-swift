@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
 
 const COLUMNS = `
   id, source, source_title, url, title, lead, body,
-  rewritten_title, rewritten_lead, rubric, published_at,
+  rewritten_title, rewritten_lead, rewritten_body, rubric, published_at,
   to_char(event_date, 'YYYY-MM-DD') AS event_date,
   event_time, venue, price, address, image_url,
   cluster_id, dedup_stage, dedup_score, dedup_borderline,
@@ -90,18 +90,18 @@ async function readSnapshot(now: number): Promise<LlmSnapshot> {
 const UPSERT = `
 INSERT INTO archive_items (
   id, source, source_title, url, title, lead, body,
-  rewritten_title, rewritten_lead, rubric, published_at,
+  rewritten_title, rewritten_lead, rewritten_body, rubric, published_at,
   event_date, event_time, venue, price, address, image_url,
   cluster_id, dedup_stage, dedup_score, dedup_borderline,
   also_reported, outages, afisha, members, fingerprint,
   first_seen, last_seen
 ) VALUES (
   $1, $2, $3, $4, $5, $6, $7,
-  $8, $9, $10, $11,
-  $12, $13, $14, $15, $16, $17,
-  $18, $19, $20, $21,
-  $22::jsonb, $23::jsonb, $24::jsonb, $25::jsonb, $26,
-  $27, $28
+  $8, $9, $10, $11, $12,
+  $13, $14, $15, $16, $17, $18,
+  $19, $20, $21, $22,
+  $23::jsonb, $24::jsonb, $25::jsonb, $26::jsonb, $27,
+  $28, $29
 )
 ON CONFLICT (id) DO UPDATE SET
   source = EXCLUDED.source,
@@ -112,6 +112,7 @@ ON CONFLICT (id) DO UPDATE SET
   body = EXCLUDED.body,
   rewritten_title = COALESCE(EXCLUDED.rewritten_title, archive_items.rewritten_title),
   rewritten_lead = COALESCE(EXCLUDED.rewritten_lead, archive_items.rewritten_lead),
+  rewritten_body = COALESCE(EXCLUDED.rewritten_body, archive_items.rewritten_body),
   rubric = EXCLUDED.rubric,
   published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
   event_date = COALESCE(EXCLUDED.event_date, archive_items.event_date),
@@ -144,6 +145,7 @@ function valuesOf(row: ArchiveInput): unknown[] {
     row.body,
     row.rewrittenTitle,
     row.rewrittenLead,
+    row.rewrittenBody,
     row.rubric,
     row.publishedAt,
     row.eventDate,
@@ -382,7 +384,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     const shot = snapshot ?? (await readSnapshot(now));
     await applyLiveRubrics(shot);
     const plan = searchPlan(query);
-    const combined = `concat_ws(' ', title, rewritten_title, lead, rewritten_lead, body, address, venue)`;
+    const combined = `concat_ws(' ', title, rewritten_title, lead, rewritten_lead, body, rewritten_body, address, venue)`;
     const stemGuard = `
       AND (
         cardinality($3::text[]) = 0
@@ -472,7 +474,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     await ensure();
     const entries = Object.values(snapshot.items).filter(
       (item): item is StoredItem =>
-        item.fallback === "ok" && Boolean(item.headline?.trim() || item.lead?.trim()),
+        item.fallback === "ok" &&
+        Boolean(item.headline?.trim() || item.lead?.trim() || item.body?.trim()),
     );
     if (!entries.length) return;
     const client = await pool.connect();
@@ -483,6 +486,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
           `UPDATE archive_items
            SET rewritten_title = NULLIF($2, ''),
                rewritten_lead = NULLIF($3, ''),
+               rewritten_body = COALESCE(NULLIF($5, ''), rewritten_body),
                rubric = CASE
                  WHEN $4 IN ('news', 'объявления') THEN 'news'
                  WHEN $4 = 'афиша' THEN 'afisha'
@@ -491,7 +495,13 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
                  ELSE rubric
                END
            WHERE id = $1`,
-          [item.id, item.headline?.trim() ?? "", item.lead?.trim() ?? "", item.category ?? ""],
+          [
+            item.id,
+            item.headline?.trim() ?? "",
+            item.lead?.trim() ?? "",
+            item.category ?? "",
+            item.body?.trim() ?? "",
+          ],
         );
       }
       await client.query("COMMIT");

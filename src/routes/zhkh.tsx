@@ -55,8 +55,8 @@ function OutageCard({ item }: { item: OutageView }) {
       {item.href ? (
         <a
           href={item.href}
-          target="_blank"
-          rel="noreferrer"
+          target={item.external ? "_blank" : undefined}
+          rel={item.external ? "noreferrer" : undefined}
           className="block"
           style={{ color: "inherit", textDecoration: "none" }}
         >
@@ -87,14 +87,8 @@ function Notice({ item }: { item: NewsView }) {
 
 function StoryTitle({ item }: { item: NewsView }) {
   const className = "hover:text-brick";
-  if (item.external && item.href) {
-    return (
-      <a href={item.href} className={className} target="_blank" rel="noreferrer">
-        {item.title}
-      </a>
-    );
-  }
-  if (item.href?.startsWith("/news/")) {
+  if (!item.href) return <span>{item.title}</span>;
+  if (item.href.startsWith("/news/")) {
     return (
       <Link
         to="/news/$slug"
@@ -105,5 +99,14 @@ function StoryTitle({ item }: { item: NewsView }) {
       </Link>
     );
   }
-  return <span>{item.title}</span>;
+  return (
+    <a
+      href={item.href}
+      className={className}
+      target={item.external ? "_blank" : undefined}
+      rel={item.external ? "noreferrer" : undefined}
+    >
+      {item.title}
+    </a>
+  );
 }

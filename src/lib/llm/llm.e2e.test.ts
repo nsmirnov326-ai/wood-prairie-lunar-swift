@@ -223,18 +223,18 @@ test(
       const digest = (await (await fetch(base + "/api/digest")).json()) as {
         items: { id: string; title: string; lead: string }[];
       };
-      assert.equal(digest.items.find((row) => row.id === "alfa")?.title, "Заметка alfa");
-      assert.equal(digest.items.find((row) => row.id === "alfa")?.lead, "Во дворе снова тихо.");
-      assert.equal(digest.items.find((row) => row.id === "juliet")?.title, "Сырой juliet");
-      assert.equal(digest.items.find((row) => row.id === "juliet")?.lead, "Сырой лид juliet");
+      assert.equal(digest.items.find((row) => row.id === "juliet")?.title, "Заметка juliet");
+      assert.equal(digest.items.find((row) => row.id === "juliet")?.lead, "Во дворе снова тихо.");
+      assert.equal(digest.items.find((row) => row.id === "alfa")?.title, "Сырой alfa");
+      assert.equal(digest.items.find((row) => row.id === "alfa")?.lead, "Сырой лид alfa");
       assert.deepEqual(
         digest.items.map((row) => row.id).sort(),
         [...IDS].sort(),
       );
 
       const html = await (await fetch(base + "/")).text();
-      assert.equal(html.includes("Заметка alfa"), true);
-      assert.equal(html.includes("Сырой juliet"), true);
+      assert.equal(html.includes("Заметка juliet"), true);
+      assert.equal(html.includes("Сырой alfa"), true);
       assert.equal(html.includes("test-key-should-stay-secret"), false);
     } finally {
       await stop(child);

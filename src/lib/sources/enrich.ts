@@ -7,8 +7,9 @@
  * несколько страниц, с таймаутом и тем же user-agent, что у лент.
  * Двадцатиминутный кэш сводки по-прежнему решает, как часто ленты открываются.
  *
- * Длинный текст идёт в геокодер, дедуп и редактуру. В модель он попадает
- * уже обрезанным: clip в приглашении и LLM_MAX_INPUT_CHARS не увеличиваются.
+ * Длинный текст идёт в геокодер, дедуп и редактуру целиком.
+ * Короткий анонс, который ещё не дочитали при обходе, страница материала
+ * дочитывает отдельно — снова только РИАМО и REGIONS.
  */
 import type { FeedBatch, RawPost } from "../city-feed.ts";
 import { keepPost } from "../city-feed.ts";
@@ -117,4 +118,27 @@ export async function enrichHtmlArticles(
     posts[slot.index] = applyBody(slot.post, body);
   }
   return next;
+}
+
+/** Один адрес статьи, если в ленте остался короткий анонс. Чужие адреса не открываем. */
+export async function expandSnippet(
+  post: RawPost,
+  options: { fetchImpl?: typeof fetch; store?: ArticleStore; now?: number } = {},
+): Promise<RawPost> {
+  if (!ARTICLE_SOURCE.has(post.source) || !isFullArticleUrl(post.source, post.url)) return post;
+  if (isBlockedFetchUrl(post.url) || isForeignArticleUrl(post.url)) return post;
+  if (post.text.length >= 700) return post;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const store = options.store ?? (await openArticleStore());
+  const now = options.now ?? Date.now();
+  let body = await store.get(post.url);
+  if (!body || body.text.length <= post.text.length) {
+    const fetched = await fetchArticle(post.url, fetchImpl, now);
+    if (fetched) {
+      body = fetched;
+      await store.set(post.url, fetched, ARTICLE_TTL_MS);
+    }
+  }
+  if (!body || body.text.length <= post.text.length) return post;
+  return applyBody(post, body);
 }

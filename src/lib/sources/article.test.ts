@@ -8,7 +8,8 @@ import { buildDigest, keepPost } from "../city-feed.ts";
 import { createMemoryKv } from "../llm/kv.ts";
 import { articleSection, isForeignArticleUrl, parseArticlePage } from "./article.ts";
 import { articleKey, fileArticleStore, kvArticleStore } from "./article-store.ts";
-import { ARTICLE_FETCH_CAP, enrichHtmlArticles, isFullArticleUrl } from "./enrich.ts";
+import { ARTICLE_FETCH_CAP, enrichHtmlArticles, expandSnippet, isFullArticleUrl } from "./enrich.ts";
+import type { ArticleStore } from "./article-store.ts";
 import { isBlockedFetchUrl } from "./load.server.ts";
 
 const RIAMO = `<html><head>
@@ -377,4 +378,48 @@ test("файл кэша подхватывает текст и забывает 
   assert.match((await store.get(PASS))?.text ?? "", /Полный текст/);
   clock += 600;
   assert.equal(await store.get(PASS), null);
+});
+
+test("a short RIAMO snippet is read in full, and VK or adm-pushkino are not requested", async () => {
+  let calls = 0;
+  const fetchImpl: typeof fetch = async (input) => {
+    calls += 1;
+    const url = String(input);
+    assert.equal(/vk\.com|adm-pushkino\.ru/i.test(url), false);
+    return new Response(RIAMO, { status: 200 });
+  };
+  const memory = new Map<string, string>();
+  const store: ArticleStore = {
+    async get(url) {
+      const raw = memory.get(url);
+      if (!raw) return null;
+      return JSON.parse(raw) as Awaited<ReturnType<ArticleStore["get"]>>;
+    },
+    async set(url, body) {
+      memory.set(url, JSON.stringify(body));
+    },
+  };
+  const snippet = {
+    id: "riamo:/news/gorod/sneg/",
+    at: "2026-12-08T10:00:00.000Z",
+    text: "В Красноармейске коротко.",
+    url: PASS,
+    source: "riamo",
+    sourceTitle: "РИАМО",
+  };
+  for (const post of [
+    { ...snippet, source: "vk", url: "https://vk.com/wall1" },
+    { ...snippet, source: "admin", url: "https://adm-pushkino.ru/news/1" },
+    { ...snippet, source: "kraftyou", url: "https://t.me/kraftyou/1" },
+  ]) {
+    const same = await expandSnippet(post, { fetchImpl, store });
+    assert.equal(same.text, snippet.text);
+  }
+  assert.equal(calls, 0);
+  const full = await expandSnippet(snippet, { fetchImpl, store });
+  assert.match(full.text, /снесли аварийный дом/);
+  assert.equal(calls, 1);
+  const again = await expandSnippet(snippet, { fetchImpl, store });
+  assert.equal(again.text, full.text);
+  assert.equal(calls, 1);
 });

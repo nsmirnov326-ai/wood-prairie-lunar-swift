@@ -4,7 +4,7 @@
  */
 import { htmlToText } from "./html.ts";
 
-export const ARTICLE_TEXT_CAP = 8_000;
+export const ARTICLE_TEXT_CAP = 20_000;
 
 export type ArticleParse = {
   text: string;
@@ -114,6 +114,19 @@ function originalImage(html: string, article: string, pageUrl: string): string |
   return url && usableImage(url) ? url : null;
 }
 
+function capArticle(value: string): string {
+  if (value.length <= ARTICLE_TEXT_CAP) return value;
+  const slice = value.slice(0, ARTICLE_TEXT_CAP);
+  const end = Math.max(
+    slice.lastIndexOf(". "),
+    slice.lastIndexOf("! "),
+    slice.lastIndexOf("? "),
+    slice.lastIndexOf(".\n"),
+  );
+  if (end > ARTICLE_TEXT_CAP * 0.6) return slice.slice(0, end + 1).trim();
+  return slice.trim();
+}
+
 /** Основной текст статьи и её собственная картинка. Пустая вёрстка — null. */
 export function parseArticlePage(html: string, pageUrl: string): ArticleParse | null {
   const article = articleHtml(html);
@@ -126,7 +139,7 @@ export function parseArticlePage(html: string, pageUrl: string): ArticleParse | 
     title && !joined.toLowerCase().startsWith(title.slice(0, 40).toLowerCase())
       ? `${title}\n\n${joined}`
       : joined;
-  const text = withTitle.length > ARTICLE_TEXT_CAP ? withTitle.slice(0, ARTICLE_TEXT_CAP) : withTitle;
+  const text = capArticle(withTitle);
   if (text.replace(/\s/g, "").length < 80) return null;
   return { text, image: originalImage(html, article, pageUrl) };
 }

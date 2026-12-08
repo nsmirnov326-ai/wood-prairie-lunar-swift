@@ -23,12 +23,16 @@ export type StoredItem = {
   savedAt: number;
   headline: string | null;
   lead: string | null;
+  /** Полный пересказ. Пусто — на странице исходный текст. */
+  body: string | null;
   category: LlmCategory | null;
   verdict: "publish" | "hide";
   reason: HideReason | null;
   fallback: "ok" | "invalid" | "invented";
   /** Нет поля в старых записях — при чтении это 0, и охрана сверяет пересказ заново. */
   guardVersion: number;
+  /** Длина исходника, с которого сделан пересказ. 0 у старых записей. */
+  sourceChars: number;
 };
 
 export type StoredCluster = {
@@ -80,12 +84,15 @@ function parseItem(value: unknown): StoredItem | null {
     savedAt: body.savedAt,
     headline: typeof body.headline === "string" ? body.headline : null,
     lead: typeof body.lead === "string" ? body.lead : null,
+    body: typeof body.body === "string" && body.body.trim() ? body.body : null,
     category: isCategory(body.category) ? body.category : null,
     verdict: body.verdict,
     reason: isReason(body.reason) ? body.reason : null,
     fallback: body.fallback,
     guardVersion:
       typeof body.guardVersion === "number" && body.guardVersion >= 0 ? body.guardVersion : 0,
+    sourceChars:
+      typeof body.sourceChars === "number" && body.sourceChars > 0 ? Math.floor(body.sourceChars) : 0,
   };
 }
 

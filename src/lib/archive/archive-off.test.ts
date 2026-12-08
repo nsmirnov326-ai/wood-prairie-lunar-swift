@@ -45,9 +45,13 @@ test("without a database the archive stays quiet and does not connect", async ()
 
 test("embedded archive sql is the review file and an empty list fails out loud", () => {
   const review = readFileSync(join(root, "migrations/archive/0001_archive.sql"), "utf8");
+  const reviewBody = readFileSync(join(root, "migrations/archive/0002_rewritten_body.sql"), "utf8");
   assert.equal(ARCHIVE_MIGRATIONS[0]?.name, "0001_archive.sql");
   assert.equal(ARCHIVE_MIGRATIONS[0]?.sql.trim(), review.trim());
+  assert.equal(ARCHIVE_MIGRATIONS[1]?.name, "0002_rewritten_body.sql");
+  assert.equal(ARCHIVE_MIGRATIONS[1]?.sql.trim(), reviewBody.trim());
   assert.match(ARCHIVE_MIGRATIONS[0]?.sql ?? "", /CREATE TABLE IF NOT EXISTS archive_items/);
+  assert.match(ARCHIVE_MIGRATIONS[1]?.sql ?? "", /rewritten_body/);
   const errors: string[] = [];
   const original = console.error;
   console.error = (...args: unknown[]) => {
