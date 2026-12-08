@@ -248,12 +248,78 @@ export function classify(text: string): Kind {
   return "news";
 }
 
+const HEADLINE_MAX = 90;
+
+function tidyLine(value: string): string {
+  return value.replace(/[ \t]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/** Обрезка по границе слова, без многоточия и без хвоста следующего абзаца. */
+function cutAtWord(text: string, max: number): string {
+  const flat = tidyLine(text);
+  if (flat.length <= max) return flat;
+  const slice = flat.slice(0, max + 1);
+  const space = slice.lastIndexOf(" ");
+  const cut = (space >= 40 ? slice.slice(0, space) : flat.slice(0, max)).trim();
+  return cut.replace(/[.,:;–—-]+$/u, "").trim() || cut;
+}
+
+/**
+ * Заголовок, пока модель не дала свой.
+ * Берём первую строку источника (заголовок РИАМО/REGIONS или жирная строка Telegram),
+ * не склеивая её со следующим абзацем. Длинную строку режем по слову около 90 знаков.
+ */
+/** Склеенный или обрезанный многоточием заголовок заменяем выводом из первой строки. */
+export function shownHeadline(title: string, text: string): string {
+  const flat = title.replace(/\s+/g, " ").trim();
+  const blocks = text
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const second = tidyLine((blocks[1] ?? "").split("\n")[0] ?? "").slice(0, 24);
+  const glued = second.length > 12 && flat.includes(second);
+  if (!glued && !flat.endsWith("…") && !flat.endsWith("...") && flat.length <= HEADLINE_MAX) return flat;
+  return fallbackHeadline(text);
+}
+
+export function fallbackHeadline(text: string): string {
+  const normalized = text.replace(/\r\n/g, "\n").replace(/\u00a0/g, " ").trim();
+  if (!normalized) return "Сообщение";
+  const blocks = normalized.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
+  const firstBlock = blocks[0] ?? normalized;
+  const firstLine = tidyLine((firstBlock.split("\n")[0] ?? firstBlock).trim());
+  if (!firstLine) return "Сообщение";
+  const sentence = splitSentences(firstLine)[0]?.trim() ?? firstLine;
+  if (sentence.length > 0 && sentence.length <= HEADLINE_MAX) return sentence;
+  if (firstLine.length <= HEADLINE_MAX) return firstLine;
+  return cutAtWord(firstLine, HEADLINE_MAX);
+}
+
+/** Убирает заголовок из начала текста, если первая строка его повторяет. */
+export function withoutRepeatedHeadline(title: string, text: string): string {
+  const normalized = text.replace(/\r\n/g, "\n").replace(/\u00a0/g, " ").trim();
+  const head = tidyLine(title).replace(/…+$/u, "").trim();
+  if (!head || !normalized) return normalized;
+  const parts = normalized.split(/\n{2,}/);
+  const first = parts[0] ?? "";
+  const lines = first.split("\n");
+  const firstLine = tidyLine(lines[0] ?? "");
+  const firstFlat = tidyLine(first);
+  if (firstFlat === head) return parts.slice(1).join("\n\n").trim();
+  if (firstLine === head) {
+    const rest = lines.slice(1).join("\n").trim();
+    return [rest, ...parts.slice(1)].filter(Boolean).join("\n\n").trim();
+  }
+  return normalized;
+}
+
 function titleOf(text: string): { title: string; lead: string } {
-  const flat = text.replace(/\s+/g, " ").trim();
-  const cut = splitSentences(flat)[0] ?? flat;
-  const title = (cut.length > 140 ? `${cut.slice(0, 137)}…` : cut) || "Сообщение";
-  const lead = flat.slice(title.replace(/…$/, "").length).trim() || flat;
-  return { title, lead: lead.slice(0, 280) };
+  const title = fallbackHeadline(text);
+  const rest = withoutRepeatedHeadline(title, text).replace(/\s+/g, " ").trim();
+  const sentence = splitSentences(rest)[0]?.trim() ?? rest;
+  const lead = sentence.length > 280 ? `${sentence.slice(0, 277).trimEnd()}…` : sentence;
+  return { title, lead: lead || title };
 }
 
 function placeSection(post: RawPost): RawPost["section"] {

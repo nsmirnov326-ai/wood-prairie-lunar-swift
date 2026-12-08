@@ -192,7 +192,12 @@ function Side({ pages }: { pages: PageBundle }) {
             <span>
               <b>{title}</b>
               {url ? (
-                <a href={url} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+                <a
+                  href={url}
+                  target={url.startsWith("/") ? undefined : "_blank"}
+                  rel={url.startsWith("/") ? undefined : "noreferrer"}
+                  style={{ color: "inherit" }}
+                >
                   {line}
                 </a>
               ) : (

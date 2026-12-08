@@ -4,9 +4,16 @@ import { parseModelContent, type ParsedBatch } from "./schema.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+export type ModelFailure = {
+  finishReason: string | null;
+  bytes: number;
+  detail: string;
+};
+
 export type ModelOutcome =
   | { kind: "ok"; batch: ParsedBatch }
-  | { kind: "invalid" }
+  | ({ kind: "invalid" } & ModelFailure)
+  | ({ kind: "truncated" } & ModelFailure)
   | { kind: "http"; status: number }
   | { kind: "network" };
 
@@ -48,21 +55,53 @@ export async function requestEdit(options: {
   try {
     body = await response.json();
   } catch {
-    return { kind: "invalid" };
+    return { kind: "invalid", finishReason: null, bytes: 0, detail: "response is not json" };
   }
-  const content = readContent(body);
-  if (!content) return { kind: "invalid" };
-  const batch = parseModelContent(content);
-  if (!batch) return { kind: "invalid" };
+  const choice = readChoice(body);
+  if (!choice.content) {
+    return {
+      kind: "invalid",
+      finishReason: choice.finishReason,
+      bytes: 0,
+      detail: "empty content",
+    };
+  }
+  const bytes = choice.content.length;
+  const cutOff = choice.finishReason === "length" || choice.finishReason === "max_tokens";
+  if (cutOff) {
+    return {
+      kind: "truncated",
+      finishReason: choice.finishReason ?? "length",
+      bytes,
+      detail: "output cut off",
+    };
+  }
+  const batch = parseModelContent(choice.content);
+  if (!batch) {
+    return { kind: "invalid", finishReason: choice.finishReason, bytes, detail: "json parse" };
+  }
   return { kind: "ok", batch };
 }
 
-function readContent(body: unknown): string | null {
-  if (!body || typeof body !== "object") return null;
+function readChoice(body: unknown): { content: string | null; finishReason: string | null } {
+  if (!body || typeof body !== "object") return { content: null, finishReason: null };
   const choices = (body as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") return null;
-  const message = (choices[0] as { message?: unknown }).message;
-  if (!message || typeof message !== "object") return null;
+  if (!Array.isArray(choices) || !choices[0] || typeof choices[0] !== "object") {
+    return { content: null, finishReason: null };
+  }
+  const choice = choices[0] as { finish_reason?: unknown; message?: unknown };
+  const finishReason = typeof choice.finish_reason === "string" ? choice.finish_reason : null;
+  const message = choice.message;
+  if (!message || typeof message !== "object") return { content: null, finishReason };
   const content = (message as { content?: unknown }).content;
-  return typeof content === "string" && content.trim() ? content : null;
+  return {
+    content: typeof content === "string" && content.trim() ? content : null,
+    finishReason,
+  };
+}
+
+/** Строка для лога: причина, длина, finish_reason. Ключ и текст новости сюда не входят. */
+export function failureLine(failure: ModelFailure): string {
+  const detail = failure.detail.replace(/\s+/g, " ").slice(0, 80);
+  return `finish=${failure.finishReason ?? "-"} bytes=${failure.bytes} ${detail}`;
 }

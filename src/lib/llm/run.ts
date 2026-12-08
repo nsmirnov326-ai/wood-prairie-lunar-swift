@@ -1,7 +1,7 @@
 import type { CityDigest, CityItem } from "../city-feed.ts";
 import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
-import { requestEdit, type FetchLike } from "./client.ts";
+import { failureLine, requestEdit, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
 import { GUARD_VERSION, guardModelFields } from "./guard.ts";
 import { lockStore, type RunLock } from "./lock.ts";
@@ -53,8 +53,23 @@ function timeOf(item: CityItem): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
-/** Выше мягкого лимита запрос всё ещё один, но только чтобы уложиться в суточный бюджет. */
-export const HARD_INPUT_CHARS = 28_000;
+/** Потолок ответа DeepSeek. Пачка режется так, чтобы пересказ влез в этот предел. */
+export const OUTPUT_TOKEN_CAP = 8192;
+export const MAX_REWRITE_ATTEMPTS = 3;
+
+/** Оценка длины ответа: полный пересказ примерно равен источнику, плюс JSON. */
+export function estimateOutputTokens(textLength: number): number {
+  return Math.ceil((textLength + 500) / 1.5);
+}
+
+export function batchOutputTokens(items: readonly CityItem[]): number {
+  return items.reduce((sum, item) => sum + estimateOutputTokens(payloadChars(payloadFor([item]))), 0) + 200;
+}
+
+export function maxTokensForBatch(items: readonly CityItem[]): number {
+  const estimate = Math.max(2048, batchOutputTokens(items) + 256);
+  return Math.min(OUTPUT_TOKEN_CAP, estimate);
+}
 
 /** Сколько материалов обязан увезти один запрос, чтобы очередь влезла в остаток бюджета. */
 export function minBatchCount(pending: number, budgetLeft: number): number {
@@ -63,29 +78,32 @@ export function minBatchCount(pending: number, budgetLeft: number): number {
 }
 
 /**
- * Новые новости раньше старых. В один запрос помещается batchSize и лимит символов.
- * Если иначе 50 запросов не покроют очередь, в тот же запрос кладётся ещё текст,
- * пока он не упрётся в жёсткий потолок.
+ * Новые новости раньше старых.
+ * Пачка ограничена числом материалов, символами входа и оценкой длины ответа.
+ * Повтор сбоя уходит по одному. Ответ не раздуваем сверх потолка токенов.
  */
 export function selectBatch(
   items: readonly CityItem[],
   size: number,
   maxChars: number,
   minCount = 1,
+  retryAlone: (item: CityItem) => boolean = () => false,
 ): CityItem[] {
-  const hard = Math.max(maxChars, HARD_INPUT_CHARS);
-  const room = Math.min(12, Math.max(size, minCount));
   const sorted = [...items].sort((a, b) => timeOf(b) - timeOf(a) || a.id.localeCompare(b.id));
+  const first = sorted[0];
+  if (first && retryAlone(first)) return [first];
+  const pool = sorted.filter((item) => !retryAlone(item));
   const batch: CityItem[] = [];
   let chars = 0;
-  for (const item of sorted) {
-    if (batch.length >= room) break;
+  for (const item of pool) {
+    if (batch.length >= size) break;
     const len = payloadChars(payloadFor([item]));
-    const next = chars + len;
-    if (batch.length > 0 && next > hard) break;
-    if (batch.length > 0 && next > maxChars && batch.length >= minCount) break;
+    const nextChars = chars + len;
+    const nextTokens = batchOutputTokens([...batch, item]);
+    if (batch.length > 0 && nextTokens > OUTPUT_TOKEN_CAP - 400) break;
+    if (batch.length > 0 && nextChars > maxChars && batch.length >= minCount) break;
     batch.push(item);
-    chars = next;
+    chars = nextChars;
   }
   return batch;
 }
@@ -115,15 +133,33 @@ function storyList(digest: CityDigest): CityItem[] {
   return digest.catalog?.length ? digest.catalog : digest.items;
 }
 
-function needsRewrite(item: CityItem, stored: StoredItem | undefined): boolean {
+export function needsRewrite(item: CityItem, stored: StoredItem | undefined): boolean {
   if (!stored) return true;
   if ((stored.guardVersion ?? 0) < GUARD_VERSION) return true;
+  if (stored.fallback === "invalid" && (stored.attempts ?? 0) < MAX_REWRITE_ATTEMPTS) return true;
   const known = stored.sourceChars ?? 0;
   return known > 0 && item.text.length - known > 400 && item.text.length > known * 1.35;
 }
 
 function pendingOf(digest: CityDigest, snapshot: LlmSnapshot): CityItem[] {
   return storyList(digest).filter((item) => needsRewrite(item, snapshot.items[item.id]));
+}
+
+export function queueStats(
+  digest: CityDigest | null,
+  snapshot: LlmSnapshot,
+): { pending: number; failed: number; lastError: string | null } {
+  const lastError = snapshot.lastError ?? null;
+  if (!digest) return { pending: 0, failed: 0, lastError };
+  const items = storyList(digest);
+  let pending = 0;
+  let failed = 0;
+  for (const item of items) {
+    const stored = snapshot.items[item.id];
+    if (needsRewrite(item, stored)) pending += 1;
+    if (stored?.fallback === "invalid") failed += 1;
+  }
+  return { pending, failed, lastError };
 }
 
 function defaultLog(report: CycleReport) {
@@ -235,11 +271,13 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     });
   }
 
+  const retryAlone = (item: CityItem) => (snapshot.items[item.id]?.attempts ?? 0) > 0;
   const batch = selectBatch(
     pending,
     config.batchSize,
     config.maxInputChars,
-    minBatchCount(pending.length, config.dailyBudget - budget.used),
+    minBatchCount(pending.length, Math.max(1, config.dailyBudget - budget.used)),
+    retryAlone,
   );
   if (!batch.length) {
     budget = stamp(budget, now);
@@ -255,71 +293,87 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     });
   }
 
-  const payload = payloadFor(batch);
   let attempts = 0;
   let spent = 0;
-  let invalidAttempts = 0;
-  let accepted: ParsedBatch | null = null;
+  let sent = 0;
+  const hidden: { id: string; reason: HideReason }[] = [];
   let error: string | null = null;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  const send = async (group: CityItem[]): Promise<void> => {
+    if (!group.length) return;
     budget = await Promise.resolve(deps.budget.read(now));
-    if (budget.used >= config.dailyBudget) break;
-    attempts += 1;
-    const chars = payloadChars(payload);
-    const outcome = await requestEdit({
-      config,
-      payload,
-      fetchImpl: deps.fetchImpl,
-      maxTokens: Math.min(8192, Math.max(1500, Math.ceil(chars / 2) + 600)),
-    });
-    if (outcome.kind === "network") {
-      error = "network";
+    if (budget.used >= config.dailyBudget) return;
+    const payload = payloadFor(group);
+    let accepted: ParsedBatch | null = null;
+    let invalidReason: string | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      budget = await Promise.resolve(deps.budget.read(now));
+      if (budget.used >= config.dailyBudget) return;
+      attempts += 1;
+      const outcome = await requestEdit({
+        config,
+        payload,
+        fetchImpl: deps.fetchImpl,
+        maxTokens: maxTokensForBatch(group),
+      });
+      if (outcome.kind === "network") {
+        error = "network";
+        return;
+      }
+      spent += 1;
+      budget = { ...budget, used: budget.used + 1, lastRunAt: new Date(now).toISOString() };
+      await Promise.resolve(deps.budget.write(budget));
+      if (outcome.kind === "http") {
+        error = `http ${outcome.status}`;
+        return;
+      }
+      if (outcome.kind === "truncated") {
+        const reason = failureLine(outcome);
+        noteFailure(reason);
+        snapshot.lastError = reason;
+        error = reason;
+        if (group.length === 1) {
+          rememberFailure(group, snapshot, now, reason);
+          await Promise.resolve(deps.results.write(snapshot));
+          return;
+        }
+        const mid = Math.ceil(group.length / 2);
+        await send(group.slice(0, mid));
+        await send(group.slice(mid));
+        return;
+      }
+      if (outcome.kind === "invalid") {
+        invalidReason = failureLine(outcome);
+        noteFailure(invalidReason);
+        snapshot.lastError = invalidReason;
+        continue;
+      }
+      accepted = outcome.batch;
       break;
     }
-    spent += 1;
-    budget = { ...budget, used: budget.used + 1, lastRunAt: new Date(now).toISOString() };
-    await Promise.resolve(deps.budget.write(budget));
-    if (outcome.kind === "http") {
-      error = `http ${outcome.status}`;
-      break;
+    if (!accepted) {
+      const reason = invalidReason ?? "invalid";
+      error = reason;
+      rememberFailure(group, snapshot, now, reason);
+      await Promise.resolve(deps.results.write(snapshot));
+      return;
     }
-    if (outcome.kind === "invalid") {
-      invalidAttempts += 1;
-      continue;
-    }
-    accepted = outcome.batch;
-    break;
-  }
+    hidden.push(...storeAccepted(group, accepted, snapshot, now));
+    if (group.every((item) => snapshot.items[item.id]?.fallback !== "invalid")) snapshot.lastError = null;
+    await Promise.resolve(deps.results.write(snapshot));
+    await syncStoredRewrites(snapshot, now);
+    sent += group.length;
+  };
 
-  if (!accepted) {
-    if (invalidAttempts > 0 && !error) markInvalid(batch, snapshot, now);
-    if (invalidAttempts > 0 && !error) await Promise.resolve(deps.results.write(snapshot));
-    const left = digest
-      ? pendingOf(digest, await Promise.resolve(deps.results.read(now))).length
-      : 0;
-    return finish({
-      requested: spent > 0,
-      sent: 0,
-      attempts,
-      pending: left,
-      skipped: null,
-      hidden: [],
-      error,
-    });
-  }
-
-  const hidden = storeAccepted(batch, accepted, snapshot, now);
-  await Promise.resolve(deps.results.write(snapshot));
-  await syncStoredRewrites(snapshot, deps.now);
+  await send(batch);
   return finish({
-    requested: true,
-    sent: batch.length,
+    requested: spent > 0,
+    sent,
     attempts,
     pending: digest ? pendingOf(digest, snapshot).length : 0,
     skipped: null,
     hidden,
-    error: null,
+    error: sent > 0 ? null : error,
   });
 }
 
@@ -342,24 +396,35 @@ function stamp(budget: BudgetState, now: number): BudgetState {
   return { ...budget, lastRunAt: new Date(now).toISOString() };
 }
 
-function markInvalid(batch: readonly CityItem[], snapshot: LlmSnapshot, now: number) {
-  for (const item of batch) snapshot.items[item.id] = blank(item, now, "invalid");
+function noteFailure(reason: string) {
+  console.info(`[llm] fail ${reason}`);
 }
 
-function blank(item: CityItem, now: number, fallback: StoredItem["fallback"]): StoredItem {
-  return {
-    id: item.id,
-    savedAt: now,
-    headline: null,
-    lead: null,
-    body: null,
-    category: null,
-    verdict: "publish",
-    reason: null,
-    fallback,
-    guardVersion: GUARD_VERSION,
-    sourceChars: item.text.length,
-  };
+function rememberFailure(
+  batch: readonly CityItem[],
+  snapshot: LlmSnapshot,
+  now: number,
+  reason: string,
+) {
+  snapshot.lastError = reason;
+  for (const item of batch) {
+    const prev = snapshot.items[item.id];
+    snapshot.items[item.id] = {
+      id: item.id,
+      savedAt: now,
+      headline: null,
+      lead: null,
+      body: null,
+      category: null,
+      verdict: "publish",
+      reason: null,
+      fallback: "invalid",
+      guardVersion: GUARD_VERSION,
+      sourceChars: item.text.length,
+      attempts: (prev?.attempts ?? 0) + 1,
+      lastError: reason,
+    };
+  }
 }
 
 function storeAccepted(
@@ -374,7 +439,7 @@ function storeAccepted(
   for (const item of batch) {
     const model = byId.get(item.id);
     if (!model || rejected.has(item.id)) {
-      snapshot.items[item.id] = blank(item, now, "invalid");
+      rememberFailure([item], snapshot, now, "missing id");
       continue;
     }
     const guarded = guardModelFields(item, model, now);
@@ -391,6 +456,8 @@ function storeAccepted(
       fallback: guarded.invented ? "invented" : "ok",
       guardVersion: GUARD_VERSION,
       sourceChars: item.text.length,
+      attempts: 0,
+      lastError: null,
     };
     if (model.verdict === "hide" && reason) hidden.push({ id: item.id, reason });
   }

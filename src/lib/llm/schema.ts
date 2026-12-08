@@ -114,11 +114,15 @@ function parseCluster(value: unknown): ParsedCluster | null {
   return { clusterId: record.clusterId, sameStory };
 }
 
-/** Снимаем обёртку ```json и прямой ответ chat.completions, если передали всё тело. */
+/** Снимаем обёртку ```json, пояснения вокруг и прямой ответ chat.completions. */
 export function extractJsonText(raw: string): string {
   const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  return (fenced?.[1] ?? withoutThink).trim();
+  const body = (fenced?.[1] ?? withoutThink).trim();
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start >= 0 && end > start) return body.slice(start, end + 1);
+  return body;
 }
 
 export function parseModelContent(raw: string): ParsedBatch | null {
