@@ -15,6 +15,7 @@ import {
   parseArchiveQuery,
   parseSearchQuery,
   rubricKinds,
+  searchPlan,
   type ArchiveQuery,
 } from "./query.ts";
 
@@ -292,6 +293,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
   ): Promise<ListResult> {
     const query = parseArchiveQuery(input);
     await ensure();
+    const shot = snapshot ?? (await readSnapshot(now));
+    await applyLiveRubrics(shot);
     const kinds = rubricKinds(query.rubric);
     const where = `
       WHERE ($1::text[] IS NULL OR rubric = ANY($1::text[]))
@@ -322,18 +325,50 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        GROUP BY 1
        ORDER BY 1 DESC`,
     );
-    const shot = snapshot ?? (await readSnapshot(now));
+    const cards = cardsFromRows(rows.rows, shot, now);
+    await rememberRubrics(rows.rows, cards);
+    const shown = query.rubric ? cards.filter((card) => card.section === query.rubric) : cards;
     return {
       enabled: true,
       unavailable: false,
-      items: cardsFromRows(rows.rows, shot, now),
-      total,
+      items: shown,
+      total: Math.max(0, total - (cards.length - shown.length)),
       page,
       pages,
       months: months.rows.map((row) => row.month).filter(Boolean),
       rubric: query.rubric,
       month: query.month,
     };
+  }
+
+  async function applyLiveRubrics(snapshot: LlmSnapshot): Promise<void> {
+    const rows = Object.values(snapshot.items).filter(
+      (item) => item.fallback === "ok" && item.category && item.category !== "other",
+    );
+    if (!rows.length) return;
+    await pool.query(
+      `UPDATE archive_items AS a
+       SET rubric = CASE
+         WHEN v.category IN ('news', 'объявления') THEN 'news'
+         WHEN v.category = 'афиша' THEN 'afisha'
+         WHEN v.category = 'транспорт' THEN CASE WHEN a.rubric IN ('road', 'transport') THEN a.rubric ELSE 'transport' END
+         WHEN v.category = 'жкх' THEN CASE WHEN a.rubric IN ('water', 'power') THEN a.rubric ELSE 'water' END
+         ELSE a.rubric
+       END
+       FROM unnest($1::text[], $2::text[]) AS v(id, category)
+       WHERE a.id = v.id`,
+      [rows.map((item) => item.id), rows.map((item) => item.category)],
+    );
+  }
+
+  async function rememberRubrics(rows: StoredArchiveRow[], cards: ArchiveCard[]): Promise<void> {
+    const live = new Map(cards.map((card) => [card.id, card.rubric]));
+    for (const row of rows) {
+      const next = live.get(row.id);
+      if (!next || next === row.rubric) continue;
+      await pool.query("UPDATE archive_items SET rubric = $2 WHERE id = $1", [row.id, next]);
+      row.rubric = next;
+    }
   }
 
   async function search(
@@ -345,64 +380,76 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     await ensure();
     if (!query) return { enabled: true, unavailable: false, query, items: [] };
     const shot = snapshot ?? (await readSnapshot(now));
-    const fts = await pool.query<StoredArchiveRow>(
-      `WITH q AS (SELECT plainto_tsquery('russian', $1) AS tsq)
-       SELECT ${COLUMNS},
-         ts_headline('russian', coalesce(rewritten_title, title), q.tsq, $2) AS title_hl,
-         ts_headline('russian', coalesce(rewritten_lead, lead, ''), q.tsq, $2) AS lead_hl,
-         ts_headline('russian', body, q.tsq, $2) AS body_hl,
-         (
-           ts_rank_cd(search_vector, q.tsq)
-           + 0.2 / (1 + EXTRACT(EPOCH FROM (now() - COALESCE(published_at, first_seen))) / 86400.0)
-         ) AS score
-       FROM archive_items, q
-       WHERE q.tsq::text <> ''
-         AND search_vector @@ q.tsq
-       ORDER BY score DESC, published_at DESC NULLS LAST, id DESC
-       LIMIT 20`,
-      [query, headlineOptions()],
-    );
-    if (fts.rows.length) {
-      return {
-        enabled: true,
-        unavailable: false,
-        query,
-        items: cardsFromRows(fts.rows, shot, now, "fts", query),
-      };
-    }
-    if (!trgm) return { enabled: true, unavailable: false, query, items: [] };
-    const threshold = query.length <= 3 ? 0.55 : 0.34;
-    let fuzzy: { rows: StoredArchiveRow[] };
+    await applyLiveRubrics(shot);
+    const plan = searchPlan(query);
+    const combined = `concat_ws(' ', title, rewritten_title, lead, rewritten_lead, body, address, venue)`;
+    const stemGuard = `
+      AND (
+        cardinality($3::text[]) = 0
+        OR NOT EXISTS (
+          SELECT 1 FROM unnest($3::text[]) AS stem(value)
+          WHERE ${combined} !~* ('(^|[^а-яёa-z0-9])' || stem.value)
+        )
+      )`;
+    let found: { rows: StoredArchiveRow[] };
     try {
-      fuzzy = await pool.query<StoredArchiveRow>(
+      found = await pool.query<StoredArchiveRow>(
         `SELECT ${COLUMNS},
-           greatest(
-             word_similarity($1, title),
-             word_similarity($1, coalesce(rewritten_title, '')),
-             word_similarity($1, body),
-             word_similarity($1, coalesce(address, '')),
-             word_similarity($1, coalesce(venue, ''))
-           ) AS sim
+           CASE WHEN $1 <> '' THEN ts_headline('russian', coalesce(rewritten_title, title), to_tsquery('russian', $1), $4) ELSE NULL END AS title_hl,
+           CASE WHEN $1 <> '' THEN ts_headline('russian', coalesce(rewritten_lead, lead, ''), to_tsquery('russian', $1), $4) ELSE NULL END AS lead_hl,
+           CASE WHEN $1 <> '' THEN ts_headline('russian', body, to_tsquery('russian', $1), $4) ELSE NULL END AS body_hl,
+           (
+             CASE WHEN $1 <> '' THEN ts_rank_cd(search_vector, to_tsquery('russian', $1)) ELSE 0 END
+             + 0.2 / (1 + EXTRACT(EPOCH FROM (now() - COALESCE(published_at, first_seen))) / 86400.0)
+           ) AS score
          FROM archive_items
-         WHERE word_similarity($1, title) > $2
-            OR word_similarity($1, coalesce(rewritten_title, '')) > $2
-            OR word_similarity($1, body) > $2
-            OR word_similarity($1, coalesce(address, '')) > $2
-            OR word_similarity($1, coalesce(venue, '')) > $2
-         ORDER BY sim DESC, published_at DESC NULLS LAST, id DESC
+         WHERE (
+           ($1 <> '' AND search_vector @@ to_tsquery('russian', $1))
+           OR (
+             cardinality($2::text[]) > 0
+             AND ${combined} ILIKE ALL ($2::text[])
+           )
+         )
+         ${stemGuard}
+         ORDER BY score DESC, published_at DESC NULLS LAST, id DESC
          LIMIT 20`,
-        [query, threshold],
+        [plan.prefix, plan.likes, plan.stems, headlineOptions()],
       );
     } catch {
-      trgm = false;
-      return { enabled: true, unavailable: false, query, items: [] };
+      found = { rows: [] };
     }
-    return {
-      enabled: true,
-      unavailable: false,
-      query,
-      items: cardsFromRows(fuzzy.rows, shot, now, "trigram", query),
-    };
+    if (!found.rows.length && trgm && plan.stems.length) {
+      try {
+        found = await pool.query<StoredArchiveRow>(
+          `SELECT ${COLUMNS},
+             greatest(
+               word_similarity($4, title),
+               word_similarity($4, coalesce(rewritten_title, '')),
+               word_similarity($4, body),
+               word_similarity($4, coalesce(address, '')),
+               word_similarity($4, coalesce(venue, ''))
+             ) AS sim
+           FROM archive_items
+           WHERE greatest(
+               word_similarity($4, title),
+               word_similarity($4, coalesce(rewritten_title, '')),
+               word_similarity($4, body),
+               word_similarity($4, coalesce(address, '')),
+               word_similarity($4, coalesce(venue, ''))
+             ) > 0.6
+           ${stemGuard}
+           ORDER BY sim DESC, published_at DESC NULLS LAST, id DESC
+           LIMIT 20`,
+          [plan.prefix, plan.likes, plan.stems, query],
+        );
+      } catch {
+        trgm = false;
+        found = { rows: [] };
+      }
+    }
+    const cards = cardsFromRows(found.rows, shot, now, found.rows.some((row) => row.title_hl) ? "fts" : "trigram", query);
+    await rememberRubrics(found.rows, cards);
+    return { enabled: true, unavailable: false, query, items: cards };
   }
 
   async function get(
@@ -435,9 +482,16 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         await client.query(
           `UPDATE archive_items
            SET rewritten_title = NULLIF($2, ''),
-               rewritten_lead = NULLIF($3, '')
+               rewritten_lead = NULLIF($3, ''),
+               rubric = CASE
+                 WHEN $4 IN ('news', 'объявления') THEN 'news'
+                 WHEN $4 = 'афиша' THEN 'afisha'
+                 WHEN $4 = 'транспорт' THEN CASE WHEN rubric IN ('road', 'transport') THEN rubric ELSE 'transport' END
+                 WHEN $4 = 'жкх' THEN CASE WHEN rubric IN ('water', 'power') THEN rubric ELSE 'water' END
+                 ELSE rubric
+               END
            WHERE id = $1`,
-          [item.id, item.headline?.trim() ?? "", item.lead?.trim() ?? ""],
+          [item.id, item.headline?.trim() ?? "", item.lead?.trim() ?? "", item.category ?? ""],
         );
       }
       await client.query("COMMIT");

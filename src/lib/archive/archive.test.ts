@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
 import { buildDigest, type CityItem, type PassedPost } from "../city-feed.ts";
-import { emptySnapshot } from "../llm/results.ts";
+import { GUARD_VERSION } from "../llm/guard.ts";
+import { emptySnapshot, type LlmSnapshot } from "../llm/results.ts";
 import type { ArchiveHandle } from "./store.ts";
 import { createArchiveStore } from "./store.ts";
 
@@ -199,4 +200,100 @@ test("russian search finds word forms and a partial street falls back to trigram
   await store.setTrgm(true);
   const street = await store.search({ q: "Чкал" }, now, shot);
   assert.equal(street.items.some((item) => item.id === "kraftyou/off"), true);
+});
+
+test("a street prefix does not return posts that never mention the street", async () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  await store.upsertPosts(
+    [
+      post(
+        "kraftyou/street",
+        "Уважаемые жители Красноармейска! Завтра отключения воды на улице Чкалова с 9 до 18, запаситесь заранее.",
+        { kind: "water", title: "Вода на Чкалова", lead: "Запас на вечер" },
+      ),
+      post(
+        "kraftyou/dog",
+        "Можно ли гулять с собакой на улице? В Красноармейске хозяева спрашивают про поводки и площадки каждый день.",
+        { title: "🐕 Можно ли гулять с собакой на улице?" },
+      ),
+      post(
+        "kraftyou/clinic",
+        "Капремонт здания детской поликлиники в Красноармейске начнётся весной, подрядчик уже выбран на объекте.",
+        { title: "Капремонт здания детской поликлиники" },
+      ),
+    ],
+    now,
+    shot,
+  );
+  for (const query of ["Чкал", "Чкалова"]) {
+    const found = await store.search({ q: query }, now, shot);
+    assert.deepEqual(
+      found.items.map((item) => item.id),
+      ["kraftyou/street"],
+      query,
+    );
+  }
+  await store.setTrgm(true);
+  const fuzzy = await store.search({ q: "Чкалова" }, now, shot);
+  assert.deepEqual(
+    fuzzy.items.map((item) => item.id),
+    ["kraftyou/street"],
+  );
+});
+
+test("a renovation stored as a power outage is news, like the live feed", async () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const text =
+    "Капремонт здания детской поликлиники в Красноармейске. Работы начнутся весной, подрядчик уже выбран на объекте.";
+  await store.upsertPosts(
+    [
+      post(
+        "clinic/1",
+        text,
+        { kind: "power", title: "Сырой заголовок про свет", lead: "Сырой лид" },
+        {
+          outages: [
+            {
+              type: "power",
+              dates: [],
+              timeFrom: null,
+              timeTo: null,
+              places: [],
+              title: "Капремонт",
+            },
+          ],
+          afisha: [],
+        },
+      ),
+    ],
+    now,
+    shot,
+  );
+  const edited: LlmSnapshot = {
+    items: {
+      "clinic/1": {
+        id: "clinic/1",
+        savedAt: now,
+        headline: "Капремонт здания детской поликлиники",
+        lead: "Работы начнутся весной.",
+        category: "news",
+        verdict: "publish",
+        reason: null,
+        fallback: "ok",
+        guardVersion: GUARD_VERSION,
+      },
+    },
+    clusters: {},
+  };
+  const zhkh = await store.list({ rubric: "zhkh" }, now, edited);
+  assert.equal(
+    zhkh.items.some((item) => item.id === "clinic/1"),
+    false,
+  );
+  const news = await store.list({ rubric: "news" }, now, edited);
+  const card = news.items.find((item) => item.id === "clinic/1");
+  assert.ok(card);
+  assert.equal(card.kicker, "Новости");
+  assert.equal(card.section, "news");
+  assert.equal(card.rubric, "news");
 });

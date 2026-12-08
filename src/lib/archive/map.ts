@@ -198,7 +198,7 @@ export function rowsFromPosts(
       body: item.text,
       rewrittenTitle: next && next.title !== item.title ? next.title : null,
       rewrittenLead: next && next.lead !== item.lead ? next.lead : null,
-      rubric: item.kind,
+      rubric: next?.kind ?? item.kind,
       publishedAt: isoOrNull(item.at),
       eventDate: facts.eventDate,
       eventTime: facts.eventTime,
