@@ -3,7 +3,7 @@ import { peekCachedDigest } from "../city-feed.server.ts";
 import { budgetStore, type BudgetStore } from "./budget.ts";
 import { isLongRunningServer, readLlmConfig } from "./config.ts";
 import { resultsStore, type ResultsStore } from "./results.ts";
-import { runLlmCycle, type CycleReport } from "./run.ts";
+import { queueStats, runLlmCycle, type CycleReport } from "./run.ts";
 import type { CityDigest } from "../city-feed.ts";
 
 export type LlmStatus = {
@@ -14,6 +14,8 @@ export type LlmStatus = {
   day: string;
   lastRunAt: string | null;
   pending: number;
+  failed: number;
+  lastError: string | null;
   hidden: number;
   intervalMs: number;
   scheduler: "interval" | "cron";
@@ -27,9 +29,14 @@ export async function readStatus(
   const budget = await Promise.resolve((deps?.budget ?? budgetStore()).read(now));
   const snapshot = await Promise.resolve((deps?.results ?? resultsStore()).read(now));
   let pending = 0;
+  let failed = 0;
+  let lastError: string | null = snapshot.lastError ?? null;
   try {
     const digest = (deps?.peek ?? peekCachedDigest)();
-    pending = digest ? digest.items.filter((item) => !snapshot.items[item.id]).length : 0;
+    const queue = queueStats(digest, snapshot);
+    pending = queue.pending;
+    failed = queue.failed;
+    lastError = queue.lastError;
   } catch {
     pending = 0;
   }
@@ -41,6 +48,8 @@ export async function readStatus(
     day: budget.day,
     lastRunAt: budget.lastRunAt,
     pending,
+    failed,
+    lastError,
     hidden: Object.values(snapshot.items).filter(
       (item) => item.verdict === "hide" && item.fallback !== "invalid",
     ).length,

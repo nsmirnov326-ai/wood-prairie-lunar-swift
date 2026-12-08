@@ -1,5 +1,11 @@
 import { archiveHref } from "./archive/query.ts";
-import type { CityDigest, CityItem, DigestAfisha, DigestOutage } from "./city-feed.ts";
+import {
+  shownHeadline,
+  type CityDigest,
+  type CityItem,
+  type DigestAfisha,
+  type DigestOutage,
+} from "./city-feed.ts";
 import { ARTICLES, EVENTS, OUTAGES, type SectionId } from "./content.ts";
 import { formatTicketPrice } from "./extract/price.ts";
 
@@ -307,7 +313,7 @@ function mapNews(item: CityItem): NewsView {
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.news;
   return {
     id: item.id,
-    title: item.title,
+    title: item.rewrite?.trim() ? item.title : shownHeadline(item.title, item.text),
     lead: item.lead,
     text: item.text,
     at: item.at,

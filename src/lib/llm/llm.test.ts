@@ -183,6 +183,8 @@ function stored(partial: Partial<StoredItem> & Pick<StoredItem, "id">): StoredIt
     fallback: "ok",
     guardVersion: GUARD_VERSION,
     sourceChars: 0,
+    attempts: 0,
+    lastError: null,
     ...partial,
   };
 }
@@ -444,9 +446,20 @@ test("invalid JSON is retried once and then the raw text stays", async () => {
   assert.equal(pages.news[0]?.title, "Сырой заголовок");
   assert.equal(pages.news[0]?.lead, "Сырой лид");
 
+  assert.equal(results.read(NOW).items.bad?.attempts, 1);
+  assert.equal(results.read(NOW).items.bad?.fallback, "invalid");
+
   const second = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
-  assert.equal(calls.length, 2);
-  assert.equal(second.requested, false);
+  assert.equal(calls.length, 4);
+  assert.equal(second.sent, 0);
+  assert.equal(results.read(NOW).items.bad?.attempts, 2);
+  const third = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
+  assert.equal(third.sent, 0);
+  assert.equal(results.read(NOW).items.bad?.attempts, 3);
+  const stopped = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
+  assert.equal(stopped.requested, false);
+  assert.equal(stopped.skipped, "idle");
+  assert.equal(pages.news[0]?.title, "Сырой заголовок");
 });
 
 test("a bad reply followed by a valid one is accepted on the single retry", async () => {
@@ -1425,8 +1438,97 @@ test("eighty nine items stay inside the daily request budget", () => {
         title: "Заметка",
       }),
     );
-  assert.equal(requestsForFullCoverage(pack(1400), 8, 12_000, 50), 12);
+  assert.equal(requestsForFullCoverage(pack(1400), 8, 12_000, 50), 18);
   const stretched = requestsForFullCoverage(pack(9000), 8, 12_000, 50);
   assert.equal(stretched, 50);
   assert.ok(stretched <= 50);
+});
+
+test("a truncated batch is split in half and is not stored as a permanent failure", async () => {
+  const posts = ["later", "sooner"].map((id, index) =>
+    item({
+      id,
+      at: new Date(Date.parse("2026-12-07T06:00:00.000Z") + index * 3_600_000).toISOString(),
+      text: "Во дворе на Чкалова починили фонарь у арки.",
+    }),
+  );
+  const seen: string[][] = [];
+  const results = createMemoryResults();
+  const report = await runLlmCycle(
+    deps({
+      digest: digest(posts),
+      results,
+      config: config({ batchSize: 2 }),
+      fetchImpl: async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? "")) as { messages: { content: string }[] };
+        const payload = JSON.parse(body.messages[1]?.content ?? "{}") as { items: { id: string }[] };
+        const ids = payload.items.map((row) => row.id);
+        seen.push(ids);
+        if (ids.length > 1) {
+          return new Response(
+            JSON.stringify({
+              choices: [{ finish_reason: "length", message: { content: "{" } }],
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        }
+        return chat({
+          items: ids.map((id) =>
+            modelItem(id, {
+              headline: `Заголовок ${id}`,
+              body: "Во дворе на Чкалова починили фонарь у арки.",
+            }),
+          ),
+          clusters: [],
+        });
+      },
+    }),
+  );
+  assert.equal(seen[0]?.length, 2);
+  assert.deepEqual(
+    seen.slice(1).map((ids) => ids.length),
+    [1, 1],
+  );
+  assert.equal(report.sent, 2);
+  assert.equal(results.read(NOW).items.later?.fallback, "ok");
+  assert.equal(results.read(NOW).items.sooner?.fallback, "ok");
+  assert.equal(results.read(NOW).items.later?.attempts, 0);
+  assert.equal(JSON.stringify(report).includes("test-key"), false);
+});
+
+test("status counts the catalog, retryable failures, and the last error", async () => {
+  const fresh = item({
+    id: "fresh",
+    at: "2026-12-07T10:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const older = item({
+    id: "older",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const source = digest([fresh], { catalog: [fresh, older] });
+  const reason = "finish=length bytes=1200 output cut off";
+  const results = createMemoryResults({
+    items: {
+      older: stored({
+        id: "older",
+        fallback: "invalid",
+        attempts: 1,
+        guardVersion: GUARD_VERSION,
+        lastError: reason,
+      }),
+    },
+    clusters: {},
+    lastError: reason,
+  });
+  const status = await readStatus(NOW, {
+    budget: createMemoryBudget({ day: "2026-12-07", used: 12, lastRunAt: null }),
+    results,
+    peek: () => source,
+  });
+  assert.equal(status.pending, 2);
+  assert.equal(status.failed, 1);
+  assert.equal(status.lastError, reason);
+  assert.equal(JSON.stringify(status).includes("test-key"), false);
 });

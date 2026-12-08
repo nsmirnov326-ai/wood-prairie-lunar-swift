@@ -1,5 +1,12 @@
 import type { PaperIcon } from "../../components/paper-mark.tsx";
-import type { CityDigest, CityItem, CityMember, Kind } from "../city-feed.ts";
+import {
+  shownHeadline,
+  withoutRepeatedHeadline,
+  type CityDigest,
+  type CityItem,
+  type CityMember,
+  type Kind,
+} from "../city-feed.ts";
 import { type PassedPost } from "../city-feed.ts";
 import { alsoLine, sourceImage } from "../digest-view.ts";
 import type { AfishaEvent } from "../extract/events.ts";
@@ -372,7 +379,8 @@ export function cardsFromRows(
       !stored && row?.rewritten_body?.trim() ? row.rewritten_body.trim() : "";
     const rewrite = item.rewrite?.trim() || fromColumn;
     const rewritten = Boolean(rewrite);
-    const titleParts = highlightField(row?.title_hl, item.title, query, mode);
+    const title = rewritten ? item.title : shownHeadline(item.title, item.text || row?.body || "");
+    const titleParts = highlightField(row?.title_hl, title, query, mode);
     const leadSource = item.lead || row?.lead || "";
     const leadParts = highlightField(row?.lead_hl, leadSource, query, mode);
     const snippetParts =
@@ -384,12 +392,12 @@ export function cardsFromRows(
     cards.push({
       id: item.id,
       href: archiveHref(item.id),
-      title: item.title,
-      titleParts: hasMark(titleParts) ? titleParts : [{ text: item.title, mark: false }],
+      title,
+      titleParts: hasMark(titleParts) ? titleParts : [{ text: title, mark: false }],
       lead: leadSource,
       leadParts: hasMark(leadParts) ? leadParts : [{ text: leadSource, mark: false }],
       snippetParts: hasMark(snippetParts) ? snippetParts : [],
-      text: rewritten ? rewrite : item.text,
+      text: rewritten ? rewrite : withoutRepeatedHeadline(title, item.text),
       rewritten,
       kicker: look.kicker,
       section: look.section,

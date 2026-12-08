@@ -283,6 +283,8 @@ test("a renovation stored as a power outage is news, like the live feed", async 
         guardVersion: GUARD_VERSION,
         body: null,
         sourceChars: 0,
+        attempts: 0,
+        lastError: null,
       },
     },
     clusters: {},

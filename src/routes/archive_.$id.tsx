@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { IssueFrame } from "@/components/paper";
 import { loadArchiveItem } from "@/lib/archive/pages";
+import { withoutRepeatedHeadline } from "@/lib/city-feed";
 import { loadCityPages } from "@/lib/city-pages";
 import css from "../vypusk.css?raw";
 
@@ -30,7 +31,8 @@ function eventLabel(date: string, time: string | null): string {
 function ArchiveItemPage() {
   const { pages, data } = Route.useLoaderData();
   const item = data.item;
-  const paragraphs = item?.text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean) ?? [];
+  const shown = item ? withoutRepeatedHeadline(item.title, item.text) : "";
+  const paragraphs = shown.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   return (
     <>
       <style>{css}</style>

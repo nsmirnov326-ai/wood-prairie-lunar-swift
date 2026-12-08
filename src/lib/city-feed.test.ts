@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildDigest, dedupe, fingerprint } from "./city-feed.ts";
+import { buildDigest, dedupe, fallbackHeadline, fingerprint, withoutRepeatedHeadline } from "./city-feed.ts";
 
 const wrap = (id: string, at: string, text: string) =>
   `<div class="tgme_widget_message_wrap"><div data-post="${id}"><time datetime="${at}"></time><div class="tgme_widget_message_text">${text}</div></div></div>`;
@@ -196,4 +196,26 @@ test("digest sources are the pipeline.json queue", async () => {
   assert.equal(sources.find((source) => source.source === "regions")?.url, "https://regions.ru/pushkino");
   assert.equal(sources.find((source) => source.source === "regions")?.pages, 1);
   assert.ok(!sources.some((source) => source.source === "krasnoarm_in"));
+});
+
+test("a headline is the first line, not the next paragraph glued on and cut", () => {
+  const text = [
+    "Главную дорогу Красноармейска защитят от выезда автомобилей на встречку",
+    "",
+    "На одной из самых оживленных дорог Красноармейска завершаются работы по установке разделителя.",
+  ].join("\n");
+  const title = fallbackHeadline(text);
+  assert.match(title, /встречку$/);
+  assert.equal(title.includes("завершаются"), false);
+  assert.equal(title.endsWith("…"), false);
+  const body = withoutRepeatedHeadline(title, text);
+  assert.match(body, /^На одной/);
+  assert.equal(body.includes("Главную дорогу"), false);
+});
+
+test("a long opening line is cut on a word and does not end with an ellipsis", () => {
+  const title = fallbackHeadline(`${"Очень длинный заголовок ".repeat(8)}без точки в конце`);
+  assert.ok(title.length <= 90, title);
+  assert.equal(title.endsWith("…"), false);
+  assert.equal(/\s$/.test(title), false);
 });

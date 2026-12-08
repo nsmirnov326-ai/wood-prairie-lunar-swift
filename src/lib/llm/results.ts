@@ -33,6 +33,9 @@ export type StoredItem = {
   guardVersion: number;
   /** Длина исходника, с которого сделан пересказ. 0 у старых записей. */
   sourceChars: number;
+  /** Сколько раз этот материал уже не удалось разобрать. 0 у старых записей. */
+  attempts: number;
+  lastError: string | null;
 };
 
 export type StoredCluster = {
@@ -44,6 +47,8 @@ export type StoredCluster = {
 export type LlmSnapshot = {
   items: Record<string, StoredItem>;
   clusters: Record<string, StoredCluster>;
+  /** Последняя причина сбоя запроса. Без ключа и без текста новости. */
+  lastError?: string | null;
 };
 
 export type ResultsStore = {
@@ -59,7 +64,7 @@ export type SyncResultsStore = {
 export const RESULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function emptySnapshot(): LlmSnapshot {
-  return { items: {}, clusters: {} };
+  return { items: {}, clusters: {}, lastError: null };
 }
 
 function isReason(value: unknown): value is HideReason {
@@ -93,6 +98,9 @@ function parseItem(value: unknown): StoredItem | null {
       typeof body.guardVersion === "number" && body.guardVersion >= 0 ? body.guardVersion : 0,
     sourceChars:
       typeof body.sourceChars === "number" && body.sourceChars > 0 ? Math.floor(body.sourceChars) : 0,
+    attempts:
+      typeof body.attempts === "number" && body.attempts > 0 ? Math.floor(body.attempts) : 0,
+    lastError: typeof body.lastError === "string" && body.lastError.trim() ? body.lastError : null,
   };
 }
 
@@ -120,7 +128,12 @@ function parseSnapshot(value: unknown): LlmSnapshot | null {
       };
     }
   }
-  return { items, clusters };
+  const rawError = (value as { lastError?: unknown }).lastError;
+  return {
+    items,
+    clusters,
+    lastError: typeof rawError === "string" && rawError.trim() ? rawError : null,
+  };
 }
 
 function fresh(snapshot: LlmSnapshot, now: number, ttlMs: number): LlmSnapshot {
@@ -132,7 +145,7 @@ function fresh(snapshot: LlmSnapshot, now: number, ttlMs: number): LlmSnapshot {
   for (const cluster of Object.values(snapshot.clusters)) {
     if (now - cluster.savedAt <= ttlMs) clusters[cluster.clusterId] = cluster;
   }
-  return { items, clusters };
+  return { items, clusters, lastError: snapshot.lastError ?? null };
 }
 
 export function createMemoryResults(initial?: LlmSnapshot, ttlMs = RESULT_TTL_MS): SyncResultsStore {
@@ -145,6 +158,7 @@ export function createMemoryResults(initial?: LlmSnapshot, ttlMs = RESULT_TTL_MS
       state = {
         items: { ...snapshot.items },
         clusters: { ...snapshot.clusters },
+        lastError: snapshot.lastError ?? null,
       };
     },
   };
