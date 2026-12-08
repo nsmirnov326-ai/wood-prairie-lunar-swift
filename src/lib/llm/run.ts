@@ -1,5 +1,8 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { CityDigest, CityItem } from "../city-feed.ts";
 import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
+import { cacheFile } from "./disk.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
 import { failureLine, requestEdit, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
@@ -141,8 +144,44 @@ export function needsRewrite(item: CityItem, stored: StoredItem | undefined): bo
   return known > 0 && item.text.length - known > 400 && item.text.length > known * 1.35;
 }
 
+const SEEN_BEFORE = "llm-seen-before.json";
+let seenBeforeMemo: Set<string> | null = null;
+
+/** Пустое множество в тестах: там очередь как раньше. В бою первый вызов запоминает id, которые уже были. */
+export function seenBeforeIds(current: readonly { id: string }[]): Set<string> {
+  if (process.env.NODE_TEST_CONTEXT || process.env.LLM_SEEN_BEFORE === "off") return new Set();
+  if (seenBeforeMemo) return seenBeforeMemo;
+  const file = cacheFile(SEEN_BEFORE);
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
+    if (Array.isArray(parsed) && parsed.every((id) => typeof id === "string")) {
+      seenBeforeMemo = new Set(parsed);
+      return seenBeforeMemo;
+    }
+  } catch {
+    // Файла ещё нет: снимок текущего каталога и есть черта деплоя.
+  }
+  const ids = current.map((item) => item.id);
+  seenBeforeMemo = new Set(ids);
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify(ids));
+  } catch {
+    // Память процесса всё равно держит черту до рестарта.
+  }
+  return seenBeforeMemo;
+}
+
+export function passesRewriteCutoff(item: { id: string }, seenBefore: ReadonlySet<string>): boolean {
+  return !seenBefore.has(item.id);
+}
+
 function pendingOf(digest: CityDigest, snapshot: LlmSnapshot): CityItem[] {
-  return storyList(digest).filter((item) => needsRewrite(item, snapshot.items[item.id]));
+  const items = storyList(digest);
+  const seen = seenBeforeIds(items);
+  return items.filter(
+    (item) => passesRewriteCutoff(item, seen) && needsRewrite(item, snapshot.items[item.id]),
+  );
 }
 
 export function queueStats(
@@ -152,12 +191,13 @@ export function queueStats(
   const lastError = snapshot.lastError ?? null;
   if (!digest) return { pending: 0, failed: 0, lastError };
   const items = storyList(digest);
+  const seen = seenBeforeIds(items);
   let pending = 0;
   let failed = 0;
   for (const item of items) {
     const stored = snapshot.items[item.id];
-    if (needsRewrite(item, stored)) pending += 1;
-    if (stored?.fallback === "invalid") failed += 1;
+    if (passesRewriteCutoff(item, seen) && needsRewrite(item, stored)) pending += 1;
+    if (passesRewriteCutoff(item, seen) && stored?.fallback === "invalid") failed += 1;
   }
   return { pending, failed, lastError };
 }

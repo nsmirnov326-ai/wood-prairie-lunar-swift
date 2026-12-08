@@ -173,6 +173,7 @@ test(
     env.DEEPSEEK_BASE_URL = `http://127.0.0.1:${mockPort}`;
     env.DEEPSEEK_MODEL = "stand-in-model";
     env.LLM_SCHEDULER = "on";
+    env.LLM_SEEN_BEFORE = "off";
     env.LLM_INTERVAL_MS = "60000";
     env.LLM_CACHE_DIR = cacheDir;
     env.CITY_DIGEST_CACHE = digestPath;
