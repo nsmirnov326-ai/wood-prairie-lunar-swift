@@ -52,6 +52,9 @@ test("embedded archive sql is the review file and an empty list fails out loud",
   assert.equal(ARCHIVE_MIGRATIONS[1]?.sql.trim(), reviewBody.trim());
   assert.match(ARCHIVE_MIGRATIONS[0]?.sql ?? "", /CREATE TABLE IF NOT EXISTS archive_items/);
   assert.match(ARCHIVE_MIGRATIONS[1]?.sql ?? "", /rewritten_body/);
+  const reviewAdmin = readFileSync(join(root, "migrations/archive/0003_admin.sql"), "utf8");
+  assert.equal(ARCHIVE_MIGRATIONS[2]?.name, "0003_admin.sql");
+  assert.equal(ARCHIVE_MIGRATIONS[2]?.sql.trim(), reviewAdmin.trim());
   const errors: string[] = [];
   const original = console.error;
   console.error = (...args: unknown[]) => {

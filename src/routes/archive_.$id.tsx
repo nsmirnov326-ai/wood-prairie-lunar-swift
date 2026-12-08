@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { IssueFrame } from "@/components/paper";
+import { AdminDelete, IssueFrame } from "@/components/paper";
 import { loadArchiveItem } from "@/lib/archive/pages";
 import { withoutRepeatedHeadline } from "@/lib/city-feed";
+import { loadAdminFlag } from "@/lib/admin/flag";
 import { loadCityPages } from "@/lib/city-pages";
 import css from "../vypusk.css?raw";
 
 export const Route = createFileRoute("/archive_/$id")({
   loader: async ({ params }) => {
-    const [pages, data] = await Promise.all([
+    const [pages, data, admin] = await Promise.all([
       loadCityPages(),
       loadArchiveItem({ data: { id: params.id } }),
+      loadAdminFlag().catch(() => false),
     ]);
-    return { pages, data };
+    return { pages, data, admin };
   },
   component: ArchiveItemPage,
 });
@@ -64,15 +66,53 @@ function BackLink() {
   );
 }
 
+function ManualEdit({
+  id,
+  title,
+  lead,
+  text,
+}: {
+  id: string;
+  title: string;
+  lead: string;
+  text: string;
+}) {
+  const [headline, setHeadline] = useState(title);
+  const [nextLead, setLead] = useState(lead);
+  const [body, setBody] = useState(text);
+  const [message, setMessage] = useState("");
+  async function save() {
+    const response = await fetch("/api/admin/post", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, headline, lead: nextLead, body, category: "news" }),
+    });
+    setMessage(response.ok ? "Сохранено." : "Не сохранилось.");
+    if (response.ok) location.reload();
+  }
+  return (
+    <div className="fm">
+      <h2>Изменить</h2>
+      <input value={headline} onChange={(e) => setHeadline(e.target.value)} />
+      <textarea value={nextLead} onChange={(e) => setLead(e.target.value)} />
+      <textarea value={body} onChange={(e) => setBody(e.target.value)} />
+      <button className="btn" type="button" onClick={() => void save()}>
+        Сохранить
+      </button>
+      {message ? <p className="mt">{message}</p> : null}
+    </div>
+  );
+}
+
 function ArchiveItemPage() {
-  const { pages, data } = Route.useLoaderData();
+  const { pages, data, admin } = Route.useLoaderData();
   const item = data.item;
   const shown = item ? withoutRepeatedHeadline(item.title, item.text) : "";
   const paragraphs = shown.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean);
   return (
     <>
       <style>{css}</style>
-      <IssueFrame pages={pages} archive={data.enabled} archiveCurrent homeHash={false}>
+      <IssueFrame pages={pages} archive={data.enabled} archiveCurrent homeHash={false} admin={admin}>
         <article className="pg story">
           <BackLink />
           {item ? (
@@ -131,6 +171,10 @@ function ArchiveItemPage() {
                 </div>
               ) : null}
               {item.also ? <p className="mt">{item.also}</p> : null}
+              <AdminDelete id={item.id} url={item.sourceUrl} />
+              {admin && item.sourceTitle === "Красноармейск Сегодня" ? (
+                <ManualEdit id={item.id} title={item.title} lead={item.lead} text={item.text} />
+              ) : null}
               {item.sourceUrl ? (
                 <p className="mt">
                   <a href={item.sourceUrl} target="_blank" rel="noreferrer">

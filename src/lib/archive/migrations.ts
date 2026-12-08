@@ -78,9 +78,17 @@ CREATE INDEX IF NOT EXISTS archive_items_search
   ON archive_items USING GIN (search_vector);
 `;
 
+export const ARCHIVE_SQL_0003 = `CREATE TABLE IF NOT EXISTS admin_deleted (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL DEFAULT '',
+  deleted_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
+  { name: "0003_admin.sql", sql: ARCHIVE_SQL_0003 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

@@ -308,10 +308,19 @@ async function runCrawl(now: number): Promise<Loaded> {
   }
 }
 
+async function withAdmin(digest: CityDigest): Promise<CityDigest> {
+  try {
+    const { overlayAdmin } = await import("./admin/store.ts");
+    return await overlayAdmin(digest);
+  } catch {
+    return digest;
+  }
+}
+
 export async function getCityDigest(): Promise<CityDigest> {
   const now = Date.now();
   const loaded = await loadCityDigest(now);
-  return await withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now);
+  return await withAdmin(await withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now));
 }
 
 export async function getCityPages(now = Date.now()): Promise<PageBundle> {
@@ -320,7 +329,7 @@ export async function getCityPages(now = Date.now()): Promise<PageBundle> {
     const origin =
       loaded.origin === "cache" ? "cache" : loaded.origin === "live" ? "live" : "static";
     if (!loaded.digest || origin === "static") return pagesFromDigest(null, "static", now);
-    return pagesFromDigest(await withLlm(loaded.digest, now), origin, now);
+    return pagesFromDigest(await withAdmin(await withLlm(loaded.digest, now)), origin, now);
   } catch {
     return pagesFromDigest(null, "static", now);
   }
