@@ -19,6 +19,10 @@ export const USER_AGENT =
 
 const BLOCKED = /adm-pushkino\.ru|vk\.com|vk\.ru|\bm\.vk\.com/i;
 
+export function isBlockedFetchUrl(url: string): boolean {
+  return BLOCKED.test(url);
+}
+
 let telegramNetworkNoted = false;
 
 function noteTelegramNetwork(error: unknown) {
@@ -34,7 +38,7 @@ function noteTelegramNetwork(error: unknown) {
 }
 
 async function fetchText(url: string, fetchImpl: typeof fetch): Promise<string> {
-  if (BLOCKED.test(url)) throw new Error("этот адрес не запрашиваем");
+  if (isBlockedFetchUrl(url)) throw new Error("этот адрес не запрашиваем");
   const response = await fetchImpl(url, {
     headers: {
       "user-agent": USER_AGENT,
@@ -43,7 +47,7 @@ async function fetchText(url: string, fetchImpl: typeof fetch): Promise<string> 
     },
     signal: AbortSignal.timeout(12_000),
   });
-  if (BLOCKED.test(response.url)) throw new Error("этот адрес не запрашиваем");
+  if (isBlockedFetchUrl(response.url)) throw new Error("этот адрес не запрашиваем");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.text();
 }

@@ -1,3 +1,4 @@
+import { formatTicketPrice } from "./price.ts";
 import { venuePlaces } from "./places.ts";
 import { findClock, findDates, isMetaLine } from "./when.ts";
 
@@ -46,13 +47,7 @@ function ageOf(text: string): string | null {
 }
 
 function priceOf(text: string): string | null {
-  if (/вход\s+свободн/i.test(text)) return "вход свободный";
-  const labeled = text.match(/цен[аы]\s*:\s*([0-9][0-9\s–\-./]{1,40})/i);
-  if (labeled?.[1]) return labeled[1].trim().replace(/\s+/g, "");
-  const rub = text.match(/(\d{2,5})\s*(?:руб(?:лей|ля|\.)?|₽)/i);
-  if (rub?.[1]) return `${rub[1]} руб.`;
-  if (/бесплатн/i.test(text) && !/реклама/i.test(text)) return "бесплатно";
-  return null;
+  return formatTicketPrice(text);
 }
 
 function onOrAfter(date: string, postedAt: string): boolean {

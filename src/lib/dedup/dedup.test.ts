@@ -88,7 +88,7 @@ test("один и тот же спектакль ГДК и Krasno Online скл�
   assert.equal(items[0]?.alsoReported[0]?.source, "Krasno Online");
   assert.equal(items[0]?.alsoReported[0]?.url, "https://t.me/krasno_online/88");
   assert.equal(items[0]?.image, "https://cdn.example/nutcracker.jpg");
-  assert.equal(items[0]?.afisha[0]?.price, "500 руб.");
+  assert.equal(items[0]?.afisha[0]?.price, "500 ₽");
   assert.equal(stats.clusters, 1);
   assert.equal(stats.afishaAfter, 1);
 });

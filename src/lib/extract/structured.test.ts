@@ -141,7 +141,7 @@ test("реальные тексты: концерт медиков 5 декаб�
   assert.equal(events[0]?.date, "2026-12-05");
   assert.equal(events[0]?.time, "13:00");
   assert.match(events[0]?.place ?? "", /ГДК/);
-  assert.equal(events[0]?.price, "вход свободный");
+  assert.equal(events[0]?.price, "Бесплатно");
   assert.match(events[0]?.title ?? "", /Концерт|ФМБА|сердц/i);
 });
 
@@ -167,7 +167,7 @@ test("реальные тексты: концерт «от сердца к се�
   assert.equal(events[0]?.date, "2026-12-05");
   assert.equal(events[0]?.time, "13:00");
   assert.match(events[0]?.place ?? "", /ГДК/);
-  assert.equal(events[0]?.price, "вход свободный");
+  assert.equal(events[0]?.price, "Бесплатно");
 });
 
 test("реальные тексты: Щелкунчик 15 декабря в 18:00, цена в афише", () => {
@@ -178,7 +178,7 @@ test("реальные тексты: Щелкунчик 15 декабря в 18:
   assert.equal(events[0]?.date, "2026-12-15");
   assert.equal(events[0]?.time, "18:00");
   assert.match(events[0]?.place ?? "", /ГДК/);
-  assert.match(events[0]?.price ?? "", /1300/);
+  assert.equal(events[0]?.price, "от 900 до 1300 ₽");
 });
 
 test("реальные тексты: «Мелодии зимы» 20 декабря в 14:00", () => {
@@ -199,7 +199,7 @@ test("реальные тексты: мастер-класс «Снежный ш
   assert.equal(events[0]?.date, "2026-12-06");
   assert.equal(events[0]?.time, "12:00");
   assert.match(events[0]?.place ?? "", /Банный лес/);
-  assert.equal(events[0]?.price, "вход свободный");
+  assert.equal(events[0]?.price, "Бесплатно");
 });
 
 test("реальные тексты: «Зимнее диско» в ДК Ленина, день продажи билетов не событие", () => {
@@ -298,6 +298,6 @@ test("форматы дат: завтра, «с 10 до 14», понедельн
   assert.equal(show[0]?.date, "2026-12-08");
   assert.equal(show[0]?.time, "16:00");
   assert.equal(show[0]?.age, "6+");
-  assert.match(show[0]?.price ?? "", /500/);
+  assert.equal(show[0]?.price, "500 ₽");
   assert.match(show[0]?.place ?? "", /ГДК/);
 });

@@ -76,6 +76,29 @@ test("80-post fixture: 39 passed before the fixes, 44 after", () => {
   assert.equal(passed, 44);
 });
 
+test("libraries, the Corpus gym, and a kindergarten that other towns also have", () => {
+  const library = classify("Мастер-класс в центральной библиотеке города Красноармейск");
+  assert.equal(library.is_krasnoarmeysk, true);
+  assert.ok(library.matches.some((match) => match.entity === "центральная библиотека города красноармейск"));
+
+  const bareLibrary = classify("Мероприятия Центральной библиотеки на этой неделе, расписание на стенде");
+  assert.equal(bareLibrary.is_krasnoarmeysk, false);
+
+  const pushkinoGarden = classify("В Пушкино в детском саду Солнышко прошёл утренник для родителей и малышей");
+  assert.equal(pushkinoGarden.is_krasnoarmeysk, false);
+
+  const localGarden = classify("В Красноармейске в детском саду Солнышко прошёл утренник для родителей");
+  assert.equal(localGarden.is_krasnoarmeysk, true);
+
+  const corpus = classify("В спорткомплексе Корпус открыли детский бассейн и записали первую группу");
+  assert.equal(corpus.is_krasnoarmeysk, true);
+
+  const dyussh = classify("ДЮСШ объявила набор на футбол, тренировки по будням вечером");
+  assert.equal(dyussh.is_krasnoarmeysk, false);
+  const dyusshCity = classify("ДЮСШ Красноармейска объявила набор на футбол, тренировки по будням");
+  assert.equal(dyusshCity.is_krasnoarmeysk, true);
+});
+
 test("bare Испытателей, possessive свой, and bare Красноармейск", () => {
   const address = classify(
     "Коммунальщики несколько месяцев не могут устранить прорыв водопровода на Испытателей, 19. Вода течёт по всему проезду.",

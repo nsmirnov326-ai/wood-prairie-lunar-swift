@@ -1,5 +1,6 @@
 import type { CityDigest, CityItem, DigestAfisha, DigestOutage } from "./city-feed.ts";
 import { ARTICLES, EVENTS, OUTAGES, type SectionId } from "./content.ts";
+import { formatTicketPrice } from "./extract/price.ts";
 
 /** Подпись пустого блока отключений. Её и показывает страница, когда сводка живая, а плана нет. */
 export const EMPTY_OUTAGES = "Плановых отключений не заявлено";
@@ -386,7 +387,7 @@ function mapEvent(
     weekday: parts.weekday,
     time: prettyTime(time),
     place: event.place?.trim() || null,
-    price: event.price?.trim() || null,
+    price: formatTicketPrice(event.price),
     age: event.age?.trim() || null,
     href: event.url || null,
     external: Boolean(event.url),
