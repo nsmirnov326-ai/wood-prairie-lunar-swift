@@ -1,0 +1,76 @@
+/**
+ * SQL архива, вшитый в серверный бандл.
+ * Образ RelaxDev забирает только `.output`, каталога migrations там нет.
+ * Файл `migrations/archive/0001_archive.sql` — та же строка для чтения людьми;
+ * рантайм его не открывает.
+ */
+export type ArchiveMigration = { name: string; sql: string };
+
+export const ARCHIVE_SQL_0001 = `-- Архив того, что уже прошло ленту. Оригиналы лежат здесь.
+-- Пересказ DeepSeek пишется в rewritten_* и ещё раз читается из Redis (ключи krasno:*) при показе.
+
+CREATE TABLE IF NOT EXISTS archive_items (
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
+  source_title TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  lead TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  rewritten_title TEXT,
+  rewritten_lead TEXT,
+  rubric TEXT NOT NULL,
+  published_at TIMESTAMPTZ,
+  event_date DATE,
+  event_time TEXT,
+  venue TEXT,
+  price TEXT,
+  address TEXT,
+  image_url TEXT,
+  cluster_id TEXT,
+  dedup_stage TEXT,
+  dedup_score DOUBLE PRECISION,
+  dedup_borderline BOOLEAN NOT NULL DEFAULT FALSE,
+  also_reported JSONB NOT NULL DEFAULT '[]'::jsonb,
+  outages JSONB NOT NULL DEFAULT '[]'::jsonb,
+  afisha JSONB NOT NULL DEFAULT '[]'::jsonb,
+  members JSONB NOT NULL DEFAULT '[]'::jsonb,
+  fingerprint TEXT NOT NULL DEFAULT '',
+  first_seen TIMESTAMPTZ NOT NULL,
+  last_seen TIMESTAMPTZ NOT NULL,
+  search_vector tsvector GENERATED ALWAYS AS (
+    setweight(to_tsvector('russian', coalesce(title, '')), 'A') ||
+    setweight(to_tsvector('russian', coalesce(rewritten_title, '')), 'A') ||
+    setweight(to_tsvector('russian', coalesce(lead, '')), 'B') ||
+    setweight(to_tsvector('russian', coalesce(rewritten_lead, '')), 'B') ||
+    setweight(to_tsvector('russian', coalesce(body, '')), 'C') ||
+    setweight(to_tsvector('russian', coalesce(address, '')), 'B') ||
+    setweight(to_tsvector('russian', coalesce(venue, '')), 'B')
+  ) STORED
+);
+
+CREATE INDEX IF NOT EXISTS archive_items_published
+  ON archive_items (published_at DESC NULLS LAST, id DESC);
+
+CREATE INDEX IF NOT EXISTS archive_items_rubric_published
+  ON archive_items (rubric, published_at DESC NULLS LAST, id DESC);
+
+CREATE INDEX IF NOT EXISTS archive_items_search
+  ON archive_items USING GIN (search_vector);
+`;
+
+export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
+  { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
+];
+
+/** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */
+export function archiveMigrationFiles(
+  files: readonly ArchiveMigration[] = ARCHIVE_MIGRATIONS,
+): ArchiveMigration[] {
+  if (files.length === 0) {
+    const message = "[archive] миграции не найдены: таблица archive_items не создана";
+    console.error(message);
+    throw new Error(message);
+  }
+  return [...files];
+}

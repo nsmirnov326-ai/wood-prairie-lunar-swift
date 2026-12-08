@@ -1,9 +1,18 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { BUILD_STUB } from "../env.server.ts";
 import { buildDigest, type CityDigest } from "../city-feed.ts";
+import { ARCHIVE_MIGRATIONS, archiveMigrationFiles } from "./migrations.ts";
 import { hasMark, markLoose, parseArchiveQuery, splitMarks } from "./query.ts";
 import { archiveConfigured, listArchive, persistCityDigest, searchArchive, sharedStore } from "./store.ts";
+
+const exec = promisify(execFile);
+const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 test("a build stub is not a database", () => {
   assert.equal(archiveConfigured({ DATABASE_URL: `  ${BUILD_STUB}  ` }), false);
@@ -32,6 +41,34 @@ test("without a database the archive stays quiet and does not connect", async ()
     if (previous === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previous;
   }
+});
+
+test("embedded archive sql is the review file and an empty list fails out loud", () => {
+  const review = readFileSync(join(root, "migrations/archive/0001_archive.sql"), "utf8");
+  assert.equal(ARCHIVE_MIGRATIONS[0]?.name, "0001_archive.sql");
+  assert.equal(ARCHIVE_MIGRATIONS[0]?.sql.trim(), review.trim());
+  assert.match(ARCHIVE_MIGRATIONS[0]?.sql ?? "", /CREATE TABLE IF NOT EXISTS archive_items/);
+  const errors: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => {
+    errors.push(args.map(String).join(" "));
+  };
+  try {
+    assert.throws(() => archiveMigrationFiles([]), /archive_items не создана/);
+    assert.match(errors.join("\n"), /миграции не найдены/);
+  } finally {
+    console.error = original;
+  }
+});
+
+test("build-time migrate does nothing without DATABASE_URL", async () => {
+  const env = { ...process.env };
+  delete env.DATABASE_URL;
+  const missing = await exec(process.execPath, ["scripts/migrate.mjs"], { cwd: root, env });
+  assert.match(missing.stdout, /DATABASE_URL not set/);
+  env.DATABASE_URL = BUILD_STUB;
+  const stub = await exec(process.execPath, ["scripts/migrate.mjs"], { cwd: root, env });
+  assert.match(stub.stdout, /DATABASE_URL not set/);
 });
 
 test("search marks and archive filters stay strict", () => {

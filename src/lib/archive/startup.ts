@@ -18,11 +18,13 @@ export async function startArchiveStore(): Promise<void> {
     const store = sharedStore();
     if (!store) return;
     const migrated = await store.migrate();
-    if (migrated.applied.length) {
-      console.info(`[archive] применены миграции: ${migrated.applied.join(", ")}`);
-    }
     const imported = await store.importIfEmpty(peekCachedDigest());
-    if (imported > 0) console.info(`[archive] в архив перенесено из кэша: ${imported}`);
+    console.info(
+      migrated.applied.length
+        ? `[archive] применены миграции: ${migrated.applied.join(", ")}`
+        : "[archive] миграции уже применены",
+    );
+    console.info(`[archive] из кэша перенесено: ${imported}`);
   } catch (error) {
     host[STARTED] = false;
     const message = error instanceof Error ? error.message : "error";
