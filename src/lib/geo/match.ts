@@ -318,3 +318,39 @@ export function classify(
   if (!shared) shared = new Geocoder();
   return shared.classify(text, options.threshold ?? 3, options.assume_local_source ?? false);
 }
+
+/**
+ * city — источник только про наш Красноармейск: текст проходит, пока это не чужой город.
+ * district — Пушкинский округ или его лента: голого «Красноармейск» достаточно.
+ * region / federal — прежний порог 3, голое название (2) не проходит.
+ */
+export type SourceScope = "city" | "district" | "region" | "federal";
+
+const ADJECTIVE_STREET = new Set(["красноармейская улица", "красноармейский район"]);
+
+/** ДНР/Покровск/Пушилин, другая область, чужая «красноармейская» улица, чужой населённый пункт. */
+export function clearlyAnotherPlace(result: GeoResult): boolean {
+  if (result.matches.some((match) => match.category === "exclusions" && match.weight <= -3)) return true;
+  if (result.parts.penalty >= 2 && result.parts.town_name < 5 && result.parts.strong < 3) return true;
+  if (
+    result.parts.town_name < 2 &&
+    result.matches.some((match) => match.category === "exclusions" && ADJECTIVE_STREET.has(match.entity))
+  ) {
+    return true;
+  }
+  return result.parts.neighbor_settlement && result.parts.town_name < 2 && result.parts.strong < 2;
+}
+
+export function acceptForScope(text: string, scope: SourceScope): boolean {
+  const strict = classify(text);
+  if (clearlyAnotherPlace(strict)) return false;
+  if (scope === "city") return true;
+  if (scope === "district") return classify(text, { assume_local_source: true }).is_krasnoarmeysk;
+  return strict.is_krasnoarmeysk;
+}
+
+/** Голое название города, без штрафа и без других якорей: на районной ленте его надо дочитать. */
+export function bareTownMention(text: string): boolean {
+  const geo = classify(text);
+  return geo.parts.town_name >= 2 && geo.parts.penalty === 0 && !geo.is_krasnoarmeysk && !clearlyAnotherPlace(geo);
+}

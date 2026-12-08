@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { buildDigest, type CityDigest } from "./city-feed.ts";
+import { buildDigest, type CityDigest, type SourceScope } from "./city-feed.ts";
 import pipelineFile from "./data/pipeline.json" with { type: "json" };
 import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin } from "./digest-view.ts";
 import { createJsonSeenStore } from "./dedup/store.ts";
@@ -18,7 +18,7 @@ export type SourceType = "telegram" | "html";
 export type DigestSource = {
   source: string;
   title: string;
-  cityOnly: boolean;
+  scope: SourceScope;
   pages: number;
   type: SourceType;
   adapter: string;
@@ -28,7 +28,7 @@ export type DigestSource = {
 type PipelineEntry = {
   handle: string;
   title: string;
-  cityOnly: boolean;
+  scope?: string;
   pages: number;
   type?: string;
   adapter?: string;
@@ -37,11 +37,16 @@ type PipelineEntry = {
 
 type PipelineFile = { pipeline: PipelineEntry[] };
 
+export function asScope(value: unknown): SourceScope {
+  if (value === "city" || value === "district" || value === "region" || value === "federal") return value;
+  return "region";
+}
+
 export function pipelineSources(file: PipelineFile = pipelineFile): DigestSource[] {
   return file.pipeline.map((entry) => ({
     source: entry.handle,
     title: entry.title,
-    cityOnly: entry.cityOnly,
+    scope: asScope(entry.scope),
     pages: entry.pages,
     type: entry.type === "html" ? "html" : "telegram",
     adapter: entry.adapter ?? "telegram",

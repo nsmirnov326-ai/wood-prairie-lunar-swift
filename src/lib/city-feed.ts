@@ -8,8 +8,11 @@ import {
 } from "./dedup/index.ts";
 import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
 import { extractOutages, type Outage } from "./extract/outages.ts";
-import { classify as geoClassify } from "./geo/match.ts";
+import { acceptForScope, type SourceScope } from "./geo/match.ts";
 import { splitSentences } from "./sentences.ts";
+import { isForeignArticleUrl, isPushkinoArticleUrl } from "./sources/article.ts";
+
+export type { SourceScope };
 
 export type Kind = "water" | "power" | "road" | "transport" | "afisha" | "news";
 
@@ -27,6 +30,8 @@ export type RawPost = {
   sourceTitle: string;
   image?: string | null;
   forwardedFrom?: ForwardedFrom | null;
+  /** Рубрика, тег или путь статьи. foreign важнее, чем раздел источника. */
+  section?: "pushkino" | "foreign";
 };
 
 /** Участник пограничного кластера. Нужен, чтобы модель могла разъединить разные сюжеты. */
@@ -79,7 +84,7 @@ export type DigestAfisha = AfishaEvent & {
 export type FeedBatch = {
   source: string;
   title: string;
-  cityOnly: boolean;
+  scope: SourceScope;
   html?: string;
   posts?: RawPost[];
   error?: string;
@@ -201,12 +206,24 @@ function titleOf(text: string): { title: string; lead: string } {
   return { title, lead: lead.slice(0, 280) };
 }
 
-export function keepPost(post: RawPost, cityOnly: boolean): boolean {
+function placeSection(post: RawPost): RawPost["section"] {
+  if (post.section === "foreign" || isForeignArticleUrl(post.url)) return "foreign";
+  if (post.section === "pushkino" || isPushkinoArticleUrl(post.url)) return "pushkino";
+  return undefined;
+}
+
+/** Областная лента с пушкинской рубрикой/путём читается как районная. */
+export function effectiveScope(scope: SourceScope, section: RawPost["section"]): SourceScope {
+  if (section === "pushkino" && (scope === "region" || scope === "federal")) return "district";
+  return scope;
+}
+
+export function keepPost(post: RawPost, scope: SourceScope): boolean {
   if (AD.test(post.text)) return false;
   if (post.text.replace(/\s/g, "").length < 40) return false;
-  // cityOnly — районный канал (Push_kaa): голое «Красноармейск» не проходит.
-  // Местный канал (cityOnly=false) получает assume_local_source.
-  return geoClassify(post.text, { assume_local_source: !cityOnly }).is_krasnoarmeysk;
+  const section = placeSection(post);
+  if (section === "foreign") return false;
+  return acceptForScope(post.text, effectiveScope(scope, section));
 }
 
 function absoluteHttp(value: string): string | null {
@@ -345,7 +362,7 @@ export function buildDigest(
   const raw: RawPost[] = [];
   for (const batch of batches) {
     for (const post of postsOf(batch)) {
-      if (keepPost(post, batch.cityOnly)) raw.push(post);
+      if (keepPost(post, batch.scope)) raw.push(post);
     }
   }
   const deduped = dedupePrepared(raw.map(preparePost), {

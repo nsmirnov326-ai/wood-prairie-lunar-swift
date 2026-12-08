@@ -39,7 +39,7 @@ test("city filter and digest slots", () => {
       {
         source: "krasnonews",
         title: "Новости Красноармейска",
-        cityOnly: false,
+        scope: "city",
         html:
           wrap(
             "krasnonews/3",
@@ -55,7 +55,7 @@ test("city filter and digest slots", () => {
       {
         source: "Push_kaa",
         title: "Администрация округа",
-        cityOnly: true,
+        scope: "district",
         html:
           wrap(
             "Push_kaa/9",
@@ -125,21 +125,39 @@ test("keeps ads and short posts out and uses the geocoder", async () => {
   });
   const bare =
     "Уважаемые жители! Сегодня в Красноармейске снова сильный снегопад, дворы убирают вручную.";
-  assert.equal(keepPost(post(bare), false), true);
-  assert.equal(keepPost(post(bare), true), false);
+  assert.equal(keepPost(post(bare), "district"), true);
+  assert.equal(keepPost(post(bare), "city"), true);
+  assert.equal(keepPost(post(bare), "region"), false);
+  assert.equal(keepPost(post(bare), "federal"), false);
   const address =
     "Коммунальщики несколько месяцев не могут устранить прорыв водопровода на Испытателей, 19. Вода течет по проезду.";
-  assert.equal(keepPost(post(address), true), true);
+  assert.equal(keepPost(post(address), "region"), true);
   const forest =
     "В лесопарке «Банный лес» зажглась главная ёлка, дети пришли со своими родителями и Дедом Морозом.";
-  assert.equal(keepPost(post(forest), true), true);
+  assert.equal(keepPost(post(forest), "region"), true);
   const ad =
     "Реклама. Промокод на скидку в Красноармейске на проспекте Испытателей, успейте купить сегодня вечером.";
-  assert.equal(keepPost(post(ad), false), false);
-  assert.equal(keepPost(post("Красноармейск сегодня."), false), false);
+  assert.equal(keepPost(post(ad), "city"), false);
+  assert.equal(keepPost(post("Красноармейск сегодня."), "city"), false);
   const war =
     "Бои в Покровске продолжаются, Красноармейск ДНР, сводки с красноармейского направления за сутки.";
-  assert.equal(keepPost(post(war), false), false);
+  assert.equal(keepPost(post(war), "city"), false);
+  const localOnly =
+    "Завтра в девятнадцать ноль ноль во дворе зажгут ёлку, приходите с детьми и термосами.";
+  assert.equal(keepPost(post(localOnly), "city"), true);
+  assert.equal(keepPost(post(localOnly), "district"), false);
+  const pushilin =
+    "Пушилин: из Константиновки и Красноармейска вывезли жителей, эвакуация продолжается вторые сутки.";
+  assert.equal(keepPost(post(pushilin), "district"), false);
+  assert.equal(keepPost(post(pushilin), "city"), false);
+  const highway =
+    "В ДТП со школьным автобусом на Красноармейском шоссе у поворота в сторону Левково никто не пострадал.";
+  assert.equal(keepPost(post(highway), "district"), false);
+  assert.equal(keepPost(post(highway), "region"), false);
+  const otherStreet =
+    "На Красноармейской улице в Мытищах открыли магазин, жители соседних домов уже заходят за покупками.";
+  assert.equal(keepPost(post(otherStreet), "city"), false);
+  assert.equal(keepPost(post(otherStreet), "district"), false);
 });
 
 test("digest sources are the pipeline.json queue", async () => {
@@ -158,16 +176,24 @@ test("digest sources are the pipeline.json queue", async () => {
       "regions",
     ],
   );
-  assert.equal(sources.find((source) => source.source === "Push_kaa")?.cityOnly, true);
-  assert.equal(sources.find((source) => source.source === "kraftyou")?.cityOnly, false);
+  assert.equal(sources.find((source) => source.source === "kraftyou")?.scope, "city");
+  assert.equal(sources.find((source) => source.source === "krasno_online")?.scope, "city");
+  assert.equal(sources.find((source) => source.source === "krasnogdk")?.scope, "city");
+  assert.equal(sources.find((source) => source.source === "dklenina")?.scope, "city");
+  assert.equal(sources.find((source) => source.source === "Push_kaa")?.scope, "district");
+  assert.equal(sources.find((source) => source.source === "tvsmoru")?.scope, "region");
+  assert.equal(sources.find((source) => source.source === "riamo")?.scope, "region");
+  assert.equal(sources.find((source) => source.source === "regions")?.scope, "district");
   assert.equal(sources.find((source) => source.source === "kraftyou")?.type, "telegram");
   assert.equal(sources.find((source) => source.source === "krasnogdk")?.pages, 2);
   assert.equal(sources.find((source) => source.source === "Push_kaa")?.pages, 2);
-  assert.equal(sources.find((source) => source.source === "tvsmoru")?.cityOnly, true);
   assert.equal(sources.find((source) => source.source === "tvsmoru")?.type, "telegram");
+  assert.equal(sources.find((source) => source.source === "tvsmoru")?.pages, 2);
   assert.equal(sources.find((source) => source.source === "riamo")?.type, "html");
   assert.equal(sources.find((source) => source.source === "riamo")?.adapter, "riamo");
+  assert.equal(sources.find((source) => source.source === "riamo")?.url, "https://riamo.ru/tag/krasnoarmejsk/");
   assert.equal(sources.find((source) => source.source === "regions")?.adapter, "regions");
-  assert.equal(sources.find((source) => source.source === "regions")?.cityOnly, true);
+  assert.equal(sources.find((source) => source.source === "regions")?.url, "https://regions.ru/pushkino");
+  assert.equal(sources.find((source) => source.source === "regions")?.pages, 1);
   assert.ok(!sources.some((source) => source.source === "krasnoarm_in"));
 });

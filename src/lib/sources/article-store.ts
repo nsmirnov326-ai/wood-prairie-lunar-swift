@@ -14,6 +14,8 @@ export type ArticleBody = {
   text: string;
   image: string | null;
   fetchedAt: number;
+  /** Рубрика/тег/путь страницы: Пушкино поднимает областную ленту, foreign — чужой город. */
+  section?: "pushkino" | "foreign";
 };
 
 export type ArticleStore = {
@@ -73,7 +75,8 @@ export function fileArticleStore(file: string, now = Date.now): ArticleStore {
     async get(url) {
       const row = readRows(file, now())[url];
       if (!row) return null;
-      return { text: row.text, image: row.image, fetchedAt: row.fetchedAt };
+      const section = row.section === "pushkino" || row.section === "foreign" ? row.section : undefined;
+      return { text: row.text, image: row.image, fetchedAt: row.fetchedAt, section };
     },
     async set(url, body, ttlMs) {
       const clock = now();

@@ -131,3 +131,43 @@ test("bare Испытателей, possessive свой, and bare Красноа�
   assert.equal(local.is_krasnoarmeysk, true);
   assert.equal(local.score, 3);
 });
+
+test("scope: bare city name on a district feed, not on a regional one", async () => {
+  const { acceptForScope } = await import("./match.ts");
+  const stories = [
+    "Медики Москвы и Подмосковья устроили аналог «Песни года» в Красноармейске",
+    "Снег убирают наперегонки с автомобилистами на парковках Красноармейска",
+    "Производитель бытовой химии из Красноармейска заявил о себе на всю страну",
+    "В Красноармейске лестницы чистят вручную и обрабатывают от гололеда",
+  ];
+  for (const story of stories) {
+    assert.equal(acceptForScope(story, "region"), false, story);
+    assert.equal(acceptForScope(story, "federal"), false, story);
+    assert.equal(acceptForScope(story, "district"), true, story);
+    assert.equal(acceptForScope(story, "city"), true, story);
+  }
+  const elsewhere = [
+    "Пушилин: из Константиновки и Красноармейска вывезли более 4,8 тыс жителей",
+    "Бои в Покровске продолжаются, Красноармейск ДНР",
+    "В Красноармейске Саратовской области открыли новый цех на окраине города",
+    "На Красноармейской улице в Мытищах открыли магазин бытовой химии",
+    "Красноармейская улица, дом 5, Красноармейский район",
+    "Контракт на СВО: присоединяйся, подробности в военкомате города Пушкино",
+  ];
+  for (const story of elsewhere) {
+    assert.equal(acceptForScope(story, "city"), false, story);
+    assert.equal(acceptForScope(story, "district"), false, story);
+    assert.equal(acceptForScope(story, "region"), false, story);
+  }
+  const highway = "В ДТП со школьным автобусом на Красноармейском шоссе никто не пострадал";
+  assert.equal(acceptForScope(highway, "city"), true);
+  assert.equal(acceptForScope(highway, "district"), false);
+  assert.equal(acceptForScope(highway, "region"), false);
+  const volunteers = "Волонтёры из Красноармейска Московской области отправили помощь в ДНР";
+  assert.equal(acceptForScope(volunteers, "region"), true);
+  assert.equal(acceptForScope(volunteers, "district"), true);
+  const yard = "Завтра во дворе зажгут ёлку, приходите с детьми к семи вечера.";
+  assert.equal(acceptForScope(yard, "city"), true);
+  assert.equal(acceptForScope(yard, "district"), false);
+  assert.equal(acceptForScope("Турнир по дзюдо прошёл в Пушкино, призы разыграли спортсмены округа", "city"), false);
+});

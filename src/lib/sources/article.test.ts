@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import type { FeedBatch } from "../city-feed.ts";
-import { buildDigest } from "../city-feed.ts";
+import { buildDigest, keepPost } from "../city-feed.ts";
 import { createMemoryKv } from "../llm/kv.ts";
-import { parseArticlePage } from "./article.ts";
+import { articleSection, isForeignArticleUrl, parseArticlePage } from "./article.ts";
 import { articleKey, fileArticleStore, kvArticleStore } from "./article-store.ts";
 import { ARTICLE_FETCH_CAP, enrichHtmlArticles, isFullArticleUrl } from "./enrich.ts";
 import { isBlockedFetchUrl } from "./load.server.ts";
@@ -56,8 +56,12 @@ test("REGIONS: текст статьи и og:image источника", () => {
   assert.equal(parseArticlePage("<html><p>нет статьи</p></html>", "https://riamo.ru/x"), null);
 });
 
-function batch(source: string, posts: FeedBatch["posts"], cityOnly = true): FeedBatch {
-  return { source, title: source, cityOnly, posts };
+function batch(
+  source: string,
+  posts: FeedBatch["posts"],
+  scope: FeedBatch["scope"] = "region",
+): FeedBatch {
+  return { source, title: source, scope, posts };
 }
 
 const PASS = "https://riamo.ru/news/gorod/sneg/";
@@ -156,7 +160,7 @@ test("полный текст только у прошедших геокоде�
           sourceTitle: "Крафт",
         },
       ],
-      false,
+      "city",
     ),
   ];
 
@@ -208,6 +212,157 @@ test("полный текст только у прошедших геокоде�
   assert.ok(item);
   assert.match(item.text, /Краснофлотскую/);
   assert.equal(item.image, "https://media.riamo.ru/large.webp");
+});
+
+test("рубрика Пушкино и чужой Красноармейск читаются со страницы", () => {
+  const pushkino = `<html><script type="application/ld+json">{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":2,"name":"Пушкино","item":"https://regions.ru/pushkino"}]}</script><article><h1>x</h1><p>${"а".repeat(80)}</p></article></html>`;
+  assert.equal(articleSection(pushkino, "https://regions.ru/pushkino/obshchestvo/mediki"), "pushkino");
+  const tag = `<html><a href="/tag/pushkinskij-gorodskoj-okrug/">округ</a><article><h1>x</h1><p>${"б".repeat(80)}</p></article></html>`;
+  assert.equal(articleSection(tag, "https://riamo.ru/news/obschestvo/lestnitsy/"), "pushkino");
+  const war = `<html><a href="/tag/dnr/">ДНР</a><a href="/tag/denis-pushilin/">Пушилин</a><article><h1>x</h1><p>${"в".repeat(80)}</p></article></html>`;
+  assert.equal(
+    articleSection(war, "https://riamo.ru/news/spetsoperatsija/pushilin-iz-konstantinovki/"),
+    "foreign",
+  );
+  assert.equal(isForeignArticleUrl("https://riamo.ru/news/spetsoperatsija/pushilin/"), true);
+  assert.equal(isForeignArticleUrl("https://riamo.ru/news/transport/sneg/"), false);
+  const listed = `<html><article><h1>Кампания</h1><p>${"Прививочные пункты открылись в Красногорске, Красноармейске и Рузском округе, запись на прививку уже идёт.".padEnd(80, " ")}</p></article></html>`;
+  assert.equal(articleSection(listed, "https://riamo.ru/news/zdravoohranenie/vaktsinatsii/"), undefined);
+});
+
+test("голое название с районной ленты дочитывается, чужая статья после этого выпадает", async () => {
+  const seen: string[] = [];
+  const memory = createMemoryKv();
+  const store = kvArticleStore(memory);
+  const localUrl = "https://regions.ru/pushkino/obshchestvo/mediki-koncert";
+  const turnedUrl = "https://regions.ru/pushkino/obshchestvo/chuzhoj";
+  const bare =
+    "Медики Москвы и Подмосковья устроили аналог «Песни года» в Красноармейске, зал был полон.";
+  const page = (title: string, extra: string) =>
+    `<html><body><article><h1>${title}</h1><p>${extra}</p><p>Дальше в материале ещё несколько подробностей о том, как прошёл вечер и кто вышел на сцену.</p></article></body></html>`;
+  const fetchImpl: typeof fetch = async (input) => {
+    const url = String(input);
+    seen.push(url);
+    assert.equal(/adm-pushkino\.ru|vk\.com/i.test(url), false);
+    if (url === turnedUrl) {
+      return new Response(
+        page(
+          "Эвакуация",
+          '<a href="/tag/dnr/">ДНР</a> Глава Донецкой Народной Республики Денис Пушилин заявил об эвакуации жителей Красноармейска и соседних посёлков.',
+        ),
+        { status: 200 },
+      );
+    }
+    return new Response(
+      page(
+        "Концерт медиков",
+        "В Красноармейске 7 декабря состоялся предновогодний концерт медицинских работников, зал городского дворца был полон.",
+      ),
+      { status: 200 },
+    );
+  };
+  const batches = [
+    batch(
+      "regions",
+      [
+        {
+          id: "local",
+          at: "2026-12-08T10:00:00Z",
+          text: bare,
+          url: localUrl,
+          source: "regions",
+          sourceTitle: "REGIONS",
+        },
+        {
+          id: "turned",
+          at: "2026-12-08T09:00:00Z",
+          text: bare,
+          url: turnedUrl,
+          source: "regions",
+          sourceTitle: "REGIONS",
+        },
+      ],
+      "district",
+    ),
+  ];
+  const enriched = await enrichHtmlArticles(batches, { fetchImpl, store, maxFetches: 2, now: 5_000 });
+  assert.deepEqual(seen, [localUrl, turnedUrl]);
+  assert.match(enriched[0]?.posts?.[0]?.text ?? "", /городского дворца/);
+  assert.equal(enriched[0]?.posts?.[0]?.section, "pushkino");
+  assert.equal(enriched[0]?.posts?.[1]?.section, "foreign");
+  const digest = buildDigest(enriched, Date.parse("2026-12-08T12:00:00Z"));
+  assert.equal(digest.items.some((item) => item.url === localUrl), true);
+  assert.equal(digest.items.some((item) => item.url === turnedUrl), false);
+});
+
+test("областной тег дочитывает голое название и пускает только пушкинскую рубрику", async () => {
+  const seen: string[] = [];
+  const store = kvArticleStore(createMemoryKv());
+  const pushkinoUrl = "https://riamo.ru/news/obschestvo/lestnitsy/";
+  const listedUrl = "https://riamo.ru/news/zdravoohranenie/vaktsinatsii/";
+  const warUrl = "https://riamo.ru/news/spetsoperatsija/pushilin-iz-konstantinovki/";
+  const stairs =
+    "В Красноармейске лестницы чистят вручную и обрабатывают от гололеда всю эту неделю.";
+  const vaccine =
+    "В Подмосковье стартовала кампания по вакцинации от гриппа. Прививочные пункты открылись в Красногорске, Красноармейске и Рузском округе.";
+  const pushilin =
+    "Пушилин: из Константиновки и Красноармейска вывезли более 4,8 тыс жителей, эвакуация продолжается.";
+  const paragraph = (body: string, tag = "") =>
+    `<html><body>${tag}<article><h1>Материал</h1><p>${body}</p><p>Редакция приводит подробности к этой новости и цитирует официальное сообщение целиком.</p></article></body></html>`;
+  const fetchImpl: typeof fetch = async (input) => {
+    const url = String(input);
+    seen.push(url);
+    if (url === pushkinoUrl) {
+      return new Response(
+        paragraph(stairs, '<a href="/tag/pushkinskij-gorodskoj-okrug/">округ</a>'),
+        { status: 200 },
+      );
+    }
+    return new Response(paragraph(vaccine), { status: 200 });
+  };
+  const enriched = await enrichHtmlArticles(
+    [
+      batch("riamo", [
+        {
+          id: "stairs",
+          at: "2026-12-06T09:00:00Z",
+          text: stairs,
+          url: pushkinoUrl,
+          source: "riamo",
+          sourceTitle: "РИАМО",
+        },
+        {
+          id: "vax",
+          at: "2026-12-05T13:00:00Z",
+          text: vaccine,
+          url: listedUrl,
+          source: "riamo",
+          sourceTitle: "РИАМО",
+        },
+        {
+          id: "war",
+          at: "2026-12-07T12:00:00Z",
+          text: pushilin,
+          url: warUrl,
+          source: "riamo",
+          sourceTitle: "РИАМО",
+        },
+      ]),
+    ],
+    { fetchImpl, store, maxFetches: 4, now: 6_000 },
+  );
+  assert.equal(seen.includes(warUrl), false);
+  assert.equal(seen.includes(pushkinoUrl), true);
+  assert.equal(seen.includes(listedUrl), true);
+  const stairsPost = enriched[0]?.posts?.find((post) => post.id === "stairs");
+  const vaxPost = enriched[0]?.posts?.find((post) => post.id === "vax");
+  assert.equal(stairsPost?.section, "pushkino");
+  assert.equal(keepPost(stairsPost!, "region"), true);
+  assert.equal(keepPost(vaxPost!, "region"), false);
+  const digest = buildDigest(enriched, Date.parse("2026-12-08T12:00:00Z"));
+  assert.equal(digest.items.some((item) => item.url === pushkinoUrl), true);
+  assert.equal(digest.items.some((item) => item.url === listedUrl), false);
+  assert.equal(digest.items.some((item) => item.url === warUrl), false);
 });
 
 test("файл кэша подхватывает текст и забывает просроченный", async () => {

@@ -1,16 +1,19 @@
 /**
- * Полный текст РИАМО и REGIONS только для постов, которые геокодер уже
- * признал красноармейскими. Чужие адреса (adm-pushkino.ru, VK, чаты) не
- * трогаем. За один обход — несколько страниц, с таймаутом и тем же
- * user-agent, что у лент. Двадцатиминутный кэш сводки по-прежнему решает,
- * как часто ленты вообще открываются.
+ * Полный текст РИАМО и REGIONS для постов, которые уже проходят в сводку,
+ * и для голого «Красноармейск» с районной или областной ленты. На областной
+ * ленте полный текст нужен, чтобы прочитать рубрику: Пушкино поднимает
+ * материал до районного правила, спецоперация и тег ДНР его снимают.
+ * Чужие адреса (adm-pushkino.ru, VK, чаты) не трогаем. За один обход —
+ * несколько страниц, с таймаутом и тем же user-agent, что у лент.
+ * Двадцатиминутный кэш сводки по-прежнему решает, как часто ленты открываются.
  *
  * Длинный текст идёт в геокодер, дедуп и редактуру. В модель он попадает
  * уже обрезанным: clip в приглашении и LLM_MAX_INPUT_CHARS не увеличиваются.
  */
 import type { FeedBatch, RawPost } from "../city-feed.ts";
 import { keepPost } from "../city-feed.ts";
-import { parseArticlePage } from "./article.ts";
+import { bareTownMention } from "../geo/match.ts";
+import { articleSection, isForeignArticleUrl, parseArticlePage } from "./article.ts";
 import { openArticleStore, type ArticleBody, type ArticleStore } from "./article-store.ts";
 import { isBlockedFetchUrl, USER_AGENT } from "./load.server.ts";
 
@@ -30,7 +33,15 @@ export function isFullArticleUrl(source: string, url: string): boolean {
 function applyBody(post: RawPost, body: ArticleBody): RawPost {
   const text = body.text.length > post.text.length ? body.text : post.text;
   const own = post.image && /^https?:\/\//i.test(post.image) ? post.image : null;
-  return { ...post, text, image: own ?? body.image };
+  const section = body.section === "pushkino" || body.section === "foreign" ? body.section : post.section;
+  return { ...post, text, image: own ?? body.image, section };
+}
+
+function shouldFetch(post: RawPost, batch: FeedBatch): boolean {
+  if (!isFullArticleUrl(batch.source, post.url)) return false;
+  if (isBlockedFetchUrl(post.url) || isForeignArticleUrl(post.url)) return false;
+  if (keepPost(post, batch.scope)) return true;
+  return (batch.scope === "region" || batch.scope === "federal") && bareTownMention(post.text);
 }
 
 async function fetchArticle(
@@ -50,9 +61,11 @@ async function fetchArticle(
     });
     if (isBlockedFetchUrl(response.url)) return null;
     if (!response.ok) return null;
-    const parsed = parseArticlePage(await response.text(), response.url || url);
+    const html = await response.text();
+    const pageUrl = response.url || url;
+    const parsed = parseArticlePage(html, pageUrl);
     if (!parsed) return null;
-    return { text: parsed.text, image: parsed.image, fetchedAt: now };
+    return { text: parsed.text, image: parsed.image, fetchedAt: now, section: articleSection(html, pageUrl) };
   } catch {
     return null;
   }
@@ -77,13 +90,15 @@ export async function enrichHtmlArticles(
   batches.forEach((batch, batchIndex) => {
     if (!ARTICLE_SOURCE.has(batch.source)) return;
     (batch.posts ?? []).forEach((post, index) => {
-      if (!isFullArticleUrl(batch.source, post.url)) return;
-      if (isBlockedFetchUrl(post.url)) return;
-      if (!keepPost(post, batch.cityOnly)) return;
+      if (!shouldFetch(post, batch)) return;
       slots.push({ batch: batchIndex, index, post });
     });
   });
-  slots.sort((a, b) => Date.parse(b.post.at) - Date.parse(a.post.at) || a.post.id.localeCompare(b.post.id));
+  const rank = (slot: Slot) => (keepPost(slot.post, batches[slot.batch]!.scope) ? 0 : 1);
+  slots.sort(
+    (a, b) =>
+      rank(a) - rank(b) || Date.parse(b.post.at) - Date.parse(a.post.at) || a.post.id.localeCompare(b.post.id),
+  );
 
   const next = batches.map((batch) => ({ ...batch, posts: batch.posts ? [...batch.posts] : undefined }));
   let fetches = 0;
