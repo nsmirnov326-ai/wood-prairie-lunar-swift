@@ -402,13 +402,13 @@ test("hides past afisha and sorts the rest ascending by Moscow time", () => {
   );
   const evening = pages.events[1];
   assert.equal(evening?.time, "19:00");
-  assert.equal(evening?.price, "500 руб.");
+  assert.equal(evening?.price, "500 ₽");
   assert.equal(evening?.age, "6+");
   assert.equal(evening?.place, null);
-  assert.match(eventMeta(evening!), /19:00, 500 руб\., 6\+/);
+  assert.match(eventMeta(evening!), /19:00, 500 ₽, 6\+/);
   const tomorrow = pages.events[2];
   assert.equal(tomorrow?.place, "ДК Ленина");
-  assert.equal(tomorrow?.price, "вход свободный");
+  assert.equal(tomorrow?.price, "Бесплатно");
   assert.equal(tomorrow?.time, null);
   assert.equal(pages.emptyEvents, EMPTY_EVENTS);
 });

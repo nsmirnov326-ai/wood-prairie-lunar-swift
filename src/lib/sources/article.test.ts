@@ -1,0 +1,225 @@
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import type { FeedBatch } from "../city-feed.ts";
+import { buildDigest } from "../city-feed.ts";
+import { createMemoryKv } from "../llm/kv.ts";
+import { parseArticlePage } from "./article.ts";
+import { articleKey, fileArticleStore, kvArticleStore } from "./article-store.ts";
+import { ARTICLE_FETCH_CAP, enrichHtmlArticles, isFullArticleUrl } from "./enrich.ts";
+import { isBlockedFetchUrl } from "./load.server.ts";
+
+const RIAMO = `<html><head>
+<meta property="og:title" content="Снесли дом | РИАМО">
+<meta property="og:image" content="https://cdn.example/logo.svg">
+</head><body>
+<article>
+<h1>В Красноармейске снесли аварийный дом</h1>
+<p>Фото - © Пресс-служба администрации городского округа Пушкинский</p>
+<img src="https://cdn.example/logo.svg" width="32" height="32" alt="logo">
+<img width="1920" height="1080" srcset="https://media.riamo.ru/small.webp 658w, https://media.riamo.ru/large.webp 1920w">
+<p>Аварийный жилой дом на улице Лермонтова в Красноармейске Московской области демонтировали, а участок очистили от строительного мусора.</p>
+<p>Жильцы переехали на Краснофлотскую. Дальше участок останется у города.</p>
+<p>Как вам материал?</p>
+<p>0</p>
+</article>
+<img src="https://cdn.example/related-story.jpg" width="800" height="600">
+</body></html>`;
+
+const REGIONS = `<html><head>
+<meta property="og:image" content="https://media.multiadminka.ru/article.jpg">
+</head><body>
+<article class="story">
+<h1>Производитель из Красноармейска</h1>
+<p>Предприятие из Красноармейска, где работают около шестисот человек, выпускает бытовую химию и вышло в федеральный финал премии.</p>
+<p>Читайте также другие новости округа на главной странице.</p>
+</article></body></html>`;
+
+test("РИАМО: основной текст и оригинальное фото, без логотипа и чужой картинки", () => {
+  const parsed = parseArticlePage(RIAMO, "https://riamo.ru/news/nedvizhimost/dom/");
+  assert.ok(parsed);
+  assert.match(parsed.text, /снесли аварийный дом/);
+  assert.match(parsed.text, /Краснофлотскую/);
+  assert.doesNotMatch(parsed.text, /Фото -/);
+  assert.doesNotMatch(parsed.text, /Как вам материал/);
+  assert.equal(parsed.image, "https://media.riamo.ru/large.webp");
+});
+
+test("REGIONS: текст статьи и og:image источника", () => {
+  const parsed = parseArticlePage(REGIONS, "https://regions.ru/pushkino/obshchestvo/himia");
+  assert.ok(parsed);
+  assert.match(parsed.text, /около шестисот человек/);
+  assert.doesNotMatch(parsed.text, /Читайте также/);
+  assert.equal(parsed.image, "https://media.multiadminka.ru/article.jpg");
+  assert.equal(parseArticlePage("<html><p>нет статьи</p></html>", "https://riamo.ru/x"), null);
+});
+
+function batch(source: string, posts: FeedBatch["posts"], cityOnly = true): FeedBatch {
+  return { source, title: source, cityOnly, posts };
+}
+
+const PASS = "https://riamo.ru/news/gorod/sneg/";
+const PASS_OLD = "https://riamo.ru/news/gorod/staroe/";
+const OTHER = "https://riamo.ru/news/gorod/ivan/";
+const REGION = "https://regions.ru/pushkino/obshchestvo/himia";
+
+function lead(city: string): string {
+  return `${city} Коммунальные службы вышли убирать снег после сильного ночного снегопада, дворы ещё не дочищены.`;
+}
+
+test("полный текст только у прошедших геокодер, с лимитом, кэшем и префиксом krasno:", async () => {
+  assert.ok(ARTICLE_FETCH_CAP <= 4);
+  assert.equal(isBlockedFetchUrl("https://adm-pushkino.ru/news"), true);
+  assert.equal(isBlockedFetchUrl("https://vk.com/wall1"), true);
+  assert.equal(isFullArticleUrl("riamo", "https://riamo.ru/tag/krasnoarmejsk/"), false);
+  assert.equal(isFullArticleUrl("kraftyou", PASS), false);
+
+  const seen: string[] = [];
+  const keys: string[] = [];
+  const memory = createMemoryKv();
+  const store = kvArticleStore({
+    get: (key) => {
+      keys.push(key);
+      return memory.get(key);
+    },
+    set: (key, value, mode) => {
+      keys.push(key);
+      return memory.set(key, value, mode);
+    },
+    compareDel: (key, token) => memory.compareDel(key, token),
+  });
+  const htmlFor = (url: string) =>
+    url === REGION
+      ? REGIONS
+      : RIAMO.replace("В Красноармейске снесли аварийный дом", `Материал ${url}`);
+
+  const fetchImpl: typeof fetch = async (input) => {
+    const url = String(input);
+    seen.push(url);
+    assert.equal(/adm-pushkino\.ru|vk\.com|t\.me/i.test(url), false);
+    if (url === PASS_OLD) {
+      const blocked = new Response(RIAMO, { status: 200 });
+      Object.defineProperty(blocked, "url", { value: "https://adm-pushkino.ru/away" });
+      return blocked;
+    }
+    return new Response(htmlFor(url), { status: 200 });
+  };
+
+  const batches: FeedBatch[] = [
+    batch("riamo", [
+      {
+        id: "new",
+        at: "2026-12-08T09:00:00Z",
+        text: lead("В Красноармейске Московской области"),
+        url: PASS,
+        source: "riamo",
+        sourceTitle: "РИАМО",
+      },
+      {
+        id: "old",
+        at: "2026-12-07T09:00:00Z",
+        text: lead("В Красноармейске Московской области"),
+        url: PASS_OLD,
+        source: "riamo",
+        sourceTitle: "РИАМО",
+      },
+      {
+        id: "other",
+        at: "2026-12-08T10:00:00Z",
+        text: lead("В Ивантеевке"),
+        url: OTHER,
+        source: "riamo",
+        sourceTitle: "РИАМО",
+      },
+    ]),
+    batch("regions", [
+      {
+        id: "reg",
+        at: "2026-12-08T08:00:00Z",
+        text: lead("Предприятие из Красноармейска Московской области"),
+        url: REGION,
+        source: "regions",
+        sourceTitle: "REGIONS",
+      },
+    ]),
+    batch(
+      "kraftyou",
+      [
+        {
+          id: "tg",
+          at: "2026-12-08T11:00:00Z",
+          text: lead("В Красноармейске Московской области"),
+          url: "https://t.me/kraftyou/1",
+          source: "kraftyou",
+          sourceTitle: "Крафт",
+        },
+      ],
+      false,
+    ),
+  ];
+
+  const once = await enrichHtmlArticles(batches, { fetchImpl, store, maxFetches: 1, now: 1_000 });
+  assert.deepEqual(seen, [PASS]);
+  assert.match(once[0]?.posts?.[0]?.text ?? "", /Материал https:\/\/riamo.ru\/news\/gorod\/sneg/);
+  assert.equal(once[0]?.posts?.[0]?.image, "https://media.riamo.ru/large.webp");
+  assert.equal(once[0]?.posts?.[1]?.text, batches[0]?.posts?.[1]?.text);
+  assert.equal(once[0]?.posts?.[2]?.url, OTHER);
+  assert.equal(seen.includes(OTHER), false);
+  assert.equal(once[1]?.posts?.[0]?.text, batches[1]?.posts?.[0]?.text);
+  assert.ok(keys.every((key) => key.startsWith("krasno:article:")));
+  assert.equal(keys.includes(articleKey(PASS)), true);
+
+  seen.length = 0;
+  const twice = await enrichHtmlArticles(batches, { fetchImpl, store, maxFetches: 1, now: 2_000 });
+  assert.deepEqual(seen, [REGION]);
+  assert.match(twice[0]?.posts?.[0]?.text ?? "", /Материал/);
+  assert.match(twice[1]?.posts?.[0]?.text ?? "", /шестисот/);
+
+  seen.length = 0;
+  const blockedOnly = await enrichHtmlArticles(
+    [
+      batch("riamo", [
+        {
+          id: "old",
+          at: "2026-12-07T09:00:00Z",
+          text: lead("В Красноармейске Московской области"),
+          url: PASS_OLD,
+          source: "riamo",
+          sourceTitle: "РИАМО",
+        },
+      ]),
+    ],
+    { fetchImpl, store, maxFetches: 1, now: 1_500 },
+  );
+  assert.deepEqual(seen, [PASS_OLD]);
+  assert.equal(blockedOnly[0]?.posts?.[0]?.text, lead("В Красноармейске Московской области"));
+  assert.equal(blockedOnly[0]?.posts?.[0]?.image, undefined);
+
+  seen.length = 0;
+  const third = await enrichHtmlArticles(batches, { fetchImpl, store, maxFetches: 1, now: 3_000 });
+  assert.deepEqual(seen, [PASS_OLD]);
+  assert.match(third[0]?.posts?.[0]?.text ?? "", /Материал/);
+  assert.equal(third[0]?.posts?.[1]?.text, batches[0]?.posts?.[1]?.text);
+
+  const digest = buildDigest(third, Date.parse("2026-12-08T12:00:00Z"));
+  const item = digest.items.find((row) => row.url === PASS);
+  assert.ok(item);
+  assert.match(item.text, /Краснофлотскую/);
+  assert.equal(item.image, "https://media.riamo.ru/large.webp");
+});
+
+test("файл кэша подхватывает текст и забывает просроченный", async () => {
+  let clock = 1_000;
+  const file = join(mkdtempSync(join(tmpdir(), "krasno-articles-")), "articles.json");
+  const store = fileArticleStore(file, () => clock);
+  await store.set(
+    PASS,
+    { text: "Полный текст статьи про Красноармейск, достаточно длинный для карточки.", image: null, fetchedAt: clock },
+    500,
+  );
+  assert.match((await store.get(PASS))?.text ?? "", /Полный текст/);
+  clock += 600;
+  assert.equal(await store.get(PASS), null);
+});

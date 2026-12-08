@@ -10,6 +10,7 @@ import { globalSlot } from "./llm/disk.ts";
 import { createDurableLock, type RunLock } from "./llm/lock.ts";
 import { applyLlmEdits } from "./llm/merge.ts";
 import { resultsStore } from "./llm/results.ts";
+import { enrichHtmlArticles } from "./sources/enrich.ts";
 import { loadSources } from "./sources/load.server.ts";
 
 export type SourceType = "telegram" | "html";
@@ -181,7 +182,8 @@ function emptyDigest(now: number): CityDigest {
 async function crawl(now: number): Promise<Loaded> {
   const previous = ownMemory()?.data ?? readDisk()?.data ?? null;
   try {
-    const data = buildDigest(await loadSources(SOURCES), now, { seen: seenStore() });
+    const loaded = await loadSources(SOURCES);
+    const data = buildDigest(await enrichHtmlArticles(loaded), now, { seen: seenStore() });
     const picked = selectDigest(previous, data, false);
     if (picked.digest && picked.origin === "live") {
       remember(picked.digest, now, "live", true);

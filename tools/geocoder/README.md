@@ -33,7 +33,7 @@ exclusions          markers — негативные маркеры (ДНР/По
 unverified          что не подтвердилось (набережная Воры, «крас», имена без подтверждения; маршрут «745»). Маршруты 35/7/12 заказчик подтвердил как несуществующие — в этот раздел больше не входят
 ```
 
-Количество записей: town_names — 2, streets — 67, districts — 8, objects — 46, people — 16, transport_routes — 4, transport_stops — 12, synonyms — 3, identifiers — 4; ambiguous — 77; exclusions — 9 групп маркеров.
+Количество записей: town_names — 2, streets — 67, districts — 8, objects — 52, people — 16, transport_routes — 4, transport_stops — 12, synonyms — 3, identifiers — 4; ambiguous — 78; exclusions — 9 групп маркеров.
 
 ### Запись
 ```json
