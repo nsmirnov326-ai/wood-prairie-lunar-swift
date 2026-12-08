@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { BUILD_STUB } from "../env.server.ts";
 import { buildDigest, type CityDigest } from "../city-feed.ts";
 import { ARCHIVE_MIGRATIONS, archiveMigrationFiles } from "./migrations.ts";
-import { hasMark, markLoose, parseArchiveQuery, splitMarks } from "./query.ts";
+import { hasMark, markLoose, parseArchiveQuery, searchPlan, splitMarks } from "./query.ts";
 import { archiveConfigured, listArchive, persistCityDigest, searchArchive, sharedStore } from "./store.ts";
 
 const exec = promisify(execFile);
@@ -69,6 +69,17 @@ test("build-time migrate does nothing without DATABASE_URL", async () => {
   env.DATABASE_URL = BUILD_STUB;
   const stub = await exec(process.execPath, ["scripts/migrate.mjs"], { cwd: root, env });
   assert.match(stub.stdout, /DATABASE_URL not set/);
+});
+
+test("street queries keep a prefix and do not match unrelated words", () => {
+  const short = searchPlan("Чкал");
+  assert.equal(short.prefix, "чкал:*");
+  assert.deepEqual(short.likes, ["%чкал%"]);
+  assert.deepEqual(short.stems, ["чкал"]);
+  const full = searchPlan("Чкалова");
+  assert.equal(full.prefix, "чкалова:*");
+  assert.deepEqual(full.likes, []);
+  assert.deepEqual(full.stems, ["чкал"]);
 });
 
 test("search marks and archive filters stay strict", () => {

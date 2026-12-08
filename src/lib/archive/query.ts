@@ -109,6 +109,40 @@ export function markQuery(text: string, query: string): TextPart[] {
   return parts;
 }
 
+const TERM = /[a-zа-яё0-9]+/gi;
+
+/** Слова запроса: нижний регистр, «ё» как «е», короче трёх букв не ищем. */
+export function searchTerms(query: string): string[] {
+  const seen = new Set<string>();
+  const terms: string[] = [];
+  const source = query.toLowerCase().replace(/ё/g, "е");
+  for (const match of source.matchAll(TERM)) {
+    const term = (match[0] ?? "").replace(/ё/g, "е");
+    if (term.length < 3 || seen.has(term)) continue;
+    seen.add(term);
+    terms.push(term);
+  }
+  return terms;
+}
+
+export type SearchPlan = {
+  /** Каждый терм с :*, чтобы «Чкал» находило «Чкалова». */
+  prefix: string;
+  /** Короткие термы ищутся ещё и подстрокой. */
+  likes: string[];
+  /** Первые 4 буквы каждого достаточно длинного слова. Чужой текст их не содержит. */
+  stems: string[];
+};
+
+export function searchPlan(query: string): SearchPlan {
+  const terms = searchTerms(query);
+  return {
+    prefix: terms.map((term) => `${term}:*`).join(" & "),
+    likes: terms.filter((term) => term.length <= 5).map((term) => `%${term}%`),
+    stems: terms.filter((term) => term.length >= 4).map((term) => term.slice(0, 4)),
+  };
+}
+
 export function hasMark(parts: TextPart[]): boolean {
   return parts.some((part) => part.mark && part.text.length > 0);
 }
