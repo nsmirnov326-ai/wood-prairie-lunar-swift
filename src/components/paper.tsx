@@ -560,20 +560,25 @@ function isSection(value: string): value is Section {
   return (SECTIONS as readonly string[]).includes(value);
 }
 
-export function Paper({ pages, initial = "home" }: { pages: PageBundle; initial?: Section }) {
-  const [section, setSection] = useState<Section>(initial);
+export function IssueFrame({
+  pages,
+  archive = false,
+  archiveCurrent = false,
+  query = "",
+  current,
+  homeHash = true,
+  children,
+}: {
+  pages: PageBundle;
+  archive?: boolean;
+  archiveCurrent?: boolean;
+  query?: string;
+  current?: Section;
+  homeHash?: boolean;
+  children: React.ReactNode;
+}) {
   const [big, setBig] = useState(false);
   const [bigReady, setBigReady] = useState(false);
-  useEffect(() => {
-    const read = () => {
-      const hash = location.hash.replace(/^#/, "");
-      setSection(isSection(hash) ? hash : initial);
-      scrollTo(0, 0);
-    };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
-  }, [initial]);
   useEffect(() => {
     try {
       setBig(localStorage.getItem("ks-big") === "1");
@@ -591,11 +596,21 @@ export function Paper({ pages, initial = "home" }: { pages: PageBundle; initial?
       /* крупный шрифт всё равно включён, пока открыта вкладка */
     }
   }, [big, bigReady]);
+  const fontButton = (
+    <button
+      className="aa"
+      type="button"
+      aria-pressed={big}
+      onClick={() => setBig((value) => !value)}
+    >
+      {big ? "Обычный шрифт" : "Крупный шрифт"}
+    </button>
+  );
   return (
     <div>
       <div className="w">
         <div className="q">{pages.banner}</div>
-        <a className="mast" href="#home">
+        <a className="mast" href={homeHash ? "#home" : "/#home"}>
           <svg viewBox="96 62 808 540" aria-hidden="true">
             <path fillRule="evenodd" d={MARK_PATH} />
           </svg>
@@ -608,42 +623,84 @@ export function Paper({ pages, initial = "home" }: { pages: PageBundle; initial?
           <span>
             {pages.issueLabel}, выпуск № {pages.issueNo}
           </span>
-          <button
-            className="aa"
-            type="button"
-            aria-pressed={big}
-            onClick={() => setBig((value) => !value)}
-          >
-            {big ? "Обычный шрифт" : "Крупный шрифт"}
-          </button>
+          {archive ? (
+            <div className="dr-tools">
+              <form className="find" action="/search" method="get" role="search">
+                <label className="find-lb" htmlFor="site-q">
+                  Поиск
+                </label>
+                <input
+                  id="site-q"
+                  className="find-in"
+                  type="search"
+                  name="q"
+                  defaultValue={query}
+                  placeholder="вода, Чкалова"
+                />
+              </form>
+              <a className="arch" href="/archive" aria-current={archiveCurrent ? "page" : undefined}>
+                Архив
+              </a>
+              {fontButton}
+            </div>
+          ) : (
+            fontButton
+          )}
         </div>
         <nav aria-label="Разделы">
           {NAV.map(([key, title, icon]) => (
             <a
               key={key}
-              href={`#${key}`}
-              className={section === key ? "on" : undefined}
-              aria-current={section === key ? "page" : undefined}
+              href={homeHash ? `#${key}` : `/#${key}`}
+              className={current === key ? "on" : undefined}
+              aria-current={current === key ? "page" : undefined}
             >
               <Icon name={icon} />
               {title}
             </a>
           ))}
         </nav>
-        {section === "home" ? <Home pages={pages} /> : null}
-        {section === "news" ? (
-          <div className="pg">
-            <h1>Новости</h1>
-            <Feed items={pages.news} />
-          </div>
-        ) : null}
-        {section === "zhkh" ? <Zhkh pages={pages} /> : null}
-        {section === "transport" ? <Transport pages={pages} /> : null}
-        {section === "afisha" ? <Afisha pages={pages} /> : null}
-        {section === "ads" ? <Ads /> : null}
-        {section === "info" ? <Info /> : null}
+        {children}
       </div>
       <footer className="w ft">Красноармейск Сегодня. {pages.banner}</footer>
     </div>
+  );
+}
+
+export function Paper({
+  pages,
+  initial = "home",
+  archive = false,
+}: {
+  pages: PageBundle;
+  initial?: Section;
+  archive?: boolean;
+}) {
+  const [section, setSection] = useState<Section>(initial);
+  useEffect(() => {
+    const read = () => {
+      const hash = location.hash.replace(/^#/, "");
+      setSection(isSection(hash) ? hash : initial);
+      scrollTo(0, 0);
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, [initial]);
+  return (
+    <IssueFrame pages={pages} archive={archive} current={section}>
+      {section === "home" ? <Home pages={pages} /> : null}
+      {section === "news" ? (
+        <div className="pg">
+          <h1>Новости</h1>
+          <Feed items={pages.news} />
+        </div>
+      ) : null}
+      {section === "zhkh" ? <Zhkh pages={pages} /> : null}
+      {section === "transport" ? <Transport pages={pages} /> : null}
+      {section === "afisha" ? <Afisha pages={pages} /> : null}
+      {section === "ads" ? <Ads /> : null}
+      {section === "info" ? <Info /> : null}
+    </IssueFrame>
   );
 }

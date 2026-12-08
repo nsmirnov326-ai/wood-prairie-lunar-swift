@@ -106,6 +106,51 @@ export type DigestOptions = {
   seen?: SeenStore;
 };
 
+/** Пост, прошедший геокодер, экстракторы и дедуп, ещё до усечения сводки. */
+export type PassedPost = {
+  item: CityItem;
+  outages: Outage[];
+  afisha: AfishaEvent[];
+};
+
+const passedPosts = new WeakMap<CityDigest, PassedPost[]>();
+
+function bareOutage(outage: Outage): Outage {
+  return {
+    type: outage.type,
+    dates: outage.dates,
+    timeFrom: outage.timeFrom,
+    timeTo: outage.timeTo,
+    places: outage.places,
+    title: outage.title,
+  };
+}
+
+function bareEvent(event: AfishaEvent): AfishaEvent {
+  return {
+    title: event.title,
+    date: event.date,
+    time: event.time,
+    place: event.place,
+    age: event.age,
+    price: event.price,
+  };
+}
+
+/**
+ * Все материалы этого обхода, а не только 30 строк на главной.
+ * С дискового кэша WeakMap пуст — тогда берём то, что лежит в самой сводке.
+ */
+export function digestPassed(digest: CityDigest): PassedPost[] {
+  const found = passedPosts.get(digest);
+  if (found) return found;
+  return digest.items.map((item) => ({
+    item,
+    outages: digest.outages.filter((outage) => outage.url === item.url).map(bareOutage),
+    afisha: digest.afisha.filter((event) => event.url === item.url).map(bareEvent),
+  }));
+}
+
 const AD = /реклама|промокод|\berid\b/i;
 const FRESH_MS = 4 * 24 * 60 * 60 * 1000;
 const LIST_MS = 14 * 24 * 60 * 60 * 1000;
@@ -375,7 +420,12 @@ export function buildDigest(
     toCityItem(
       item as ReturnType<typeof preparePost> & { alsoReported: AlsoReported[]; dedup: DedupInfo },
     );
-  const listed = freshItems.map(asItem);
+  const passed: PassedPost[] = freshItems.map((item) => ({
+    item: asItem(item),
+    outages: item.outages,
+    afisha: item.afisha,
+  }));
+  const listed = passed.map((row) => row.item);
   const fresh = (kind: Kind) =>
     listed.find((item) => item.kind === kind && now - Date.parse(item.at) < FRESH_MS);
   const anyOk = sources.some((source) => source.ok);
@@ -410,7 +460,7 @@ export function buildDigest(
       dedup: item.dedup,
     })),
   );
-  return {
+  const digest: CityDigest = {
     updatedAt: new Date(now).toISOString(),
     dropped: deduped.dropped,
     sources,
@@ -425,4 +475,6 @@ export function buildDigest(
     afisha: afisha.slice(0, 30),
     dedupStats: deduped.stats,
   };
+  passedPosts.set(digest, passed);
+  return digest;
 }

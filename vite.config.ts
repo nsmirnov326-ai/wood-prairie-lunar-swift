@@ -51,6 +51,23 @@ function outboundProxyPlugin(): Plugin {
   };
 }
 
+function archiveStorePlugin(): Plugin {
+  return {
+    name: "city-archive-store",
+    apply: "serve",
+    async configureServer(server) {
+      try {
+        const mod = (await server.ssrLoadModule("/src/lib/archive/startup.ts")) as {
+          startArchiveStore?: () => Promise<void>;
+        };
+        await mod.startArchiveStore?.();
+      } catch (error) {
+        console.error("[archive] failed to start", error);
+      }
+    },
+  };
+}
+
 function llmSchedulerPlugin(): Plugin {
   return {
     name: "city-llm-scheduler",
@@ -198,6 +215,7 @@ export default defineConfig(({ command, isPreview }) => ({
   plugins: [
     outboundProxyPlugin(),
     llmSchedulerPlugin(),
+    archiveStorePlugin(),
     pgliteBootstrapPlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),

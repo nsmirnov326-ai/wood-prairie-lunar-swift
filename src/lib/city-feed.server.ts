@@ -11,6 +11,7 @@ import { createDurableLock, type RunLock } from "./llm/lock.ts";
 import { applyLlmEdits } from "./llm/merge.ts";
 import { resultsStore } from "./llm/results.ts";
 import { enrichHtmlArticles } from "./sources/enrich.ts";
+import { persistCityDigest } from "./archive/store.ts";
 import { loadSources } from "./sources/load.server.ts";
 
 export type SourceType = "telegram" | "html";
@@ -193,6 +194,12 @@ async function crawl(now: number): Promise<Loaded> {
     if (picked.digest && picked.origin === "live") {
       remember(picked.digest, now, "live", true);
       runtime().backoffUntil = 0;
+      try {
+        await persistCityDigest(data, now);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "error";
+        console.error(`[archive] запись не удалась: ${message}`);
+      }
       return { digest: picked.digest, origin: "live", raw: data };
     }
     if (picked.digest) {

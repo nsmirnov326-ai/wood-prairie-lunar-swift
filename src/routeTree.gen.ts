@@ -13,10 +13,13 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as AdsRouteImport } from './routes/ads'
 import { Route as AfishaRouteImport } from './routes/afisha'
+import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as DirectoryRouteImport } from './routes/directory'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
+import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
 import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
@@ -41,9 +44,19 @@ const AfishaRoute = AfishaRouteImport.update({
   path: '/afisha',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArchiveRoute = ArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DirectoryRoute = DirectoryRouteImport.update({
   id: '/directory',
   path: '/directory',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TransportRoute = TransportRouteImport.update({
@@ -59,6 +72,11 @@ const ZhkhRoute = ZhkhRouteImport.update({
 const ApiDigestRoute = ApiDigestRouteImport.update({
   id: '/api/digest',
   path: '/api/digest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ArchiveIdRoute = ArchiveIdRouteImport.update({
+  id: '/archive_/$id',
+  path: '/archive/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewsSlugRoute = NewsSlugRouteImport.update({
@@ -82,10 +100,13 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
+  '/archive': typeof ArchiveRoute
   '/directory': typeof DirectoryRoute
+  '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
+  '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -95,10 +116,13 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
+  '/archive': typeof ArchiveRoute
   '/directory': typeof DirectoryRoute
+  '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
+  '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -109,10 +133,13 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
+  '/archive': typeof ArchiveRoute
   '/directory': typeof DirectoryRoute
+  '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
   '/api/digest': typeof ApiDigestRoute
+  '/archive_/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -124,10 +151,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/ads'
     | '/afisha'
+    | '/archive'
     | '/directory'
+    | '/search'
     | '/transport'
     | '/zhkh'
     | '/api/digest'
+    | '/archive/$id'
     | '/news/$slug'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -137,10 +167,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/ads'
     | '/afisha'
+    | '/archive'
     | '/directory'
+    | '/search'
     | '/transport'
     | '/zhkh'
     | '/api/digest'
+    | '/archive/$id'
     | '/news/$slug'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -150,10 +183,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/ads'
     | '/afisha'
+    | '/archive'
     | '/directory'
+    | '/search'
     | '/transport'
     | '/zhkh'
     | '/api/digest'
+    | '/archive_/$id'
     | '/news/$slug'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -164,10 +200,13 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   AdsRoute: typeof AdsRoute
   AfishaRoute: typeof AfishaRoute
+  ArchiveRoute: typeof ArchiveRoute
   DirectoryRoute: typeof DirectoryRoute
+  SearchRoute: typeof SearchRoute
   TransportRoute: typeof TransportRoute
   ZhkhRoute: typeof ZhkhRoute
   ApiDigestRoute: typeof ApiDigestRoute
+  ArchiveIdRoute: typeof ArchiveIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
   ApiLlmRunRoute: typeof ApiLlmRunRoute
   ApiLlmStatusRoute: typeof ApiLlmStatusRoute
@@ -203,11 +242,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AfishaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/archive': {
+      id: '/archive'
+      path: '/archive'
+      fullPath: '/archive'
+      preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/directory': {
       id: '/directory'
       path: '/directory'
       fullPath: '/directory'
       preLoaderRoute: typeof DirectoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/transport': {
@@ -229,6 +282,13 @@ declare module '@tanstack/react-router' {
       path: '/api/digest'
       fullPath: '/api/digest'
       preLoaderRoute: typeof ApiDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/archive_/$id': {
+      id: '/archive_/$id'
+      path: '/archive/$id'
+      fullPath: '/archive/$id'
+      preLoaderRoute: typeof ArchiveIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/news/$slug': {
@@ -260,10 +320,13 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   AdsRoute: AdsRoute,
   AfishaRoute: AfishaRoute,
+  ArchiveRoute: ArchiveRoute,
   DirectoryRoute: DirectoryRoute,
+  SearchRoute: SearchRoute,
   TransportRoute: TransportRoute,
   ZhkhRoute: ZhkhRoute,
   ApiDigestRoute: ApiDigestRoute,
+  ArchiveIdRoute: ArchiveIdRoute,
   NewsSlugRoute: NewsSlugRoute,
   ApiLlmRunRoute: ApiLlmRunRoute,
   ApiLlmStatusRoute: ApiLlmStatusRoute,

@@ -1,0 +1,635 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { digestPassed, type CityDigest, type PassedPost } from "../city-feed.ts";
+import { readEnv } from "../env.server.ts";
+import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
+import {
+  cardsFromRows,
+  rowsFromPosts,
+  type ArchiveCard,
+  type ArchiveInput,
+  type StoredArchiveRow,
+} from "./map.ts";
+import {
+  headlineOptions,
+  parseArchiveQuery,
+  parseSearchQuery,
+  rubricKinds,
+  type ArchiveQuery,
+} from "./query.ts";
+
+const LOCK_A = 7482;
+const LOCK_B = 1;
+const PAGE_SIZE = 20;
+
+const COLUMNS = `
+  id, source, source_title, url, title, lead, body,
+  rewritten_title, rewritten_lead, rubric, published_at,
+  to_char(event_date, 'YYYY-MM-DD') AS event_date,
+  event_time, venue, price, address, image_url,
+  cluster_id, dedup_stage, dedup_score, dedup_borderline,
+  also_reported, outages, afisha, members, fingerprint,
+  first_seen, last_seen
+`;
+
+export type ListResult = {
+  enabled: boolean;
+  unavailable: boolean;
+  items: ArchiveCard[];
+  total: number;
+  page: number;
+  pages: number;
+  months: string[];
+  rubric: string;
+  month: string;
+};
+
+export type SearchResult = {
+  enabled: boolean;
+  unavailable: boolean;
+  query: string;
+  items: ArchiveCard[];
+};
+
+export type ItemResult = {
+  enabled: boolean;
+  unavailable: boolean;
+  item: ArchiveCard | null;
+};
+
+export type MigrateResult = {
+  applied: string[];
+  trgm: boolean;
+};
+
+const emptyList = (query: ArchiveQuery, enabled: boolean, unavailable: boolean): ListResult => ({
+  enabled,
+  unavailable,
+  items: [],
+  total: 0,
+  page: query.page,
+  pages: 1,
+  months: [],
+  rubric: query.rubric,
+  month: query.month,
+});
+
+export function archiveConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean(readEnv("DATABASE_URL", source));
+}
+
+function migrationDir(): string {
+  const fromCwd = join(process.cwd(), "migrations", "archive");
+  if (existsSync(fromCwd)) return fromCwd;
+  const fromHere = join(dirname(fileURLToPath(import.meta.url)), "../../../migrations/archive");
+  return fromHere;
+}
+
+function migrationFiles(): { name: string; sql: string }[] {
+  const dir = migrationDir();
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .map((name) => ({ name, sql: readFileSync(join(dir, name), "utf8") }));
+}
+
+async function readSnapshot(now: number): Promise<LlmSnapshot> {
+  try {
+    return await Promise.resolve(resultsStore().read(now));
+  } catch {
+    return emptySnapshot();
+  }
+}
+
+const UPSERT = `
+INSERT INTO archive_items (
+  id, source, source_title, url, title, lead, body,
+  rewritten_title, rewritten_lead, rubric, published_at,
+  event_date, event_time, venue, price, address, image_url,
+  cluster_id, dedup_stage, dedup_score, dedup_borderline,
+  also_reported, outages, afisha, members, fingerprint,
+  first_seen, last_seen
+) VALUES (
+  $1, $2, $3, $4, $5, $6, $7,
+  $8, $9, $10, $11,
+  $12, $13, $14, $15, $16, $17,
+  $18, $19, $20, $21,
+  $22::jsonb, $23::jsonb, $24::jsonb, $25::jsonb, $26,
+  $27, $28
+)
+ON CONFLICT (id) DO UPDATE SET
+  source = EXCLUDED.source,
+  source_title = EXCLUDED.source_title,
+  url = EXCLUDED.url,
+  title = EXCLUDED.title,
+  lead = EXCLUDED.lead,
+  body = EXCLUDED.body,
+  rewritten_title = COALESCE(EXCLUDED.rewritten_title, archive_items.rewritten_title),
+  rewritten_lead = COALESCE(EXCLUDED.rewritten_lead, archive_items.rewritten_lead),
+  rubric = EXCLUDED.rubric,
+  published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
+  event_date = COALESCE(EXCLUDED.event_date, archive_items.event_date),
+  event_time = COALESCE(EXCLUDED.event_time, archive_items.event_time),
+  venue = COALESCE(EXCLUDED.venue, archive_items.venue),
+  price = COALESCE(EXCLUDED.price, archive_items.price),
+  address = COALESCE(EXCLUDED.address, archive_items.address),
+  image_url = COALESCE(EXCLUDED.image_url, archive_items.image_url),
+  cluster_id = EXCLUDED.cluster_id,
+  dedup_stage = EXCLUDED.dedup_stage,
+  dedup_score = EXCLUDED.dedup_score,
+  dedup_borderline = EXCLUDED.dedup_borderline,
+  also_reported = EXCLUDED.also_reported,
+  outages = CASE WHEN EXCLUDED.outages = '[]'::jsonb THEN archive_items.outages ELSE EXCLUDED.outages END,
+  afisha = CASE WHEN EXCLUDED.afisha = '[]'::jsonb THEN archive_items.afisha ELSE EXCLUDED.afisha END,
+  members = CASE WHEN EXCLUDED.members = '[]'::jsonb THEN archive_items.members ELSE EXCLUDED.members END,
+  fingerprint = EXCLUDED.fingerprint,
+  first_seen = LEAST(archive_items.first_seen, EXCLUDED.first_seen),
+  last_seen = GREATEST(archive_items.last_seen, EXCLUDED.last_seen)
+`;
+
+function valuesOf(row: ArchiveInput): unknown[] {
+  return [
+    row.id,
+    row.source,
+    row.sourceTitle,
+    row.url,
+    row.title,
+    row.lead,
+    row.body,
+    row.rewrittenTitle,
+    row.rewrittenLead,
+    row.rubric,
+    row.publishedAt,
+    row.eventDate,
+    row.eventTime,
+    row.venue,
+    row.price,
+    row.address,
+    row.imageUrl,
+    row.clusterId,
+    row.dedupStage,
+    row.dedupScore,
+    row.dedupBorderline,
+    JSON.stringify(row.alsoReported),
+    JSON.stringify(row.outages),
+    JSON.stringify(row.afisha),
+    JSON.stringify(row.members),
+    row.fingerprint,
+    row.firstSeen,
+    row.lastSeen,
+  ];
+}
+
+export type ArchiveHandle = {
+  url: string;
+  migrate(): Promise<MigrateResult>;
+  version(): Promise<string>;
+  upsertPosts(posts: PassedPost[], now?: number, snapshot?: LlmSnapshot): Promise<number>;
+  upsertDigest(digest: CityDigest, now?: number): Promise<number>;
+  importIfEmpty(digest: CityDigest | null, now?: number): Promise<number>;
+  count(): Promise<number>;
+  list(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<ListResult>;
+  search(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<SearchResult>;
+  get(id: string, now?: number, snapshot?: LlmSnapshot): Promise<ArchiveCard | null>;
+  syncRewrites(snapshot: LlmSnapshot, now?: number): Promise<void>;
+  setTrgm(on: boolean): Promise<void>;
+  dropSchema(): Promise<void>;
+  close(): Promise<void>;
+};
+
+export function createArchiveStore(connectionString: string): ArchiveHandle {
+  const pool = new pg.Pool({
+    connectionString,
+    max: 4,
+    connectionTimeoutMillis: 8_000,
+    statement_timeout: 8_000,
+    query_timeout: 8_000,
+  });
+  pool.on("error", (error: Error) => {
+    console.error(`[archive] pool: ${error.message}`);
+  });
+
+  let ready: Promise<MigrateResult> | null = null;
+  let trgm = false;
+
+  async function migrate(): Promise<MigrateResult> {
+    const client = await pool.connect();
+    const applied: string[] = [];
+    try {
+      await client.query("SELECT pg_advisory_lock($1, $2)", [LOCK_A, LOCK_B]);
+      await client.query(
+        `CREATE TABLE IF NOT EXISTS archive_migrations (
+          name TEXT PRIMARY KEY,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`,
+      );
+      const done = new Set(
+        (await client.query<{ name: string }>("SELECT name FROM archive_migrations")).rows.map(
+          (row) => row.name,
+        ),
+      );
+      for (const file of migrationFiles()) {
+        if (done.has(file.name)) continue;
+        try {
+          await client.query("BEGIN");
+          await client.query(file.sql);
+          await client.query("INSERT INTO archive_migrations (name) VALUES ($1)", [file.name]);
+          await client.query("COMMIT");
+        } catch (error) {
+          try {
+            await client.query("ROLLBACK");
+          } catch {
+            // Соединение уже оборвалось — наружу уходит исходная ошибка.
+          }
+          throw error;
+        }
+        applied.push(file.name);
+      }
+      trgm = await ensureTrgm(client);
+      return { applied, trgm };
+    } finally {
+      try {
+        await client.query("SELECT pg_advisory_unlock($1, $2)", [LOCK_A, LOCK_B]);
+      } catch {
+        // Замок сессии отпустится вместе с соединением.
+      }
+      client.release();
+    }
+  }
+
+  function ensure(): Promise<MigrateResult> {
+    if (!ready) {
+      ready = migrate().catch((error: unknown) => {
+        ready = null;
+        throw error;
+      });
+    }
+    return ready;
+  }
+
+  async function upsertPosts(
+    posts: PassedPost[],
+    now = Date.now(),
+    snapshot?: LlmSnapshot,
+  ): Promise<number> {
+    await ensure();
+    const rows = rowsFromPosts(posts, now, snapshot ?? (await readSnapshot(now)));
+    if (!rows.length) return 0;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const row of rows) await client.query(UPSERT, valuesOf(row));
+      await client.query("COMMIT");
+      return rows.length;
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Как и в миграции: важна первая ошибка.
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async function count(): Promise<number> {
+    await ensure();
+    const result = await pool.query<{ n: number }>("SELECT count(*)::int AS n FROM archive_items");
+    return result.rows[0]?.n ?? 0;
+  }
+
+  async function list(
+    input?: unknown,
+    now = Date.now(),
+    snapshot?: LlmSnapshot,
+  ): Promise<ListResult> {
+    const query = parseArchiveQuery(input);
+    await ensure();
+    const kinds = rubricKinds(query.rubric);
+    const where = `
+      WHERE ($1::text[] IS NULL OR rubric = ANY($1::text[]))
+        AND (
+          $2::text IS NULL
+          OR to_char(published_at AT TIME ZONE 'Europe/Moscow', 'YYYY-MM') = $2
+        )
+    `;
+    const params = [kinds, query.month || null];
+    const totalResult = await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM archive_items ${where}`,
+      params,
+    );
+    const total = totalResult.rows[0]?.n ?? 0;
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const page = Math.min(query.page, pages);
+    const offset = (page - 1) * PAGE_SIZE;
+    const rows = await pool.query<StoredArchiveRow>(
+      `SELECT ${COLUMNS} FROM archive_items ${where}
+       ORDER BY published_at DESC NULLS LAST, id DESC
+       LIMIT ${PAGE_SIZE} OFFSET ${offset}`,
+      params,
+    );
+    const months = await pool.query<{ month: string }>(
+      `SELECT to_char(published_at AT TIME ZONE 'Europe/Moscow', 'YYYY-MM') AS month
+       FROM archive_items
+       WHERE published_at IS NOT NULL
+       GROUP BY 1
+       ORDER BY 1 DESC`,
+    );
+    const shot = snapshot ?? (await readSnapshot(now));
+    return {
+      enabled: true,
+      unavailable: false,
+      items: cardsFromRows(rows.rows, shot, now),
+      total,
+      page,
+      pages,
+      months: months.rows.map((row) => row.month).filter(Boolean),
+      rubric: query.rubric,
+      month: query.month,
+    };
+  }
+
+  async function search(
+    input?: unknown,
+    now = Date.now(),
+    snapshot?: LlmSnapshot,
+  ): Promise<SearchResult> {
+    const query = parseSearchQuery(input);
+    await ensure();
+    if (!query) return { enabled: true, unavailable: false, query, items: [] };
+    const shot = snapshot ?? (await readSnapshot(now));
+    const fts = await pool.query<StoredArchiveRow>(
+      `WITH q AS (SELECT plainto_tsquery('russian', $1) AS tsq)
+       SELECT ${COLUMNS},
+         ts_headline('russian', coalesce(rewritten_title, title), q.tsq, $2) AS title_hl,
+         ts_headline('russian', coalesce(rewritten_lead, lead, ''), q.tsq, $2) AS lead_hl,
+         ts_headline('russian', body, q.tsq, $2) AS body_hl,
+         (
+           ts_rank_cd(search_vector, q.tsq)
+           + 0.2 / (1 + EXTRACT(EPOCH FROM (now() - COALESCE(published_at, first_seen))) / 86400.0)
+         ) AS score
+       FROM archive_items, q
+       WHERE q.tsq::text <> ''
+         AND search_vector @@ q.tsq
+       ORDER BY score DESC, published_at DESC NULLS LAST, id DESC
+       LIMIT 20`,
+      [query, headlineOptions()],
+    );
+    if (fts.rows.length) {
+      return {
+        enabled: true,
+        unavailable: false,
+        query,
+        items: cardsFromRows(fts.rows, shot, now, "fts", query),
+      };
+    }
+    if (!trgm) return { enabled: true, unavailable: false, query, items: [] };
+    const threshold = query.length <= 3 ? 0.55 : 0.34;
+    let fuzzy: { rows: StoredArchiveRow[] };
+    try {
+      fuzzy = await pool.query<StoredArchiveRow>(
+        `SELECT ${COLUMNS},
+           greatest(
+             word_similarity($1, title),
+             word_similarity($1, coalesce(rewritten_title, '')),
+             word_similarity($1, body),
+             word_similarity($1, coalesce(address, '')),
+             word_similarity($1, coalesce(venue, ''))
+           ) AS sim
+         FROM archive_items
+         WHERE word_similarity($1, title) > $2
+            OR word_similarity($1, coalesce(rewritten_title, '')) > $2
+            OR word_similarity($1, body) > $2
+            OR word_similarity($1, coalesce(address, '')) > $2
+            OR word_similarity($1, coalesce(venue, '')) > $2
+         ORDER BY sim DESC, published_at DESC NULLS LAST, id DESC
+         LIMIT 20`,
+        [query, threshold],
+      );
+    } catch {
+      trgm = false;
+      return { enabled: true, unavailable: false, query, items: [] };
+    }
+    return {
+      enabled: true,
+      unavailable: false,
+      query,
+      items: cardsFromRows(fuzzy.rows, shot, now, "trigram", query),
+    };
+  }
+
+  async function get(
+    id: string,
+    now = Date.now(),
+    snapshot?: LlmSnapshot,
+  ): Promise<ArchiveCard | null> {
+    await ensure();
+    const result = await pool.query<StoredArchiveRow>(
+      `SELECT ${COLUMNS} FROM archive_items WHERE id = $1`,
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    const shot = snapshot ?? (await readSnapshot(now));
+    return cardsFromRows([row], shot, now)[0] ?? null;
+  }
+
+  async function syncRewrites(snapshot: LlmSnapshot): Promise<void> {
+    await ensure();
+    const entries = Object.values(snapshot.items).filter(
+      (item): item is StoredItem =>
+        item.fallback === "ok" && Boolean(item.headline?.trim() || item.lead?.trim()),
+    );
+    if (!entries.length) return;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const item of entries) {
+        await client.query(
+          `UPDATE archive_items
+           SET rewritten_title = NULLIF($2, ''),
+               rewritten_lead = NULLIF($3, '')
+           WHERE id = $1`,
+          [item.id, item.headline?.trim() ?? "", item.lead?.trim() ?? ""],
+        );
+      }
+      await client.query("COMMIT");
+    } catch (error) {
+      try {
+        await client.query("ROLLBACK");
+      } catch {
+        // Редактура уже сохранена в Redis. Архив догонит на следующем обходе.
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  return {
+    url: connectionString,
+    migrate,
+    async version() {
+      const result = await pool.query<{ version: string }>("SELECT version()");
+      return result.rows[0]?.version ?? "";
+    },
+    upsertPosts,
+    async upsertDigest(digest, now = Date.now()) {
+      return upsertPosts(digestPassed(digest), now);
+    },
+    async importIfEmpty(digest, now = Date.now()) {
+      if (!digest) return 0;
+      if ((await count()) > 0) return 0;
+      return upsertPosts(digestPassed(digest), now);
+    },
+    count,
+    list,
+    search,
+    get,
+    async syncRewrites(snapshot) {
+      await syncRewrites(snapshot);
+    },
+    async setTrgm(on: boolean) {
+      await ensure();
+      trgm = on;
+      await pool.query(
+        `INSERT INTO archive_meta (key, value) VALUES ('trgm', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [on ? "on" : "off"],
+      );
+    },
+    async dropSchema() {
+      ready = null;
+      trgm = false;
+      await pool.query("DROP TABLE IF EXISTS archive_items, archive_migrations, archive_meta CASCADE");
+    },
+    async close() {
+      await pool.end();
+    },
+  };
+}
+
+async function ensureTrgm(client: pg.PoolClient): Promise<boolean> {
+  await client.query(
+    `CREATE TABLE IF NOT EXISTS archive_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )`,
+  );
+  const remember = async (on: boolean) => {
+    await client.query(
+      `INSERT INTO archive_meta (key, value) VALUES ('trgm', $1)
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+      [on ? "on" : "off"],
+    );
+  };
+  try {
+    await client.query("CREATE EXTENSION IF NOT EXISTS pg_trgm");
+  } catch {
+    try {
+      await remember(false);
+    } catch {
+      // Мета-таблица появится со следующей попыткой.
+    }
+    return false;
+  }
+  for (const sql of [
+    `CREATE INDEX IF NOT EXISTS archive_items_trgm_title
+     ON archive_items USING GIN (title gin_trgm_ops)`,
+    `CREATE INDEX IF NOT EXISTS archive_items_trgm_body
+     ON archive_items USING GIN (body gin_trgm_ops)`,
+    `CREATE INDEX IF NOT EXISTS archive_items_trgm_address
+     ON archive_items USING GIN (address gin_trgm_ops)`,
+  ]) {
+    try {
+      await client.query(sql);
+    } catch {
+      // Индекс необязателен: поиск по триграммам работает и без него.
+    }
+  }
+  try {
+    await remember(true);
+  } catch {
+    // Флаг только для людей. Поиск смотрит на результат CREATE EXTENSION.
+  }
+  return true;
+}
+
+let shared: ArchiveHandle | null = null;
+let sharedUrl: string | undefined;
+
+export function sharedStore(): ArchiveHandle | null {
+  const url = readEnv("DATABASE_URL");
+  if (!url) return null;
+  if (shared && sharedUrl === url) return shared;
+  shared = createArchiveStore(url);
+  sharedUrl = url;
+  return shared;
+}
+
+export async function persistCityDigest(digest: CityDigest, now = Date.now()): Promise<number> {
+  const store = sharedStore();
+  if (!store) return 0;
+  try {
+    return await store.upsertDigest(digest, now);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "error";
+    console.error(`[archive] запись не удалась: ${message}`);
+    return 0;
+  }
+}
+
+export async function syncStoredRewrites(snapshot: LlmSnapshot, now = Date.now()): Promise<void> {
+  const store = sharedStore();
+  if (!store) return;
+  try {
+    await store.syncRewrites(snapshot, now);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "error";
+    console.error(`[archive] правки не записались: ${message}`);
+  }
+}
+
+function archiveError(error: unknown): string {
+  return error instanceof Error ? error.message : "error";
+}
+
+export async function listArchive(input?: unknown): Promise<ListResult> {
+  const query = parseArchiveQuery(input);
+  const store = sharedStore();
+  if (!store) return emptyList(query, false, false);
+  try {
+    return await store.list(input);
+  } catch (error) {
+    console.error(`[archive] список: ${archiveError(error)}`);
+    return emptyList(query, true, true);
+  }
+}
+
+export async function searchArchive(input?: unknown): Promise<SearchResult> {
+  const query = parseSearchQuery(input);
+  const store = sharedStore();
+  if (!store) return { enabled: false, unavailable: false, query, items: [] };
+  try {
+    return await store.search(input);
+  } catch (error) {
+    console.error(`[archive] поиск: ${archiveError(error)}`);
+    return { enabled: true, unavailable: true, query, items: [] };
+  }
+}
+
+export async function readArchiveItem(id: string): Promise<ItemResult> {
+  const store = sharedStore();
+  if (!store) return { enabled: false, unavailable: false, item: null };
+  try {
+    const item = await store.get(id);
+    return { enabled: true, unavailable: false, item };
+  } catch (error) {
+    console.error(`[archive] материал: ${archiveError(error)}`);
+    return { enabled: true, unavailable: true, item: null };
+  }
+}

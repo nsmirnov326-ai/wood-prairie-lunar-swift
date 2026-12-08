@@ -14,6 +14,7 @@ import {
   type ResultsStore,
   type StoredItem,
 } from "./results.ts";
+import { syncStoredRewrites } from "../archive/store.ts";
 import type { ParsedBatch } from "./schema.ts";
 
 export type CycleSkip = "disabled" | "budget" | "idle" | "locked" | null;
@@ -254,6 +255,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
 
   const hidden = storeAccepted(batch, accepted, snapshot, now);
   await Promise.resolve(deps.results.write(snapshot));
+  await syncStoredRewrites(snapshot, deps.now);
   return finish({
     requested: true,
     sent: batch.length,
