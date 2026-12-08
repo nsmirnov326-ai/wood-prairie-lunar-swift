@@ -122,7 +122,7 @@ test("the archive keeps posts the live list already dropped and pages them by da
       {
         source: "kraftyou",
         title: "Красноармейский Крафт",
-        cityOnly: false,
+        scope: "city",
         posts: Array.from({ length: 35 }, (_, index) => ({
           id: `kraftyou/${index}`,
           at: new Date(now - index * 3_600_000).toISOString(),
