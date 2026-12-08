@@ -9,8 +9,9 @@
  * The read is non-recursive, so the opt-in auth schema under migrations/auth/
  * is not applied to an app that never asked for sign-in.
  *
- * No DATABASE_URL (local / preview builds) -> skip; the PGLite fallback applies
- * the same files at startup instead (see src/lib/db.ts).
+ * No DATABASE_URL (RelaxDev injects the build stub, local preview) -> exit 0
+ * without opening a connection. The city archive is not applied here: its SQL
+ * is bundled in the server and runs at startup under an advisory lock.
  */
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";

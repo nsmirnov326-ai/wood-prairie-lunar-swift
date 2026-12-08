@@ -1,6 +1,3 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { digestPassed, type CityDigest, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
@@ -12,6 +9,7 @@ import {
   type ArchiveInput,
   type StoredArchiveRow,
 } from "./map.ts";
+import { archiveMigrationFiles } from "./migrations.ts";
 import {
   headlineOptions,
   parseArchiveQuery,
@@ -78,22 +76,6 @@ const emptyList = (query: ArchiveQuery, enabled: boolean, unavailable: boolean):
 
 export function archiveConfigured(source: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(readEnv("DATABASE_URL", source));
-}
-
-function migrationDir(): string {
-  const fromCwd = join(process.cwd(), "migrations", "archive");
-  if (existsSync(fromCwd)) return fromCwd;
-  const fromHere = join(dirname(fileURLToPath(import.meta.url)), "../../../migrations/archive");
-  return fromHere;
-}
-
-function migrationFiles(): { name: string; sql: string }[] {
-  const dir = migrationDir();
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((name) => name.endsWith(".sql"))
-    .sort()
-    .map((name) => ({ name, sql: readFileSync(join(dir, name), "utf8") }));
 }
 
 async function readSnapshot(now: number): Promise<LlmSnapshot> {
@@ -216,6 +198,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
   let trgm = false;
 
   async function migrate(): Promise<MigrateResult> {
+    const files = archiveMigrationFiles();
     const client = await pool.connect();
     const applied: string[] = [];
     try {
@@ -231,7 +214,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
           (row) => row.name,
         ),
       );
-      for (const file of migrationFiles()) {
+      for (const file of files) {
         if (done.has(file.name)) continue;
         try {
           await client.query("BEGIN");
