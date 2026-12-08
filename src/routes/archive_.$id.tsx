@@ -1,0 +1,127 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { IssueFrame } from "@/components/paper";
+import { loadArchiveItem } from "@/lib/archive/pages";
+import { loadCityPages } from "@/lib/city-pages";
+import css from "../vypusk.css?raw";
+
+export const Route = createFileRoute("/archive_/$id")({
+  loader: async ({ params }) => {
+    const [pages, data] = await Promise.all([
+      loadCityPages(),
+      loadArchiveItem({ data: { id: params.id } }),
+    ]);
+    return { pages, data };
+  },
+  component: ArchiveItemPage,
+});
+
+function eventLabel(date: string, time: string | null): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  const day = match
+    ? new Intl.DateTimeFormat("ru-RU", {
+        timeZone: "UTC",
+        day: "numeric",
+        month: "long",
+      }).format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))))
+    : date;
+  return [day, time].filter(Boolean).join(", ");
+}
+
+function ArchiveItemPage() {
+  const { pages, data } = Route.useLoaderData();
+  const item = data.item;
+  const paragraphs = item?.text.split(/\n{2,}/).map((part) => part.trim()).filter(Boolean) ?? [];
+  return (
+    <>
+      <style>{css}</style>
+      <IssueFrame pages={pages} archive={data.enabled} archiveCurrent>
+        <article className="pg story">
+          <a className="back" href="/archive">
+            Архив
+          </a>
+          {!data.enabled ? (
+            <>
+              <h1>Архив не подключён</h1>
+              <p className="lead">Лента на главной работает как раньше.</p>
+            </>
+          ) : data.unavailable ? (
+            <>
+              <h1>Архив сейчас не открывается</h1>
+              <p className="lead">Лента на главной работает как раньше.</p>
+            </>
+          ) : !item ? (
+            <>
+              <h1>Материал не найден</h1>
+              <p className="lead">Этого сообщения в архиве нет.</p>
+            </>
+          ) : (
+            <>
+              <p className="rub">
+                {item.kicker}
+                {item.when ? `, ${item.when}` : ""}
+                {item.sourceTitle ? ` · ${item.sourceTitle}` : ""}
+              </p>
+              <h1>{item.title}</h1>
+              {item.lead ? <p className="lead">{item.lead}</p> : null}
+              {item.image ? (
+                <img
+                  src={item.image}
+                  alt=""
+                  style={{
+                    display: "block",
+                    width: "100%",
+                    maxHeight: 420,
+                    objectFit: "cover",
+                    border: "2px solid var(--i)",
+                    margin: "0 0 16px",
+                  }}
+                />
+              ) : null}
+              <div className="body">
+                {paragraphs.map((paragraph) => (
+                  <p key={paragraph.slice(0, 80)}>{paragraph}</p>
+                ))}
+              </div>
+              {item.address || item.venue || item.price || item.eventDate ? (
+                <div className="box">
+                  {item.eventDate ? (
+                    <p>
+                      <b>Дата: </b>
+                      {eventLabel(item.eventDate, item.eventTime)}
+                    </p>
+                  ) : null}
+                  {item.venue ? (
+                    <p>
+                      <b>Площадка: </b>
+                      {item.venue}
+                    </p>
+                  ) : null}
+                  {item.address ? (
+                    <p>
+                      <b>Адрес: </b>
+                      {item.address}
+                    </p>
+                  ) : null}
+                  {item.price ? (
+                    <p>
+                      <b>Цена: </b>
+                      {item.price}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {item.also ? <p className="mt">{item.also}</p> : null}
+              {item.sourceUrl ? (
+                <p>
+                  <a className="btn" href={item.sourceUrl} target="_blank" rel="noreferrer">
+                    Источник
+                  </a>
+                </p>
+              ) : null}
+            </>
+          )}
+        </article>
+      </IssueFrame>
+    </>
+  );
+}
