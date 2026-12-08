@@ -49,8 +49,8 @@ function EventCard({ event }: { event: EventView }) {
       {event.href ? (
         <a
           href={event.href}
-          target="_blank"
-          rel="noreferrer"
+          target={event.external ? "_blank" : undefined}
+          rel={event.external ? "noreferrer" : undefined}
           className="block"
           style={{ color: "inherit", textDecoration: "none" }}
         >

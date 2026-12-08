@@ -34,6 +34,8 @@ export type ArchiveCard = {
   sourceUrl: string;
   image: string | null;
   also: string;
+  /** true — text это полный пересказ, lead можно показать над ним. */
+  rewritten: boolean;
   address: string | null;
   venue: string | null;
   price: string | null;
@@ -53,6 +55,7 @@ export type ArchiveInput = {
   body: string;
   rewrittenTitle: string | null;
   rewrittenLead: string | null;
+  rewrittenBody: string | null;
   rubric: string;
   publishedAt: string | null;
   eventDate: string | null;
@@ -198,6 +201,7 @@ export function rowsFromPosts(
       body: item.text,
       rewrittenTitle: next && next.title !== item.title ? next.title : null,
       rewrittenLead: next && next.lead !== item.lead ? next.lead : null,
+      rewrittenBody: next?.rewrite?.trim() || null,
       rubric: next?.kind ?? item.kind,
       publishedAt: isoOrNull(item.at),
       eventDate: facts.eventDate,
@@ -232,6 +236,7 @@ export type StoredArchiveRow = {
   body: string;
   rewritten_title: string | null;
   rewritten_lead: string | null;
+  rewritten_body: string | null;
   rubric: string;
   published_at: Date | string | null;
   event_date: string | null;
@@ -305,6 +310,40 @@ export function rowToCityItem(row: StoredArchiveRow): CityItem {
   return item;
 }
 
+export function rowFromCityItem(item: CityItem): StoredArchiveRow {
+  return {
+    id: item.id,
+    source: item.source,
+    source_title: item.sourceTitle,
+    url: item.url,
+    title: item.title,
+    lead: item.lead,
+    body: item.text,
+    rewritten_title: null,
+    rewritten_lead: null,
+    rewritten_body: item.rewrite?.trim() || null,
+    rubric: item.kind,
+    published_at: item.at,
+    event_date: null,
+    event_time: null,
+    venue: null,
+    price: null,
+    address: null,
+    image_url: item.image ?? null,
+    cluster_id: item.dedup.clusterId,
+    dedup_stage: item.dedup.stage,
+    dedup_score: item.dedup.score,
+    dedup_borderline: item.dedup.borderline,
+    also_reported: item.alsoReported,
+    outages: [],
+    afisha: [],
+    members: item.members ?? [],
+    fingerprint: item.fingerprint,
+    first_seen: item.at,
+    last_seen: item.at,
+  };
+}
+
 export type HighlightMode = "fts" | "trigram" | "none";
 
 export function cardsFromRows(
@@ -328,6 +367,11 @@ export function cardsFromRows(
     const row = rowById.get(item.id) ?? rows.find((candidate) => candidate.url === item.url);
     const look = LOOK[item.kind] ?? LOOK[row?.rubric ?? ""] ?? LOOK.news;
     const at = stamp(row?.published_at) ?? isoOrNull(item.at);
+    const stored = snapshot.items[item.id];
+    const fromColumn =
+      !stored && row?.rewritten_body?.trim() ? row.rewritten_body.trim() : "";
+    const rewrite = item.rewrite?.trim() || fromColumn;
+    const rewritten = Boolean(rewrite);
     const titleParts = highlightField(row?.title_hl, item.title, query, mode);
     const leadSource = item.lead || row?.lead || "";
     const leadParts = highlightField(row?.lead_hl, leadSource, query, mode);
@@ -339,13 +383,14 @@ export function cardsFromRows(
           : [];
     cards.push({
       id: item.id,
-      href: row ? archiveHref(item.id) : item.url,
+      href: archiveHref(item.id),
       title: item.title,
       titleParts: hasMark(titleParts) ? titleParts : [{ text: item.title, mark: false }],
       lead: leadSource,
       leadParts: hasMark(leadParts) ? leadParts : [{ text: leadSource, mark: false }],
       snippetParts: hasMark(snippetParts) ? snippetParts : [],
-      text: item.text,
+      text: rewritten ? rewrite : item.text,
+      rewritten,
       kicker: look.kicker,
       section: look.section,
       color: look.color,

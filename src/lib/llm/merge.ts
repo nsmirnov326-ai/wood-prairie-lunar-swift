@@ -54,22 +54,36 @@ function keepRewrite(
   return clamped;
 }
 
+function sourceGrew(item: CityItem, stored: StoredItem): boolean {
+  const known = stored.sourceChars ?? 0;
+  return known > 0 && item.text.length - known > 400 && item.text.length > known * 1.35;
+}
+
 /**
  * Старая запись (другая версия охраны) сверяется с сырым текстом ещё раз.
  * Проваленный заголовок, лид или рубрика не подставляются: на странице остаётся оригинал.
- * Сама запись в хранилище живёт, повторный запрос к модели не нужен.
+ * Полного текста у старой версии нет — пока модель не перепишет его заново, страница
+ * показывает исходник. Запрос к модели ставит проход редактуры, не это чтение.
  */
 function applyStored(item: CityItem, stored: StoredItem | undefined, now: number): CityItem {
   if (!stored || stored.fallback === "invalid") return item;
   const stale = (stored.guardVersion ?? 0) !== GUARD_VERSION;
   let headline = stored.fallback === "invented" ? null : stored.headline;
   let lead = stored.fallback === "invented" ? null : stored.lead;
+  let body = stored.fallback === "invented" || stale || sourceGrew(item, stored) ? null : stored.body;
   let category = stored.category;
   if (stale && stored.fallback !== "invented" && (headline || lead)) {
     if (rewriteInventsFacts(item.text, `${headline ?? ""}\n${lead ?? ""}`)) {
       headline = null;
       lead = null;
     }
+  }
+  if (body && (rewriteCutsOff(item.text, body) || rewriteInventsFacts(item.text, body))) {
+    if (rewriteInventsFacts(item.text, `${headline ?? ""}\n${lead ?? ""}\n${body}`)) {
+      headline = null;
+      lead = null;
+    }
+    body = null;
   }
   if (stale && category && !categoryChangeAllowed(item.kind, category, item.text, item.at, now)) {
     category = null;
@@ -79,6 +93,7 @@ function applyStored(item: CityItem, stored: StoredItem | undefined, now: number
   const shownLead = keepRewrite(item.text, lead, clampLead, stale);
   if (title) next.title = title;
   if (shownLead) next.lead = shownLead;
+  if (body?.trim()) next.rewrite = body.trim();
   if (category) next.kind = kindFromCategory(category, item.kind);
   return next;
 }

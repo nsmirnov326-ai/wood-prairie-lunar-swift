@@ -57,9 +57,8 @@ test("migrations apply once and a second copy waits instead of double-applying",
   const other = createArchiveStore(URL);
   try {
     const [first, second] = await Promise.all([store.migrate(), other.migrate()]);
-    const names = new Set([...first.applied, ...second.applied]);
-    assert.equal(names.size, 1);
-    assert.equal([...names][0], "0001_archive.sql");
+    const names = [...new Set([...first.applied, ...second.applied])].sort();
+    assert.deepEqual(names, ["0001_archive.sql", "0002_rewritten_body.sql"]);
     assert.equal(first.trgm || second.trgm, true);
     const again = await store.migrate();
     assert.deepEqual(again.applied, []);
@@ -137,6 +136,7 @@ test("the archive keeps posts the live list already dropped and pages them by da
     now,
   );
   assert.equal(digest.items.length, 30);
+  assert.equal(digest.catalog?.length, 35);
   const saved = await store.upsertDigest(digest, now);
   assert.equal(saved, 35);
   assert.equal(await store.count(), 35);
@@ -281,6 +281,8 @@ test("a renovation stored as a power outage is news, like the live feed", async 
         reason: null,
         fallback: "ok",
         guardVersion: GUARD_VERSION,
+        body: null,
+        sourceChars: 0,
       },
     },
     clusters: {},

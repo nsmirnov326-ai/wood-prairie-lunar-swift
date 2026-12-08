@@ -5,6 +5,7 @@ export type ParsedItem = {
   id: string;
   headline: string;
   lead: string;
+  body: string;
   category: LlmCategory;
   verdict: "publish" | "hide";
   reason: HideReason | null;
@@ -59,6 +60,7 @@ const ItemSchema = z.object({
   id: z.string().min(1),
   headline: z.string(),
   lead: z.string(),
+  body: z.string(),
   category: z.enum(CATEGORIES),
   verdict: z.enum(["publish", "hide"]),
   reason: z.enum(HIDE_REASONS).nullable(),
@@ -93,6 +95,7 @@ function parseItem(value: unknown): { item: ParsedItem } | { id: string | null }
     id,
     headline: typeof record.headline === "string" ? record.headline : "",
     lead: typeof record.lead === "string" ? record.lead : "",
+    body: typeof record.body === "string" ? record.body : "",
     category,
     verdict,
     reason: verdict === "publish" ? null : reason,

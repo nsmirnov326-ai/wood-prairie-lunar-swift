@@ -60,6 +60,8 @@ export type CityItem = RawPost & {
   alsoReported: AlsoReported[];
   dedup: DedupInfo;
   members?: CityMember[];
+  /** Полный пересказ. Пусто — на странице остаётся исходный текст. */
+  rewrite?: string | null;
 };
 
 export type SlotView = {
@@ -95,6 +97,8 @@ export type CityDigest = {
   dropped: number;
   sources: { id: string; title: string; ok: boolean; note?: string }[];
   items: CityItem[];
+  /** Все свежие материалы окна ленты. `items` — только 30 строк главной. */
+  catalog?: CityItem[];
   slots: { water: SlotView; power: SlotView; road: SlotView };
   events: { title: string; when: string; url: string }[];
   outages: DigestOutage[];
@@ -144,7 +148,8 @@ function bareEvent(event: AfishaEvent): AfishaEvent {
 export function digestPassed(digest: CityDigest): PassedPost[] {
   const found = passedPosts.get(digest);
   if (found) return found;
-  return digest.items.map((item) => ({
+  const items = digest.catalog?.length ? digest.catalog : digest.items;
+  return items.map((item) => ({
     item,
     outages: digest.outages.filter((outage) => outage.url === item.url).map(bareOutage),
     afisha: digest.afisha.filter((event) => event.url === item.url).map(bareEvent),
@@ -465,6 +470,7 @@ export function buildDigest(
     dropped: deduped.dropped,
     sources,
     items: listed.slice(0, 30),
+    catalog: listed,
     slots: {
       water: slotLine(fresh("water"), anyOk, "Свежих сообщений о воде нет"),
       power: slotLine(fresh("power"), anyOk, "Свежих сообщений о свете нет"),

@@ -26,5 +26,20 @@ export const loadArchiveItem = createServerFn({ method: "GET" })
   })
   .handler(async ({ data }) => {
     const { readArchiveItem } = await import("./store.ts");
-    return readArchiveItem(data.id);
+    const { articleFromCache, expandArchiveCard } = await import("./live.ts");
+    const found = await readArchiveItem(data.id);
+    if (found.item) {
+      try {
+        return { ...found, item: await expandArchiveCard(found.item) };
+      } catch {
+        return found;
+      }
+    }
+    try {
+      const live = await articleFromCache(data.id);
+      if (live) return { enabled: true, unavailable: false, item: live };
+    } catch {
+      // Кэш ленты необязателен: ниже остаётся ответ архива.
+    }
+    return found;
   });

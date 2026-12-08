@@ -39,30 +39,14 @@ function ArchiveItemPage() {
           <a className="back" href="/archive">
             Архив
           </a>
-          {!data.enabled ? (
-            <>
-              <h1>Архив не подключён</h1>
-              <p className="lead">Лента на главной работает как раньше.</p>
-            </>
-          ) : data.unavailable ? (
-            <>
-              <h1>Архив сейчас не открывается</h1>
-              <p className="lead">Лента на главной работает как раньше.</p>
-            </>
-          ) : !item ? (
-            <>
-              <h1>Материал не найден</h1>
-              <p className="lead">Этого сообщения в архиве нет.</p>
-            </>
-          ) : (
+          {item ? (
             <>
               <p className="rub">
                 {item.kicker}
                 {item.when ? `, ${item.when}` : ""}
-                {item.sourceTitle ? ` · ${item.sourceTitle}` : ""}
               </p>
               <h1>{item.title}</h1>
-              {item.lead ? <p className="lead">{item.lead}</p> : null}
+              {item.rewritten && item.lead ? <p className="lead">{item.lead}</p> : null}
               {item.image ? (
                 <img
                   src={item.image}
@@ -112,12 +96,27 @@ function ArchiveItemPage() {
               ) : null}
               {item.also ? <p className="mt">{item.also}</p> : null}
               {item.sourceUrl ? (
-                <p>
-                  <a className="btn" href={item.sourceUrl} target="_blank" rel="noreferrer">
-                    Источник
+                <p className="mt">
+                  <a href={item.sourceUrl} target="_blank" rel="noreferrer">
+                    Источник: {item.sourceTitle || "оригинал"}
                   </a>
                 </p>
               ) : null}
+            </>
+          ) : !data.enabled ? (
+            <>
+              <h1>Архив не подключён</h1>
+              <p className="lead">Лента на главной работает как раньше.</p>
+            </>
+          ) : data.unavailable ? (
+            <>
+              <h1>Архив сейчас не открывается</h1>
+              <p className="lead">Лента на главной работает как раньше.</p>
+            </>
+          ) : (
+            <>
+              <h1>Материал не найден</h1>
+              <p className="lead">Этого сообщения в архиве нет.</p>
             </>
           )}
         </article>

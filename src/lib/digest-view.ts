@@ -1,3 +1,4 @@
+import { archiveHref } from "./archive/query.ts";
 import type { CityDigest, CityItem, DigestAfisha, DigestOutage } from "./city-feed.ts";
 import { ARTICLES, EVENTS, OUTAGES, type SectionId } from "./content.ts";
 import { formatTicketPrice } from "./extract/price.ts";
@@ -283,6 +284,25 @@ function noteOf(heading: string, title: string): string | null {
   return flat;
 }
 
+function storyLinks(digest: CityDigest): Map<string, string> {
+  const links = new Map<string, string>();
+  for (const item of [...(digest.catalog ?? []), ...digest.items]) {
+    if (item.url && item.id && !links.has(item.url)) links.set(item.url, item.id);
+  }
+  return links;
+}
+
+function storyHref(url: string, links: Map<string, string>): string | null {
+  const id = url ? links.get(url) : undefined;
+  return id ? archiveHref(id) : null;
+}
+
+function slotHref(slot: SlotLine, links: Map<string, string>): SlotLine {
+  if (!slot.url) return slot;
+  const href = storyHref(slot.url, links);
+  return href ? { ...slot, url: href } : { ...slot, url: undefined };
+}
+
 function mapNews(item: CityItem): NewsView {
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.news;
   return {
@@ -297,8 +317,8 @@ function mapNews(item: CityItem): NewsView {
     icon: style.icon,
     color: style.color,
     sourceTitle: item.sourceTitle,
-    href: item.url || null,
-    external: Boolean(item.url),
+    href: archiveHref(item.id),
+    external: false,
     image: sourceImage(item.image),
     also: alsoLine(item.sourceTitle, item.alsoReported),
   };
@@ -310,6 +330,7 @@ function mapOutage(
   imageByUrl: Map<string, string | null>,
   titleByUrl: Map<string, string>,
   titleBySource: Map<string, string>,
+  links: Map<string, string>,
 ): { view: OutageView; rank: number; key: string } | "drop" {
   if (!ZHKH_TYPES.has(outage.type)) return "drop";
   const sourceTitle =
@@ -352,8 +373,8 @@ function mapOutage(
       when,
       time,
       note: noteOf(outage.title, look.title),
-      href: outage.url || null,
-      external: Boolean(outage.url),
+      href: storyHref(outage.url, links),
+      external: false,
       sourceTitle,
       also: alsoLine(sourceTitle, outage.alsoReported),
       image: imageByUrl.get(outage.url) ?? null,
@@ -369,6 +390,7 @@ function mapEvent(
   imageByUrl: Map<string, string | null>,
   titleByUrl: Map<string, string>,
   titleBySource: Map<string, string>,
+  links: Map<string, string>,
 ): EventView | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(event.date)) return null;
   const time = validHm(event.time);
@@ -389,8 +411,8 @@ function mapEvent(
     place: event.place?.trim() || null,
     price: formatTicketPrice(event.price),
     age: event.age?.trim() || null,
-    href: event.url || null,
-    external: Boolean(event.url),
+    href: storyHref(event.url, links),
+    external: false,
     sourceTitle,
     also: alsoLine(sourceTitle, event.alsoReported),
     image: imageByUrl.get(event.url) ?? null,
@@ -418,8 +440,10 @@ export function presentDigest(
   origin: Exclude<PageOrigin, "static"> = "live",
 ): PageBundle {
   const nowKey = moscowStamp(now);
-  const imageByUrl = new Map(digest.items.map((item) => [item.url, sourceImage(item.image)]));
-  const titleByUrl = new Map(digest.items.map((item) => [item.url, item.sourceTitle]));
+  const stories = [...(digest.catalog ?? []), ...digest.items];
+  const links = storyLinks(digest);
+  const imageByUrl = new Map(stories.map((item) => [item.url, sourceImage(item.image)]));
+  const titleByUrl = new Map(stories.map((item) => [item.url, item.sourceTitle]));
   const titleBySource = new Map(digest.sources.map((source) => [source.id, source.title]));
   const news = digest.items.map(mapNews).sort((a, b) => {
     const at = Date.parse(a.at);
@@ -429,7 +453,7 @@ export function presentDigest(
     return bs - as || a.id.localeCompare(b.id);
   });
   const ranked = digest.outages
-    .map((outage) => mapOutage(outage, nowKey, imageByUrl, titleByUrl, titleBySource))
+    .map((outage) => mapOutage(outage, nowKey, imageByUrl, titleByUrl, titleBySource, links))
     .filter((row): row is Exclude<typeof row, "drop"> => row !== "drop")
     .sort(
       (a, b) => a.rank - b.rank || a.key.localeCompare(b.key) || a.view.id.localeCompare(b.view.id),
@@ -443,7 +467,7 @@ export function presentDigest(
   }
   const events = dedupeEvents(
     digest.afisha
-      .map((event) => mapEvent(event, nowKey, imageByUrl, titleByUrl, titleBySource))
+      .map((event) => mapEvent(event, nowKey, imageByUrl, titleByUrl, titleBySource, links))
       .filter((event): event is EventView => event !== null)
       .sort((a, b) => a.sort.localeCompare(b.sort) || a.id.localeCompare(b.id)),
   );
@@ -455,7 +479,11 @@ export function presentDigest(
     banner: bannerOf(origin, digest.dropped),
     ...issue,
     news,
-    slots: digest.slots,
+    slots: {
+      water: slotHref(digest.slots.water, links),
+      power: slotHref(digest.slots.power, links),
+      road: slotHref(digest.slots.road, links),
+    },
     outages,
     notices: news.filter((item) => item.section === "zhkh"),
     events,

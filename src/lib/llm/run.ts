@@ -53,27 +53,77 @@ function timeOf(item: CityItem): number {
   return Number.isNaN(value) ? 0 : value;
 }
 
-/** Старые новости раньше новых. В один запрос помещается batchSize и лимит символов. */
+/** Выше мягкого лимита запрос всё ещё один, но только чтобы уложиться в суточный бюджет. */
+export const HARD_INPUT_CHARS = 28_000;
+
+/** Сколько материалов обязан увезти один запрос, чтобы очередь влезла в остаток бюджета. */
+export function minBatchCount(pending: number, budgetLeft: number): number {
+  if (pending <= 0 || budgetLeft <= 0) return 1;
+  return Math.max(1, Math.ceil(pending / budgetLeft));
+}
+
+/**
+ * Новые новости раньше старых. В один запрос помещается batchSize и лимит символов.
+ * Если иначе 50 запросов не покроют очередь, в тот же запрос кладётся ещё текст,
+ * пока он не упрётся в жёсткий потолок.
+ */
 export function selectBatch(
   items: readonly CityItem[],
   size: number,
   maxChars: number,
+  minCount = 1,
 ): CityItem[] {
-  const sorted = [...items].sort((a, b) => timeOf(a) - timeOf(b) || a.id.localeCompare(b.id));
+  const hard = Math.max(maxChars, HARD_INPUT_CHARS);
+  const room = Math.min(12, Math.max(size, minCount));
+  const sorted = [...items].sort((a, b) => timeOf(b) - timeOf(a) || a.id.localeCompare(b.id));
   const batch: CityItem[] = [];
   let chars = 0;
   for (const item of sorted) {
-    if (batch.length >= size) break;
+    if (batch.length >= room) break;
     const len = payloadChars(payloadFor([item]));
-    if (batch.length > 0 && chars + len > maxChars) break;
+    const next = chars + len;
+    if (batch.length > 0 && next > hard) break;
+    if (batch.length > 0 && next > maxChars && batch.length >= minCount) break;
     batch.push(item);
-    chars += len;
+    chars = next;
   }
   return batch;
 }
 
+/** Сколько запросов нужно, чтобы переписать весь список, не выходя за суточный бюджет. */
+export function requestsForFullCoverage(
+  items: readonly CityItem[],
+  size: number,
+  maxChars: number,
+  budget = 50,
+): number {
+  let pending = [...items];
+  let left = budget;
+  let requests = 0;
+  while (pending.length && left > 0 && requests <= items.length) {
+    const batch = selectBatch(pending, size, maxChars, minBatchCount(pending.length, left));
+    if (!batch.length) break;
+    const ids = new Set(batch.map((item) => item.id));
+    pending = pending.filter((item) => !ids.has(item.id));
+    requests += 1;
+    left -= 1;
+  }
+  return requests;
+}
+
+function storyList(digest: CityDigest): CityItem[] {
+  return digest.catalog?.length ? digest.catalog : digest.items;
+}
+
+function needsRewrite(item: CityItem, stored: StoredItem | undefined): boolean {
+  if (!stored) return true;
+  if ((stored.guardVersion ?? 0) < GUARD_VERSION) return true;
+  const known = stored.sourceChars ?? 0;
+  return known > 0 && item.text.length - known > 400 && item.text.length > known * 1.35;
+}
+
 function pendingOf(digest: CityDigest, snapshot: LlmSnapshot): CityItem[] {
-  return digest.items.filter((item) => !snapshot.items[item.id]);
+  return storyList(digest).filter((item) => needsRewrite(item, snapshot.items[item.id]));
 }
 
 function defaultLog(report: CycleReport) {
@@ -185,7 +235,12 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     });
   }
 
-  const batch = selectBatch(pending, config.batchSize, config.maxInputChars);
+  const batch = selectBatch(
+    pending,
+    config.batchSize,
+    config.maxInputChars,
+    minBatchCount(pending.length, config.dailyBudget - budget.used),
+  );
   if (!batch.length) {
     budget = stamp(budget, now);
     await Promise.resolve(deps.budget.write(budget));
@@ -211,11 +266,12 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     budget = await Promise.resolve(deps.budget.read(now));
     if (budget.used >= config.dailyBudget) break;
     attempts += 1;
+    const chars = payloadChars(payload);
     const outcome = await requestEdit({
       config,
       payload,
       fetchImpl: deps.fetchImpl,
-      maxTokens: Math.min(4096, 500 + batch.length * 350),
+      maxTokens: Math.min(8192, Math.max(1500, Math.ceil(chars / 2) + 600)),
     });
     if (outcome.kind === "network") {
       error = "network";
@@ -287,20 +343,22 @@ function stamp(budget: BudgetState, now: number): BudgetState {
 }
 
 function markInvalid(batch: readonly CityItem[], snapshot: LlmSnapshot, now: number) {
-  for (const item of batch) snapshot.items[item.id] = blank(item.id, now, "invalid");
+  for (const item of batch) snapshot.items[item.id] = blank(item, now, "invalid");
 }
 
-function blank(id: string, now: number, fallback: StoredItem["fallback"]): StoredItem {
+function blank(item: CityItem, now: number, fallback: StoredItem["fallback"]): StoredItem {
   return {
-    id,
+    id: item.id,
     savedAt: now,
     headline: null,
     lead: null,
+    body: null,
     category: null,
     verdict: "publish",
     reason: null,
     fallback,
     guardVersion: GUARD_VERSION,
+    sourceChars: item.text.length,
   };
 }
 
@@ -316,7 +374,7 @@ function storeAccepted(
   for (const item of batch) {
     const model = byId.get(item.id);
     if (!model || rejected.has(item.id)) {
-      snapshot.items[item.id] = blank(item.id, now, "invalid");
+      snapshot.items[item.id] = blank(item, now, "invalid");
       continue;
     }
     const guarded = guardModelFields(item, model, now);
@@ -326,11 +384,13 @@ function storeAccepted(
       savedAt: now,
       headline: guarded.headline,
       lead: guarded.lead,
+      body: guarded.body,
       category: guarded.category,
       verdict: model.verdict,
       reason,
       fallback: guarded.invented ? "invented" : "ok",
       guardVersion: GUARD_VERSION,
+      sourceChars: item.text.length,
     };
     if (model.verdict === "hide" && reason) hidden.push({ id: item.id, reason });
   }

@@ -5,16 +5,17 @@
  * в сводку они не попадают из этого ответа вообще.
  *
  * Обрыв лида («ДК им. В. И.») и смена рубрики на афишу без будущей даты тоже отбраковываются.
- * GUARD_VERSION растёт, когда правила становятся строже: старые записи без этой версии
- * перепроверяются при чтении, без нового запроса к модели.
+ * Те же правила действуют на полный текст пересказа.
+ * GUARD_VERSION 3 требует полный текст: записи старше этой версии уходят в модель снова.
+ * Пока нового ответа нет, чтение по-прежнему выбрасывает выдуманные числа, обрыв и чужую афишу.
  */
 
 import { findDates, moscowYmd, ymdString } from "../extract/when.ts";
 import { endsWithAbbrevOrInitial } from "../sentences.ts";
 import type { LlmCategory } from "./results.ts";
 
-/** Записи без поля — версия 0. Единица — проверка выдуманных чисел, до обрыва и рубрик. */
-export const GUARD_VERSION = 2;
+/** 0 — старые записи. 1 — числа. 2 — обрыв и рубрики. 3 — полный текст, а не только лид. */
+export const GUARD_VERSION = 3;
 
 const MONTHS: { re: RegExp; stem: string }[] = [
   { re: /январ\p{L}*/gu, stem: "январ" },
@@ -156,19 +157,26 @@ export function categoryChangeAllowed(
 
 export function guardModelFields(
   source: { title: string; text: string; kind: string; at: string },
-  model: { headline: string; lead: string; category: LlmCategory },
+  model: { headline: string; lead: string; body?: string | null; category: LlmCategory },
   now: number,
 ): {
   headline: string | null;
   lead: string | null;
+  body: string | null;
   category: LlmCategory | null;
   invented: boolean;
 } {
-  const invented = rewriteInventsFacts(source.text, `${model.headline}\n${model.lead}`);
+  const body = (model.body ?? "").trim();
+  const invented = rewriteInventsFacts(
+    source.text,
+    `${model.headline}\n${model.lead}\n${body}`,
+  );
+  const bodyOk = Boolean(body) && !invented && !rewriteCutsOff(source.text, body);
   return {
     invented,
     headline: invented || rewriteCutsOff(source.title, model.headline) ? null : model.headline,
     lead: invented || rewriteCutsOff(source.text, model.lead) ? null : model.lead,
+    body: bodyOk ? body : null,
     category: categoryChangeAllowed(source.kind, model.category, source.text, source.at, now)
       ? model.category
       : null,

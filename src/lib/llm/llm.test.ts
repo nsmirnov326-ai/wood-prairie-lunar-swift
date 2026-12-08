@@ -22,7 +22,7 @@ import {
 import { handleLlmRun, readStatus } from "./http.ts";
 import { createFileLock, createMemoryLock, createRedisLock, LOCK_STALE_MS } from "./lock.ts";
 import { createMemoryKv } from "./kv.ts";
-import { clampLead, pagesWithLlm } from "./merge.ts";
+import { applyLlmEdits, clampLead, pagesWithLlm } from "./merge.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
 import { writeJson } from "./disk.ts";
 import {
@@ -32,7 +32,7 @@ import {
   type LlmSnapshot,
   type StoredItem,
 } from "./results.ts";
-import { runLlmCycle, type CycleDeps, type CycleReport } from "./run.ts";
+import { requestsForFullCoverage, runLlmCycle, type CycleDeps, type CycleReport } from "./run.ts";
 import { parseModelContent } from "./schema.ts";
 import { moscowDay } from "./time.ts";
 
@@ -176,11 +176,13 @@ function stored(partial: Partial<StoredItem> & Pick<StoredItem, "id">): StoredIt
     savedAt: NOW,
     headline: "Короткий заголовок",
     lead: "Во дворе снова тихо.",
+    body: null,
     category: "news",
     verdict: "publish",
     reason: null,
     fallback: "ok",
     guardVersion: GUARD_VERSION,
+    sourceChars: 0,
     ...partial,
   };
 }
@@ -239,7 +241,7 @@ test("disabled without a key: no calls and pages stay raw", async () => {
   );
 });
 
-test("batches oldest items first and does not call when nothing is new", async () => {
+test("batches newest items first and does not call when nothing is new", async () => {
   const posts = ["c", "a", "b"].map((id, index) =>
     item({
       id,
@@ -275,13 +277,13 @@ test("batches oldest items first and does not call when nothing is new", async (
   const first = await runLlmCycle(deps(shared));
   assert.equal(first.sent, 2);
   assert.equal(first.requested, true);
-  assert.deepEqual(seen, [["a", "b"]]);
+  assert.deepEqual(seen, [["c", "b"]]);
   assert.equal(calls[0]?.url, "https://api.deepseek.com/chat/completions");
   assert.equal(calls[0]?.auth, "Bearer test-key");
   assert.match(calls[0]?.body ?? "", /"model":"deepseek-chat"/);
 
   const second = await runLlmCycle(deps(shared));
-  assert.deepEqual(seen[1], ["c"]);
+  assert.deepEqual(seen[1], ["a"]);
   assert.equal(second.sent, 1);
 
   const third = await runLlmCycle(deps(shared));
@@ -1172,7 +1174,7 @@ test("afisha moves follow regex dates, and the Banny les report stays news", () 
   assert.equal(pages.news[0]?.title, "В Банном лесу зажгли ёлку");
 });
 
-test("a stored cut-off lead is dropped on read and is not sent to the model again", async () => {
+test("a stored cut-off lead is dropped on read and an old guard version is sent again", async () => {
   const post = item({
     id: "disco",
     at: POSTED,
@@ -1237,13 +1239,13 @@ test("a stored cut-off lead is dropped on read and is not sent to the model agai
       results: createResultsStore(file),
       fetchImpl: async () => {
         calls += 1;
-        throw new Error("must not call");
+        throw new Error("down");
       },
     }),
   );
-  assert.equal(calls, 0);
-  assert.equal(report.requested, false);
-  assert.equal(report.skipped, "idle");
+  assert.equal(calls, 1);
+  assert.equal(report.error, "network");
+  assert.equal(report.sent, 0);
 });
 
 test("new edits keep a whole venue name and refuse a dateless afisha move", async () => {
@@ -1329,4 +1331,102 @@ test("new edits keep a whole venue name and refuse a dateless afisha move", asyn
   );
   assert.equal(calls, 1);
   assert.equal(again.skipped, "idle");
+});
+
+test("a full rewrite is stored and a new number in the body is dropped", async () => {
+  const text = "Во дворе на Чкалова починили фонарь у арки. Жители просили об этом всю осень.";
+  const post = item({
+    id: "lamp",
+    at: "2026-12-07T08:00:00.000Z",
+    text,
+    title: "Сырой фонарь",
+    lead: "Сырой лид",
+  });
+  const results = createMemoryResults();
+  await runLlmCycle(
+    deps({
+      digest: digest([post]),
+      results,
+      fetchImpl: async () =>
+        chat({
+          items: [
+            modelItem("lamp", {
+              headline: "Фонарь у арки снова горит",
+              lead: "Во дворе на Чкалова починили фонарь.",
+              body: "Во дворе на Чкалова починили фонарь у арки. Жители просили об этом всю осень.",
+            }),
+          ],
+          clusters: [],
+        }),
+    }),
+  );
+  const saved = results.read(NOW);
+  assert.match(saved.items.lamp?.body ?? "", /всю осень/);
+  assert.equal(saved.items.lamp?.guardVersion, GUARD_VERSION);
+  assert.equal(saved.items.lamp?.sourceChars, text.length);
+  assert.match(SYSTEM_PROMPT, /полный пересказ/);
+
+  const poisoned = applyLlmEdits(
+    digest([post]),
+    {
+      items: {
+        lamp: stored({
+          id: "lamp",
+          headline: "Фонарь у арки",
+          lead: "Во дворе снова тихо.",
+          body: "Фонарь починили за 5000 рублей.",
+          sourceChars: text.length,
+        }),
+      },
+      clusters: {},
+    },
+    NOW,
+  );
+  assert.equal(poisoned.items[0]?.rewrite ?? null, null);
+  assert.equal(poisoned.items[0]?.title, "Сырой фонарь");
+
+  const cut = applyLlmEdits(
+    digest([
+      item({
+        id: "disco",
+        at: POSTED,
+        text: DISCO,
+        title: "Сырой заголовок диско",
+        lead: "Сырой лид",
+      }),
+    ]),
+    {
+      items: {
+        disco: stored({
+          id: "disco",
+          headline: "Зимнее диско",
+          lead: "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт концерт.",
+          body: "19 декабря в 17:00 ДК им. В. И.",
+          sourceChars: DISCO.length,
+        }),
+      },
+      clusters: {},
+    },
+    NOW,
+  );
+  assert.equal(cut.items[0]?.rewrite ?? null, null);
+  assert.equal(cut.items[0]?.title, "Зимнее диско");
+});
+
+test("eighty nine items stay inside the daily request budget", () => {
+  const at = (index: number) =>
+    new Date(Date.parse("2026-12-01T00:00:00.000Z") + index * 60_000).toISOString();
+  const pack = (length: number) =>
+    Array.from({ length: 89 }, (_, index) =>
+      item({
+        id: `n${String(index).padStart(2, "0")}`,
+        at: at(index),
+        text: "а".repeat(length),
+        title: "Заметка",
+      }),
+    );
+  assert.equal(requestsForFullCoverage(pack(1400), 8, 12_000, 50), 12);
+  const stretched = requestsForFullCoverage(pack(9000), 8, 12_000, 50);
+  assert.equal(stretched, 50);
+  assert.ok(stretched <= 50);
 });
