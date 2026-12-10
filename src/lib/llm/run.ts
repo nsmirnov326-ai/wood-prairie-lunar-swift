@@ -8,7 +8,8 @@ import { failureLine, requestEdit, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
 import { GUARD_VERSION, guardModelFields } from "./guard.ts";
 import { lockStore, type RunLock } from "./lock.ts";
-import { payloadChars, payloadFor } from "./prompt.ts";
+import { tooSimilar } from "./overlap.ts";
+import { payloadChars, payloadFor, SYSTEM_PROMPT } from "./prompt.ts";
 import {
   emptySnapshot,
   resultsStore,
@@ -236,7 +237,40 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
   };
 }
 
+const REWRITE_NOTE =
+  "Перепиши своими словами. Не возвращай исходный текст дословно. Заголовок и текст должны отличаться от источника.";
+
+async function enrichConfig(config: LlmConfig): Promise<LlmConfig> {
+  try {
+    const { storedLlmExtras } = await import("./settings.ts");
+    const extra = await storedLlmExtras();
+    const apiKey = extra.apiKey || config.apiKey;
+    return {
+      ...config,
+      apiKey,
+      enabled: Boolean(apiKey),
+      systemPrompt: extra.prompt || SYSTEM_PROMPT,
+    };
+  } catch {
+    return { ...config, systemPrompt: config.systemPrompt || SYSTEM_PROMPT };
+  }
+}
+
+function closeIds(group: readonly CityItem[], batch: ParsedBatch): Set<string> {
+  const byId = new Map(batch.items.map((item) => [item.id, item]));
+  const close = new Set<string>();
+  for (const item of group) {
+    const model = byId.get(item.id);
+    if (!model || model.verdict === "hide") continue;
+    const body = model.body ?? "";
+    const headline = model.headline ?? "";
+    if ((body && tooSimilar(item.text, body)) || tooSimilar(item.text, headline)) close.add(item.id);
+  }
+  return close;
+}
+
 async function execute(deps: CycleDeps): Promise<CycleReport> {
+  deps = { ...deps, config: await enrichConfig(deps.config) };
   if (!deps.config.enabled) {
     const budget = await Promise.resolve(deps.budget.read(deps.now));
     return {
@@ -346,6 +380,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     const payload = payloadFor(group);
     let accepted: ParsedBatch | null = null;
     let invalidReason: string | null = null;
+    let note: string | undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       budget = await Promise.resolve(deps.budget.read(now));
       if (budget.used >= config.dailyBudget) return;
@@ -355,6 +390,8 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         payload,
         fetchImpl: deps.fetchImpl,
         maxTokens: maxTokensForBatch(group),
+        systemPrompt: config.systemPrompt,
+        note,
       });
       if (outcome.kind === "network") {
         error = "network";
@@ -387,6 +424,25 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         noteFailure(invalidReason);
         snapshot.lastError = invalidReason;
         continue;
+      }
+      const close = closeIds(group, outcome.batch);
+      if (close.size && attempt === 0) {
+        note = REWRITE_NOTE;
+        invalidReason = "verbatim";
+        continue;
+      }
+      if (close.size) {
+        for (const item of group) {
+          if (close.has(item.id)) rememberFailure([item], snapshot, now, "verbatim");
+        }
+        const kept = {
+          ...outcome.batch,
+          items: outcome.batch.items.filter((item) => !close.has(item.id)),
+        };
+        if (kept.items.length) hidden.push(...storeAccepted(group, kept, snapshot, now));
+        await Promise.resolve(deps.results.write(snapshot));
+        sent += group.length - close.size;
+        return;
       }
       accepted = outcome.batch;
       break;

@@ -22,6 +22,8 @@ export async function requestEdit(options: {
   payload: PromptPayload;
   fetchImpl: FetchLike;
   maxTokens: number;
+  systemPrompt?: string;
+  note?: string;
 }): Promise<ModelOutcome> {
   const key = options.config.apiKey;
   if (!key) return { kind: "network" };
@@ -41,8 +43,9 @@ export async function requestEdit(options: {
         stream: false,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: options.systemPrompt?.trim() || SYSTEM_PROMPT },
           { role: "user", content: JSON.stringify(options.payload) },
+          ...(options.note ? [{ role: "user", content: options.note }] : []),
         ],
       }),
       signal: AbortSignal.timeout(45_000),

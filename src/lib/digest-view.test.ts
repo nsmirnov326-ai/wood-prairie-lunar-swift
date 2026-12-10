@@ -474,7 +474,7 @@ test("static fallback is content.ts, cache prefers the last good digest", () => 
   const cached = pagesFromDigest(good, "cache", NOW);
   assert.equal(cached.origin, "cache");
   assert.equal(cached.news[0]?.title.includes("фонарь"), true);
-  assert.match(cached.banner, /Сохранённая сводка/);
+  assert.match(cached.banner, /Сохранённый выпуск/);
   const fallen = pagesFromDigest(null, "static", NOW);
   assert.equal(fallen.origin, "static");
   assert.equal(fallen.news[0]?.id, "kak-ustroen-vypusk");

@@ -85,10 +85,26 @@ export const ARCHIVE_SQL_0003 = `CREATE TABLE IF NOT EXISTS admin_deleted (
 );
 `;
 
+export const ARCHIVE_SQL_0004 = `CREATE TABLE IF NOT EXISTS admin_overrides (
+  id TEXT PRIMARY KEY,
+  headline TEXT NOT NULL,
+  lead TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'news',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS admin_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
   { name: "0003_admin.sql", sql: ARCHIVE_SQL_0003 },
+  { name: "0004_admin_edits.sql", sql: ARCHIVE_SQL_0004 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

@@ -80,22 +80,29 @@ function ManualEdit({
   const [headline, setHeadline] = useState(title);
   const [nextLead, setLead] = useState(lead);
   const [body, setBody] = useState(text);
+  const [category, setCategory] = useState("news");
   const [message, setMessage] = useState("");
   async function save() {
-    const response = await fetch("/api/admin/post", {
+    const response = await fetch("/api/admin/edit", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ id, headline, lead: nextLead, body, category: "news" }),
+      body: JSON.stringify({ id, headline, lead: nextLead, body, category }),
     });
     setMessage(response.ok ? "Сохранено." : "Не сохранилось.");
     if (response.ok) location.reload();
   }
   return (
-    <div className="fm">
-      <h2>Изменить</h2>
+    <div className="fm" id="edit">
+      <h2>Редактировать</h2>
       <input value={headline} onChange={(e) => setHeadline(e.target.value)} />
       <textarea value={nextLead} onChange={(e) => setLead(e.target.value)} />
       <textarea value={body} onChange={(e) => setBody(e.target.value)} />
+      <select value={category} onChange={(e) => setCategory(e.target.value)}>
+        <option value="news">Новости</option>
+        <option value="zhkh">ЖКХ</option>
+        <option value="transport">Транспорт</option>
+        <option value="afisha">Афиша</option>
+      </select>
       <button className="btn" type="button" onClick={() => void save()}>
         Сохранить
       </button>
@@ -172,9 +179,7 @@ function ArchiveItemPage() {
               ) : null}
               {item.also ? <p className="mt">{item.also}</p> : null}
               <AdminDelete id={item.id} url={item.sourceUrl} />
-              {admin && item.sourceTitle === "Красноармейск Сегодня" ? (
-                <ManualEdit id={item.id} title={item.title} lead={item.lead} text={item.text} />
-              ) : null}
+              {admin ? <ManualEdit id={item.id} title={item.title} lead={item.lead} text={item.text} /> : null}
               {item.sourceUrl ? (
                 <p className="mt">
                   <a href={item.sourceUrl} target="_blank" rel="noreferrer">

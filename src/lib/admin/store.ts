@@ -1,6 +1,6 @@
 import pg from "pg";
 import type { CityDigest, CityItem, Kind } from "../city-feed.ts";
-import { isCommercialAd } from "../ads.ts";
+import { isHiddenPromo, stripPromoTails } from "../ads.ts";
 import { readEnv } from "../env.server.ts";
 import { sharedStore } from "../archive/store.ts";
 
@@ -130,7 +130,87 @@ function manualItem(row: {
 }
 
 function adItem(item: CityItem): boolean {
-  return isCommercialAd(`${item.title}\n${item.text}`);
+  return isHiddenPromo(`${item.title}\n${item.text}`);
+}
+
+function scrub(item: CityItem): CityItem {
+  return {
+    ...item,
+    title: stripPromoTails(item.title),
+    lead: stripPromoTails(item.lead),
+    text: stripPromoTails(item.text),
+    rewrite: item.rewrite ? stripPromoTails(item.rewrite) : item.rewrite,
+  };
+}
+
+export type ItemOverride = {
+  id: string;
+  headline: string;
+  lead: string;
+  body: string;
+  category: string;
+};
+
+export async function saveOverride(input: ItemOverride): Promise<void> {
+  const pool = await readyPool();
+  if (!pool) throw new Error("архив не подключён");
+  await pool.query(
+    `INSERT INTO admin_overrides (id, headline, lead, body, category, updated_at)
+     VALUES ($1, $2, $3, $4, $5, now())
+     ON CONFLICT (id) DO UPDATE SET
+       headline = EXCLUDED.headline,
+       lead = EXCLUDED.lead,
+       body = EXCLUDED.body,
+       category = EXCLUDED.category,
+       updated_at = now()`,
+    [input.id, input.headline.trim(), input.lead.trim(), input.body.trim(), input.category || "news"],
+  );
+}
+
+async function overrideMap(): Promise<Map<string, ItemOverride>> {
+  const pool = await readyPool();
+  if (!pool) return new Map();
+  const rows = await pool.query<ItemOverride>("SELECT id, headline, lead, body, category FROM admin_overrides");
+  return new Map(rows.rows.map((row) => [row.id, row]));
+}
+
+function paintCity(item: CityItem, row: ItemOverride): CityItem {
+  return {
+    ...scrub(item),
+    title: row.headline,
+    lead: row.lead,
+    text: row.body,
+    rewrite: row.body,
+    kind: asKind(row.category),
+  };
+}
+
+const SECTION = {
+  water: ["zhkh", "ЖКХ"],
+  power: ["zhkh", "ЖКХ"],
+  road: ["transport", "Транспорт"],
+  transport: ["transport", "Транспорт"],
+  afisha: ["afisha", "Афиша"],
+  news: ["news", "Новости"],
+} as const;
+
+export async function paintCards<T extends { id: string; title: string; lead: string; text: string }>(
+  cards: T[],
+): Promise<T[]> {
+  const map = await overrideMap();
+  return cards.map((card) => {
+    const clean = {
+      ...card,
+      title: stripPromoTails(card.title),
+      lead: stripPromoTails(card.lead),
+      text: stripPromoTails(card.text),
+    };
+    const row = map.get(card.id);
+    if (!row) return clean;
+    const kind = asKind(row.category);
+    const [section, kicker] = SECTION[kind];
+    return { ...clean, title: row.headline, lead: row.lead, text: row.body, rewritten: true, rubric: kind, section, kicker };
+  });
 }
 
 export function stripHidden(digest: CityDigest, ids: ReadonlySet<string>, urls: ReadonlySet<string>): CityDigest {
@@ -164,7 +244,7 @@ export async function overlayAdmin(digest: CityDigest): Promise<CityDigest> {
   const { ids, urls } = await hiddenSets();
   let next = stripHidden(digest, ids, urls);
   const pool = await readyPool();
-  if (!pool) return next;
+  if (pool) {
   const rows = await pool.query<{
     id: string;
     title: string;
@@ -181,7 +261,7 @@ export async function overlayAdmin(digest: CityDigest): Promise<CityDigest> {
      LIMIT 30`,
   );
   const manual = rows.rows.map(manualItem).filter((item) => !ids.has(item.id));
-  if (!manual.length) return next;
+  if (manual.length) {
   const seen = new Set(next.items.map((item) => item.id));
   const extra = manual.filter((item) => !seen.has(item.id));
   next = {
@@ -189,5 +269,12 @@ export async function overlayAdmin(digest: CityDigest): Promise<CityDigest> {
     items: [...extra, ...next.items].slice(0, 30),
     catalog: [...manual, ...(next.catalog ?? next.items).filter((item) => !manual.some((row) => row.id === item.id))],
   };
-  return next;
+  }
+  }
+  const edits = await overrideMap();
+  const paint = (item: CityItem) => {
+    const row = edits.get(item.id);
+    return row ? paintCity(item, row) : scrub(item);
+  };
+  return { ...next, items: next.items.map(paint), catalog: (next.catalog ?? next.items).map(paint) };
 }

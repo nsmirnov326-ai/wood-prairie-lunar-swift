@@ -13,6 +13,7 @@ export type LlmConfig = {
   batchSize: number;
   maxInputChars: number;
   resultTtlMs: number;
+  systemPrompt?: string;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;

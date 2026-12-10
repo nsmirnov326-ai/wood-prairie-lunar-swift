@@ -113,6 +113,16 @@ function outbound(href: string | null, external: boolean) {
 
 const AdminOn = createContext(false);
 
+export function AdminEdit({ href }: { href: string }) {
+  const admin = useContext(AdminOn);
+  if (!admin || !href.startsWith("/")) return null;
+  return (
+    <a className="x" href={href.includes("#") ? href : `${href}#edit`}>
+      Редактировать
+    </a>
+  );
+}
+
 export function AdminDelete({ id, url = "" }: { id: string; url?: string }) {
   const admin = useContext(AdminOn);
   if (!admin) return null;
@@ -148,6 +158,7 @@ function Item({ item }: { item: NewsView }) {
         {item.also ? <span className="mt">{item.also}</span> : null}
       </span>
     </a>
+      <AdminEdit href={item.href ?? ""} />
       <AdminDelete id={item.id} url={item.href ?? ""} />
     </div>
   );
@@ -232,9 +243,6 @@ function Side({ pages }: { pages: PageBundle }) {
             </span>
           </div>
         ))}
-        {pages.origin !== "static" ? (
-          <p className="mt">Только свежие сообщения, повторы сняты.</p>
-        ) : null}
         <h3>Афиша</h3>
         {events.length ? (
           events.map((event) => <EventRow key={event.id} event={event} />)
@@ -340,6 +348,7 @@ function Home({ pages }: { pages: PageBundle }) {
               Читать материал
             </a>
           ) : null}
+          <AdminEdit href={lead.href ?? ""} />
           <AdminDelete id={lead.id} url={lead.href ?? ""} />
         </section>
       ) : (
@@ -705,7 +714,7 @@ export function IssueFrame({
         {admin ? (
           <>
             {" "}
-            <a href="/admin">Написать публикацию</a>
+            <a href="/admin">Написать публикацию</a> <a href="/admin/settings">Настройки</a>
           </>
         ) : null}
       </footer>
