@@ -1372,7 +1372,7 @@ test("a full rewrite is stored and a new number in the body is dropped", async (
             modelItem("lamp", {
               headline: "Фонарь у арки снова горит",
               lead: "Во дворе на Чкалова починили фонарь.",
-              body: "Во дворе на Чкалова починили фонарь у арки. Жители просили об этом всю осень.",
+              body: "Во дворе на улице Чкалова снова работает фонарь у арки. Жители всю осень обращались с этой просьбой.",
             }),
           ],
           clusters: [],
@@ -1380,7 +1380,7 @@ test("a full rewrite is stored and a new number in the body is dropped", async (
     }),
   );
   const saved = results.read(NOW);
-  assert.match(saved.items.lamp?.body ?? "", /всю осень/);
+  assert.match(saved.items.lamp?.body ?? "", /просьбой/);
   assert.equal(saved.items.lamp?.guardVersion, GUARD_VERSION);
   assert.equal(saved.items.lamp?.sourceChars, text.length);
   assert.match(SYSTEM_PROMPT, /полный пересказ/);
@@ -1485,7 +1485,7 @@ test("a truncated batch is split in half and is not stored as a permanent failur
           items: ids.map((id) =>
             modelItem(id, {
               headline: `Заголовок ${id}`,
-              body: "Во дворе на Чкалова починили фонарь у арки.",
+              body: "Фонарь у арки во дворе на Чкалова снова горит после ремонта.",
             }),
           ),
           clusters: [],

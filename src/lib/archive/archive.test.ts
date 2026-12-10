@@ -58,7 +58,12 @@ test("migrations apply once and a second copy waits instead of double-applying",
   try {
     const [first, second] = await Promise.all([store.migrate(), other.migrate()]);
     const names = [...new Set([...first.applied, ...second.applied])].sort();
-    assert.deepEqual(names, ["0001_archive.sql", "0002_rewritten_body.sql", "0003_admin.sql"]);
+    assert.deepEqual(names, [
+      "0001_archive.sql",
+      "0002_rewritten_body.sql",
+      "0003_admin.sql",
+      "0004_admin_edits.sql",
+    ]);
     assert.equal(first.trgm || second.trgm, true);
     const again = await store.migrate();
     assert.deepEqual(again.applied, []);

@@ -9,7 +9,7 @@ import {
 import { extractAfisha, type AfishaEvent } from "./extract/events.ts";
 import { extractOutages, type Outage } from "./extract/outages.ts";
 import { acceptForScope, type SourceScope } from "./geo/match.ts";
-import { isCommercialAd } from "./ads.ts";
+import { isHiddenPromo } from "./ads.ts";
 import { splitSentences } from "./sentences.ts";
 import { isForeignArticleUrl, isPushkinoArticleUrl } from "./sources/article.ts";
 
@@ -335,7 +335,7 @@ export function effectiveScope(scope: SourceScope, section: RawPost["section"]):
 }
 
 export function keepPost(post: RawPost, scope: SourceScope): boolean {
-  if (isCommercialAd(post.text)) return false;
+  if (isHiddenPromo(post.text)) return false;
   if (post.text.replace(/\s/g, "").length < 40) return false;
   const section = placeSection(post);
   if (section === "foreign") return false;

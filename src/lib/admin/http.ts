@@ -10,7 +10,9 @@ import {
   sessionSecret,
   signAdminSession,
 } from "./session.ts";
-import { hideItem, loginAllowed, saveManual, type ManualInput } from "./store.ts";
+import { hideItem, loginAllowed, saveManual, saveOverride, type ManualInput } from "./store.ts";
+import { SYSTEM_PROMPT } from "../llm/prompt.ts";
+import { publicLlmSettings, saveLlmSettings } from "../llm/settings.ts";
 
 function secret(): string | null {
   return sessionSecret({
@@ -126,4 +128,64 @@ export async function handleAdminPost(request: Request): Promise<Response> {
   } catch {
     return Response.json({ error: "store" }, { status: 503 });
   }
+}
+
+export async function handleAdminEdit(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  let id = "";
+  let headline = "";
+  let lead = "";
+  let body = "";
+  let category = "news";
+  try {
+    const payload = (await request.json()) as {
+      id?: unknown;
+      headline?: unknown;
+      lead?: unknown;
+      body?: unknown;
+      category?: unknown;
+    };
+    id = typeof payload.id === "string" ? payload.id : "";
+    headline = typeof payload.headline === "string" ? payload.headline : "";
+    lead = typeof payload.lead === "string" ? payload.lead : "";
+    body = typeof payload.body === "string" ? payload.body : "";
+    category = typeof payload.category === "string" ? payload.category : "news";
+  } catch {
+    return Response.json({ error: "json" }, { status: 400 });
+  }
+  if (!id || !headline.trim() || !body.trim()) return Response.json({ error: "text" }, { status: 400 });
+  try {
+    await saveOverride({ id, headline, lead, body, category });
+  } catch {
+    return Response.json({ error: "store" }, { status: 503 });
+  }
+  return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+export async function handleAdminSettings(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  if (request.method === "GET") {
+    const view = await publicLlmSettings(SYSTEM_PROMPT);
+    return Response.json(view, { headers: { "cache-control": "no-store" } });
+  }
+  let prompt: string | undefined;
+  let apiKey: string | undefined;
+  let resetPrompt = false;
+  try {
+    const payload = (await request.json()) as { prompt?: unknown; apiKey?: unknown; resetPrompt?: unknown };
+    if (typeof payload.prompt === "string") prompt = payload.prompt;
+    if (typeof payload.apiKey === "string") apiKey = payload.apiKey;
+    resetPrompt = payload.resetPrompt === true;
+  } catch {
+    return Response.json({ error: "json" }, { status: 400 });
+  }
+  try {
+    await saveLlmSettings({ prompt, apiKey, resetPrompt });
+  } catch {
+    return Response.json({ error: "store" }, { status: 503 });
+  }
+  const view = await publicLlmSettings(SYSTEM_PROMPT);
+  return Response.json(view, { headers: { "cache-control": "no-store" } });
 }

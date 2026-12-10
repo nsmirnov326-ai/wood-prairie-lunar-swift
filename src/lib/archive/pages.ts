@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { ArchiveCard } from "./map.ts";
 
 export const loadArchiveFlag = createServerFn({ method: "GET" }).handler(async () => {
   const { archiveConfigured } = await import("./store.ts");
@@ -9,14 +10,28 @@ export const loadArchivePage = createServerFn({ method: "GET" })
   .validator((input: unknown) => input)
   .handler(async ({ data }) => {
     const { listArchive } = await import("./store.ts");
-    return listArchive(data);
+    const page = await listArchive(data);
+    try {
+      const { paintCards } = await import("../admin/store.ts");
+      page.items = await paintCards(page.items);
+    } catch {
+      // Правка не обязательна для списка.
+    }
+    return page;
   });
 
 export const loadSearchPage = createServerFn({ method: "GET" })
   .validator((input: unknown) => input)
   .handler(async ({ data }) => {
     const { searchArchive } = await import("./store.ts");
-    return searchArchive(data);
+    const page = await searchArchive(data);
+    try {
+      const { paintCards } = await import("../admin/store.ts");
+      page.items = await paintCards(page.items);
+    } catch {
+      // Правка не обязательна для поиска.
+    }
+    return page;
   });
 
 export const loadArchiveItem = createServerFn({ method: "GET" })
@@ -27,17 +42,26 @@ export const loadArchiveItem = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const { readArchiveItem } = await import("./store.ts");
     const { articleFromCache, expandArchiveCard } = await import("./live.ts");
+    const { paintCards } = await import("../admin/store.ts");
+    const paint = async (item: ArchiveCard | null) => {
+      if (!item) return item;
+      try {
+        return (await paintCards([item]))[0] ?? item;
+      } catch {
+        return item;
+      }
+    };
     const found = await readArchiveItem(data.id);
     if (found.item) {
       try {
-        return { ...found, item: await expandArchiveCard(found.item) };
+        return { ...found, item: await paint(await expandArchiveCard(found.item)) };
       } catch {
-        return found;
+        return { ...found, item: await paint(found.item) };
       }
     }
     try {
       const live = await articleFromCache(data.id);
-      if (live) return { enabled: true, unavailable: false, item: live };
+      if (live) return { enabled: true, unavailable: false, item: await paint(live) };
     } catch {
       // Кэш ленты необязателен: ниже остаётся ответ архива.
     }

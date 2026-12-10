@@ -15,6 +15,45 @@ const COMMERCIAL = [
   /промокод|\berid\b|\bреклама\b/iu,
 ];
 
+const JUNK =
+  /подписыва|подпишит|предложить новость|наш бот|бот\s*[:@]|@\w*bot\b|вступай|присоединяй|наш канал|розыгрыш|разыгрыва|конкурс\s+для\s+подписчик|сводка из лент|повторы сняты/iu;
+
+function junkFragment(text: string): boolean {
+  if (JUNK.test(text)) return true;
+  const link = /t\.me\/|vk\.com\/|max\.ru\//iu.test(text);
+  const call = /подпис|канал|бот|вступ|розыгрыш/iu.test(text);
+  if (link && (call || text.trim().length < 80)) return true;
+  return /^@[\w_]+$/i.test(text.trim());
+}
+
+/** Убирает хвосты «подпишитесь», подпись канала и ссылку на бота. Новость в том же абзаце остаётся. */
+export function stripPromoTails(text: string): string {
+  const blocks = text.replace(/\r\n/g, "\n").split(/\n{2,}/);
+  const kept = blocks
+    .map((block) =>
+      block
+        .split("\n")
+        .map((line) =>
+          line
+            .split(/(?<=[.!?])\s+/)
+            .filter((sentence) => sentence.trim() && !junkFragment(sentence))
+            .join(" "),
+        )
+        .filter((line) => line.trim() && !junkFragment(line))
+        .join("\n")
+        .trim(),
+    )
+    .filter(Boolean);
+  return kept.join("\n\n").trim();
+}
+
 export function isCommercialAd(text: string): boolean {
   return COMMERCIAL.some((rule) => rule.test(text));
+}
+
+/** Пост целиком про бота, подписку, розыгрыш или рекламу. Новость с таким хвостом не прячется. */
+export function isHiddenPromo(text: string): boolean {
+  if (isCommercialAd(text)) return true;
+  const left = stripPromoTails(text).replace(/\s/g, "").length;
+  return left < 40 && JUNK.test(text);
 }

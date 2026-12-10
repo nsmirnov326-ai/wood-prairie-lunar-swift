@@ -242,10 +242,10 @@ export function outageWhen(outage: Pick<OutageView, "when" | "time">): string {
   return [outage.when, outage.time].filter((part): part is string => Boolean(part)).join(", ");
 }
 
-function bannerOf(origin: PageOrigin, dropped: number): string {
+function bannerOf(origin: PageOrigin, _dropped: number): string {
   if (origin === "static") return "Демо-выпуск, факты учебные";
-  if (origin === "cache") return `Сохранённая сводка · повторы сняты: ${dropped}`;
-  return `Сводка из лент · повторы сняты: ${dropped}`;
+  if (origin === "cache") return "Сохранённый выпуск";
+  return "Городской выпуск";
 }
 
 function windowOf(

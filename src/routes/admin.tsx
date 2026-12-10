@@ -56,7 +56,10 @@ function AdminPage() {
               <p>
                 <button className="btn" type="button" onClick={() => void logout()}>
                   Выйти
-                </button>
+                </button>{" "}
+                <a className="btn" href="/admin/settings">
+                  Настройки
+                </a>
               </p>
               <h2>Написать публикацию</h2>
               <div className="fm">

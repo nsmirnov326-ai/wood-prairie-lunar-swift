@@ -19,13 +19,16 @@ import { Route as DirectoryRouteImport } from './routes/directory'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
 import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as ApiAdminDeleteRouteImport } from './routes/api/admin/delete'
+import { Route as ApiAdminEditRouteImport } from './routes/api/admin/edit'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminLogoutRouteImport } from './routes/api/admin/logout'
 import { Route as ApiAdminPostRouteImport } from './routes/api/admin/post'
+import { Route as ApiAdminSettingsRouteImport } from './routes/api/admin/settings'
 import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
 import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
 
@@ -79,6 +82,11 @@ const ZhkhRoute = ZhkhRouteImport.update({
   path: '/zhkh',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiDigestRoute = ApiDigestRouteImport.update({
   id: '/api/digest',
   path: '/api/digest',
@@ -99,6 +107,11 @@ const ApiAdminDeleteRoute = ApiAdminDeleteRouteImport.update({
   path: '/api/admin/delete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminEditRoute = ApiAdminEditRouteImport.update({
+  id: '/api/admin/edit',
+  path: '/api/admin/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminLoginRoute = ApiAdminLoginRouteImport.update({
   id: '/api/admin/login',
   path: '/api/admin/login',
@@ -112,6 +125,11 @@ const ApiAdminLogoutRoute = ApiAdminLogoutRouteImport.update({
 const ApiAdminPostRoute = ApiAdminPostRouteImport.update({
   id: '/api/admin/post',
   path: '/api/admin/post',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminSettingsRoute = ApiAdminSettingsRouteImport.update({
+  id: '/api/admin/settings',
+  path: '/api/admin/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiLlmRunRoute = ApiLlmRunRouteImport.update({
@@ -128,7 +146,7 @@ const ApiLlmStatusRoute = ApiLlmStatusRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
   '/archive': typeof ArchiveRoute
@@ -136,20 +154,23 @@ export interface FileRoutesByFullPath {
   '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
+  '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
   '/archive': typeof ArchiveRoute
@@ -157,13 +178,16 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
+  '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
 }
@@ -171,7 +195,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRoute
+  '/admin': typeof AdminRouteWithChildren
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
   '/archive': typeof ArchiveRoute
@@ -179,13 +203,16 @@ export interface FileRoutesById {
   '/search': typeof SearchRoute
   '/transport': typeof TransportRoute
   '/zhkh': typeof ZhkhRoute
+  '/admin/settings': typeof AdminSettingsRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive_/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
+  '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
 }
@@ -202,13 +229,16 @@ export interface FileRouteTypes {
     | '/search'
     | '/transport'
     | '/zhkh'
+    | '/admin/settings'
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
     | '/api/admin/delete'
+    | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
     | '/api/admin/post'
+    | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
   fileRoutesByTo: FileRoutesByTo
@@ -223,13 +253,16 @@ export interface FileRouteTypes {
     | '/search'
     | '/transport'
     | '/zhkh'
+    | '/admin/settings'
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
     | '/api/admin/delete'
+    | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
     | '/api/admin/post'
+    | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
   id:
@@ -244,13 +277,16 @@ export interface FileRouteTypes {
     | '/search'
     | '/transport'
     | '/zhkh'
+    | '/admin/settings'
     | '/api/digest'
     | '/archive_/$id'
     | '/news/$slug'
     | '/api/admin/delete'
+    | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
     | '/api/admin/post'
+    | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
   fileRoutesById: FileRoutesById
@@ -258,7 +294,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  AdminRoute: typeof AdminRoute
+  AdminRoute: typeof AdminRouteWithChildren
   AdsRoute: typeof AdsRoute
   AfishaRoute: typeof AfishaRoute
   ArchiveRoute: typeof ArchiveRoute
@@ -270,9 +306,11 @@ export interface RootRouteChildren {
   ArchiveIdRoute: typeof ArchiveIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
   ApiAdminDeleteRoute: typeof ApiAdminDeleteRoute
+  ApiAdminEditRoute: typeof ApiAdminEditRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminLogoutRoute: typeof ApiAdminLogoutRoute
   ApiAdminPostRoute: typeof ApiAdminPostRoute
+  ApiAdminSettingsRoute: typeof ApiAdminSettingsRoute
   ApiLlmRunRoute: typeof ApiLlmRunRoute
   ApiLlmStatusRoute: typeof ApiLlmStatusRoute
 }
@@ -349,6 +387,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZhkhRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/digest': {
       id: '/api/digest'
       path: '/api/digest'
@@ -377,6 +422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminDeleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/edit': {
+      id: '/api/admin/edit'
+      path: '/api/admin/edit'
+      fullPath: '/api/admin/edit'
+      preLoaderRoute: typeof ApiAdminEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/login': {
       id: '/api/admin/login'
       path: '/api/admin/login'
@@ -398,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminPostRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/settings': {
+      id: '/api/admin/settings'
+      path: '/api/admin/settings'
+      fullPath: '/api/admin/settings'
+      preLoaderRoute: typeof ApiAdminSettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/llm/run': {
       id: '/api/llm/run'
       path: '/api/llm/run'
@@ -415,10 +474,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AdminRouteChildren {
+  AdminSettingsRoute: typeof AdminSettingsRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminSettingsRoute: AdminSettingsRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  AdminRoute: AdminRoute,
+  AdminRoute: AdminRouteWithChildren,
   AdsRoute: AdsRoute,
   AfishaRoute: AfishaRoute,
   ArchiveRoute: ArchiveRoute,
@@ -430,9 +499,11 @@ const rootRouteChildren: RootRouteChildren = {
   ArchiveIdRoute: ArchiveIdRoute,
   NewsSlugRoute: NewsSlugRoute,
   ApiAdminDeleteRoute: ApiAdminDeleteRoute,
+  ApiAdminEditRoute: ApiAdminEditRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminLogoutRoute: ApiAdminLogoutRoute,
   ApiAdminPostRoute: ApiAdminPostRoute,
+  ApiAdminSettingsRoute: ApiAdminSettingsRoute,
   ApiLlmRunRoute: ApiLlmRunRoute,
   ApiLlmStatusRoute: ApiLlmStatusRoute,
 }
