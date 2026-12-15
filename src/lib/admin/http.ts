@@ -11,7 +11,6 @@ import {
 import { hideItem, loginAllowed, saveManual, saveOverride, type ManualInput } from "./store.ts";
 import { SYSTEM_PROMPT } from "../llm/prompt.ts";
 import { publicLlmSettings, saveLlmSettings } from "../llm/settings.ts";
-import { imageStatus, saveCleanSettings } from "../photos/run.ts";
 
 function secret(): string | null {
   return sessionSecret({
@@ -162,6 +161,7 @@ export async function handleAdminEdit(request: Request): Promise<Response> {
 export async function handleAdminSettings(request: Request): Promise<Response> {
   const denied = await guard(request);
   if (denied) return denied;
+  const { imageStatus, saveCleanSettings } = await import("../photos/run.ts");
   if (request.method === "GET") {
     const [view, images] = await Promise.all([publicLlmSettings(SYSTEM_PROMPT), imageStatus().catch(() => null)]);
     return Response.json({ ...view, ...images }, { headers: { "cache-control": "no-store" } });

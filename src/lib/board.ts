@@ -1,6 +1,7 @@
 import pg from "pg";
 import { sharedStore } from "./archive/store.ts";
 import { readEnv } from "./env.server.ts";
+import type { BusRoute } from "./bus.ts";
 import { usableImage } from "./photos.ts";
 
 export type ContactKind = "phone" | "email" | "social";
@@ -25,7 +26,7 @@ export type AdCreative = {
 type Row = PublicClassified & { secret: string };
 type AdRow = AdCreative & { active: boolean; startsOn: string | null; endsOn: string | null };
 
-const memory = { ads: [] as AdRow[], notes: [] as Row[] };
+const memory = { ads: [] as AdRow[], notes: [] as Row[], routes: [] as BusRoute[] };
 const hits = new Map<string, number[]>();
 
 function poolOf(url: string): pg.Pool {
@@ -211,11 +212,44 @@ export async function setPhoto(id: string, image: string): Promise<void> {
   await pool.query(`UPDATE archive_items SET image_url = $2 WHERE id = $1`, [id, url]);
 }
 
+const SECTION_LABEL: Record<string, string> = {
+  news: "Новости",
+  water: "ЖКХ",
+  power: "ЖКХ",
+  road: "Дороги",
+  transport: "Транспорт",
+  afisha: "Афиша",
+  zhkh: "ЖКХ",
+};
+
+export function deskStatus(row: {
+  hidden: string;
+  rewritten: boolean;
+  source: string;
+  imageState: string | null;
+}): string {
+  if (row.hidden === "failed") return "пересказ не вышел";
+  if (row.hidden) return "скрыто";
+  if (row.imageState === "pending") return "чистится фото";
+  if (row.imageState === "failed") return "фото не очистилось";
+  if (!row.rewritten && row.source !== "krasno") return "ждёт пересказ";
+  return "видно";
+}
+
+export function deskJunk(title: string): boolean {
+  const text = title.trim();
+  if (text.length < 3) return true;
+  if (/^https?:\/\//i.test(text)) return true;
+  if (/^(сообщение|без названия|скрыто)$/i.test(text)) return true;
+  return false;
+}
+
 export async function deskItems(): Promise<
   {
     id: string;
     title: string;
     section: string;
+    sectionLabel: string;
     at: string | null;
     status: string;
     source: string;
@@ -233,33 +267,94 @@ export async function deskItems(): Promise<
     rewritten: boolean;
     hidden: string;
     source: string;
+    source_title: string;
     image_show: string | null;
     image_clean_state: string | null;
   }>(
-    `SELECT id, title, rubric, published_at,
+    `SELECT id,
+            COALESCE(NULLIF(rewritten_title, ''), NULLIF(title, ''), '') AS title,
+            rubric, published_at,
             COALESCE(rewritten_body, '') <> '' AS rewritten,
             COALESCE(hidden_reason, '') AS hidden,
-            source, image_show, image_clean_state
+            source, COALESCE(NULLIF(source_title, ''), source) AS source_title,
+            image_show, image_clean_state
      FROM archive_items
+     WHERE id NOT IN (SELECT id FROM admin_deleted)
      ORDER BY published_at DESC NULLS LAST
      LIMIT 200`,
   );
-  return rows.rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    section: row.rubric,
-    at: row.published_at ? row.published_at.toISOString() : null,
-    status: row.hidden ? row.hidden : row.rewritten ? "готово" : row.source === "krasno" ? "редакция" : "ждёт",
-    source: row.source,
-    imageShow: row.image_show ?? "clean",
-    imageState: row.image_clean_state ?? "",
-  }));
+  return rows.rows
+    .filter((row) => !deskJunk(row.title))
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      section: row.rubric,
+      sectionLabel: SECTION_LABEL[row.rubric] ?? "Новости",
+      at: row.published_at ? row.published_at.toISOString().slice(0, 10) : null,
+      status: deskStatus({
+        hidden: row.hidden,
+        rewritten: row.rewritten,
+        source: row.source,
+        imageState: row.image_clean_state,
+      }),
+      source: row.source_title,
+      imageShow: row.image_show ?? "clean",
+      imageState: row.image_clean_state ?? "",
+    }));
 }
 
 export async function setHidden(id: string, hidden: boolean): Promise<void> {
   const pool = await db();
   if (!pool) throw new Error("store");
   await pool.query(`UPDATE archive_items SET hidden_reason = $2 WHERE id = $1`, [id, hidden ? "admin" : null]);
+}
+
+function asRoute(value: unknown): BusRoute | null {
+  if (!value || typeof value !== "object") return null;
+  const row = value as Partial<BusRoute>;
+  if (!row.id || !row.number) return null;
+  return {
+    id: String(row.id),
+    number: String(row.number),
+    name: String(row.name ?? ""),
+    forward: Array.isArray(row.forward) ? row.forward : [],
+    back: Array.isArray(row.back) ? row.back : [],
+    weekday: Array.isArray(row.weekday) ? row.weekday : [],
+    weekend: Array.isArray(row.weekend) ? row.weekend : [],
+  };
+}
+
+export async function listRoutes(): Promise<BusRoute[]> {
+  const pool = await db();
+  if (!pool) return memory.routes;
+  const rows = await pool.query<{ payload: BusRoute }>(
+    `SELECT payload FROM bus_routes ORDER BY (payload->>'number')`,
+  );
+  return rows.rows.map((row) => asRoute(row.payload)).filter((row): row is BusRoute => Boolean(row));
+}
+
+export async function getRoute(id: string): Promise<BusRoute | null> {
+  return (await listRoutes()).find((route) => route.id === id) ?? null;
+}
+
+export async function saveRoute(route: BusRoute): Promise<void> {
+  const clean = asRoute(route);
+  if (!clean) throw new Error("route");
+  memory.routes = memory.routes.filter((item) => item.id !== clean.id);
+  memory.routes.push(clean);
+  const pool = await db();
+  if (!pool) return;
+  await pool.query(
+    `INSERT INTO bus_routes (id, payload) VALUES ($1, $2::jsonb)
+     ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload, updated_at = now()`,
+    [clean.id, JSON.stringify(clean)],
+  );
+}
+
+export async function deleteRoute(id: string): Promise<void> {
+  memory.routes = memory.routes.filter((item) => item.id !== id);
+  const pool = await db();
+  if (pool) await pool.query(`DELETE FROM bus_routes WHERE id = $1`, [id]);
 }
 
 export async function requeue(id: string): Promise<void> {

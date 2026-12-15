@@ -26,6 +26,7 @@ import { Route as ApiBoardRouteImport } from './routes/api/board'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
 import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as TransportIdRouteImport } from './routes/transport.$id'
 import { Route as ApiAdminDeleteRouteImport } from './routes/api/admin/delete'
 import { Route as ApiAdminDeskRouteImport } from './routes/api/admin/desk'
 import { Route as ApiAdminEditRouteImport } from './routes/api/admin/edit'
@@ -121,6 +122,11 @@ const NewsSlugRoute = NewsSlugRouteImport.update({
   path: '/news/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TransportIdRoute = TransportIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => TransportRoute,
+} as any)
 const ApiAdminDeleteRoute = ApiAdminDeleteRouteImport.update({
   id: '/api/admin/delete',
   path: '/api/admin/delete',
@@ -178,13 +184,14 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
-  '/transport': typeof TransportRoute
+  '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/transport/$id': typeof TransportIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -206,13 +213,14 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
-  '/transport': typeof TransportRoute
+  '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/transport/$id': typeof TransportIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -235,13 +243,14 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
   '/terms': typeof TermsRoute
-  '/transport': typeof TransportRoute
+  '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive_/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/transport/$id': typeof TransportIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -272,6 +281,7 @@ export interface FileRouteTypes {
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
+    | '/transport/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -300,6 +310,7 @@ export interface FileRouteTypes {
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
+    | '/transport/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/api/digest'
     | '/archive_/$id'
     | '/news/$slug'
+    | '/transport/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -350,7 +362,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
   TermsRoute: typeof TermsRoute
-  TransportRoute: typeof TransportRoute
+  TransportRoute: typeof TransportRouteWithChildren
   ZhkhRoute: typeof ZhkhRoute
   ApiBoardRoute: typeof ApiBoardRoute
   ApiDigestRoute: typeof ApiDigestRoute
@@ -488,6 +500,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NewsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/transport/$id': {
+      id: '/transport/$id'
+      path: '/$id'
+      fullPath: '/transport/$id'
+      preLoaderRoute: typeof TransportIdRouteImport
+      parentRoute: typeof TransportRoute
+    }
     '/api/admin/delete': {
       id: '/api/admin/delete'
       path: '/api/admin/delete'
@@ -564,6 +583,18 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface TransportRouteChildren {
+  TransportIdRoute: typeof TransportIdRoute
+}
+
+const TransportRouteChildren: TransportRouteChildren = {
+  TransportIdRoute: TransportIdRoute,
+}
+
+const TransportRouteWithChildren = TransportRoute._addFileChildren(
+  TransportRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
@@ -575,7 +606,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
   TermsRoute: TermsRoute,
-  TransportRoute: TransportRoute,
+  TransportRoute: TransportRouteWithChildren,
   ZhkhRoute: ZhkhRoute,
   ApiBoardRoute: ApiBoardRoute,
   ApiDigestRoute: ApiDigestRoute,

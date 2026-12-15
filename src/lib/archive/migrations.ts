@@ -131,6 +131,13 @@ ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS image_clean_attempts INTEGER 
 ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS image_clean_state TEXT;
 `;
 
+export const ARCHIVE_SQL_0008 = `CREATE TABLE IF NOT EXISTS bus_routes (
+  id TEXT PRIMARY KEY,
+  payload JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -139,6 +146,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0005_feed_gate.sql", sql: ARCHIVE_SQL_0005 },
   { name: "0006_board.sql", sql: ARCHIVE_SQL_0006 },
   { name: "0007_photo_clean.sql", sql: ARCHIVE_SQL_0007 },
+  { name: "0008_bus_routes.sql", sql: ARCHIVE_SQL_0008 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */
