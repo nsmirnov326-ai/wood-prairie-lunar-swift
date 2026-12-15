@@ -305,6 +305,12 @@ async function execute(deps: CycleDeps): Promise<CycleReport> {
     return await editPending(deps);
   } finally {
     await Promise.resolve(deps.lock.release());
+    try {
+      const { cleanNewPhotos } = await import("../photos/run.ts");
+      await cleanNewPhotos(deps.now);
+    } catch {
+      // Чистка фото не должна срывать редактуру.
+    }
   }
 }
 

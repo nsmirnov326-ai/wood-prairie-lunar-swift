@@ -1,0 +1,86 @@
+import { readEnv } from "../env.server.ts";
+import { maskKey } from "../llm/settings.ts";
+import { cropSquare, padToSquare } from "./square.ts";
+
+export const CLEAN_PROMPT =
+  "Using image 0, remove all overlaid text, captions, logos and watermarks. Keep the photo otherwise unchanged, same composition, do not add objects.";
+
+export const DEFAULT_CF_ACCOUNT = "ae30efe1cbde5fa4009b0c602e0c14e9";
+
+export type CleanConfig = {
+  enabled: boolean;
+  accountId: string;
+  token: string | null;
+  cap: number;
+  used: number;
+  errors: number;
+};
+
+export function cleanConfigFrom(source: {
+  account?: string | null;
+  token?: string | null;
+  enabled?: string | null;
+  cap?: string | null;
+  used?: number;
+  errors?: number;
+  env?: NodeJS.ProcessEnv;
+}): CleanConfig {
+  const env = source.env ?? process.env;
+  const account = source.account?.trim() || readEnv("CLOUDFLARE_ACCOUNT_ID", env) || DEFAULT_CF_ACCOUNT;
+  const token = source.token?.trim() || readEnv("CLOUDFLARE_API_TOKEN", env) || null;
+  const capRaw = Number(source.cap ?? readEnv("CLOUDFLARE_IMAGE_CAP", env) ?? 30);
+  const cap = Number.isFinite(capRaw) ? Math.min(200, Math.max(0, Math.floor(capRaw))) : 30;
+  const enabled = source.enabled === "0" ? false : source.enabled === "1" ? true : Boolean(token);
+  return { enabled: enabled && Boolean(token) && cap > 0, accountId: account, token, cap, used: source.used ?? 0, errors: source.errors ?? 0 };
+}
+
+export function parseModelImage(body: unknown, contentType: string | null): Buffer | null {
+  if (contentType?.includes("image/") && body instanceof Uint8Array) return Buffer.from(body);
+  const record = body as { result?: { image?: string }; image?: string } | null;
+  const raw = record?.result?.image ?? record?.image;
+  if (typeof raw !== "string" || raw.length < 4) return null;
+  const data = raw.includes(",") ? raw.slice(raw.indexOf(",") + 1) : raw;
+  return Buffer.from(data, "base64");
+}
+
+export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImpl: typeof fetch): Promise<Buffer> {
+  if (!config.token) throw new Error("token");
+  const pad = await padToSquare(input);
+  const form = new FormData();
+  form.append("prompt", CLEAN_PROMPT);
+  form.append("width", "1024");
+  form.append("height", "1024");
+  form.append("input_image_0", new Blob([new Uint8Array(pad.jpeg)], { type: "image/jpeg" }), "photo.jpg");
+  const response = await fetchImpl(
+    `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-9b`,
+    { method: "POST", headers: { authorization: `Bearer ${config.token}` }, body: form },
+  );
+  if (!response.ok) throw new Error(`http ${response.status}`);
+  const type = response.headers.get("content-type");
+  const parsed = type?.includes("image/")
+    ? parseModelImage(new Uint8Array(await response.arrayBuffer()), type)
+    : parseModelImage(await response.json(), type);
+  if (!parsed) throw new Error("empty");
+  return cropSquare(parsed, pad);
+}
+
+export function publicClean(config: CleanConfig): {
+  cfAccount: string;
+  cfEnabled: boolean;
+  cfCap: number;
+  cfToday: number;
+  cfErrors: number;
+  cfKeyState: "задан" | "не задан";
+  cfKeyMask: string | null;
+} {
+  const masked = maskKey(config.token);
+  return {
+    cfAccount: config.accountId,
+    cfEnabled: config.enabled,
+    cfCap: config.cap,
+    cfToday: config.used,
+    cfErrors: config.errors,
+    cfKeyState: masked.state,
+    cfKeyMask: masked.mask,
+  };
+}

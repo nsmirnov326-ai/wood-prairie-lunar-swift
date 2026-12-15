@@ -15,6 +15,7 @@ import {
   type AdPlace,
   type ContactKind,
 } from "./board.ts";
+import { rerunImage, saveCleanSettings, setImageChoice } from "./photos/run.ts";
 
 function ipOf(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -77,6 +78,10 @@ export async function handleDesk(request: Request): Promise<Response> {
       await requeue(id);
     } else if (action === "photo") {
       await setPhoto(id, typeof body.image === "string" ? body.image : "");
+    } else if (action === "photo-show") {
+      await setImageChoice(id, body.show === "original" ? "original" : "clean");
+    } else if (action === "photo-clean") {
+      await rerunImage(id);
     } else if (action === "ad") {
       const slot = body.slot === "header" || body.slot === "side" ? body.slot : "feed";
       await saveAd({

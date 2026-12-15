@@ -253,6 +253,9 @@ export type StoredArchiveRow = {
   price: string | null;
   address: string | null;
   image_url: string | null;
+  image_clean?: string | null;
+  image_show?: string | null;
+  image_clean_state?: string | null;
   cluster_id: string | null;
   dedup_stage: string | null;
   dedup_score: number | string | null;
@@ -354,6 +357,13 @@ export function rowFromCityItem(item: CityItem): StoredArchiveRow {
 
 export type HighlightMode = "fts" | "trigram" | "none";
 
+function photoOf(row: StoredArchiveRow | undefined): string | null {
+  if (!row) return null;
+  if (row.image_show === "original") return row.image_url;
+  if (row.image_clean_state === "ok" && row.image_clean) return row.image_clean;
+  return row.image_url;
+}
+
 export function cardsFromRows(
   rows: StoredArchiveRow[],
   snapshot: LlmSnapshot,
@@ -409,7 +419,7 @@ export function cardsFromRows(
       when: dayLabel(at),
       sourceTitle: item.sourceTitle,
       sourceUrl: item.url,
-      image: sourceImage(item.image ?? row?.image_url),
+      image: sourceImage(photoOf(row) ?? item.image),
       also: alsoLine(item.sourceTitle, item.alsoReported),
       address: row?.address ?? null,
       venue: row?.venue ?? null,
