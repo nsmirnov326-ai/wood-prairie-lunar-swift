@@ -1,12 +1,10 @@
 import { getRequest } from "@tanstack/react-start/server";
 import { readEnv } from "../env.server.ts";
 import {
-  ADMIN_COOKIE,
+  adminAccess,
   adminCookie,
-  adminSessionValid,
   clearAdminCookie,
   passwordMatches,
-  readCookie,
   sessionSecret,
   signAdminSession,
 } from "./session.ts";
@@ -40,10 +38,7 @@ function clientIp(request: Request): string {
 }
 
 export function isAdminCookie(header: string | null): boolean {
-  const key = secret();
-  if (!key || !header) return false;
-  const token = readCookie(header, ADMIN_COOKIE);
-  return Boolean(token && adminSessionValid(token, key));
+  return adminAccess(header, secret());
 }
 
 export async function requestIsAdmin(): Promise<boolean> {

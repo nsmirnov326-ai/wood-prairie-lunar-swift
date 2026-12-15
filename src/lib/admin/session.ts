@@ -42,6 +42,13 @@ export function adminSessionValid(token: string, secret: string, now = Date.now(
   }
 }
 
+/** Сценарий и ключ: только живая служебная сессия. Без пароля на сервере доступа нет. */
+export function adminAccess(cookieHeader: string | null, secret: string | null, now = Date.now()): boolean {
+  if (!secret || !cookieHeader) return false;
+  const token = readCookie(cookieHeader, ADMIN_COOKIE);
+  return Boolean(token && adminSessionValid(token, secret, now));
+}
+
 export function readCookie(header: string, name: string): string | null {
   for (const part of header.split(";")) {
     const [key, ...rest] = part.trim().split("=");
