@@ -72,6 +72,26 @@ td{padding:14px 0;border-bottom:1px solid var(--l);vertical-align:top;line-heigh
 .nums a{display:flex;flex-direction:column;justify-content:center;min-height:72px;padding:10px 14px;border:2px solid var(--i);color:var(--i);text-decoration:none;font-weight:600}
 .nums b{font:900 1.8rem/1.1 var(--s);color:var(--b)}
 .ft{padding:26px 16px 44px;font-size:.8rem;color:var(--g);border-top:3px double var(--i);margin-top:30px}
+.frame{position:relative;display:grid;place-items:center;overflow:hidden;width:76px;height:76px;border-radius:3px}
+.frame.tall{width:100%;height:280px;margin:0 0 16px;border:2px solid var(--i);border-radius:0}
+.frame .blur{position:absolute;inset:-12px;background-size:cover;background-position:center;filter:blur(12px);transform:scale(1.2)}
+.frame img{position:relative;width:100%;height:100%;object-fit:contain}
+.cover{position:relative;color:#fff;font:800 .72rem Manrope,system-ui,sans-serif;padding:6px}
+.tear{display:inline-grid;justify-items:center;min-width:72px;padding:6px 10px 8px;background:#fff;border:2px solid var(--i);animation:tear .7s ease}
+.tear b{font:900 1.8rem/1 var(--s)}
+.tear small{font:700 .72rem Manrope,system-ui,sans-serif;text-transform:capitalize}
+@keyframes tear{from{transform:rotateX(-80deg);opacity:.2}to{transform:none;opacity:1}}
+.buses{display:grid;gap:8px;margin:12px 0 18px}
+.bus{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;padding:12px;background:#FBF8F1;border:2px solid var(--i);cursor:pointer}
+.bus.on{background:#fff}
+.panel{margin:.3em 0 0;padding-left:1.1em}
+.promo{position:relative;display:block;margin:10px 0}
+.promo img{display:block;width:100%;max-height:160px;object-fit:contain;background:#1A2330}
+.promo small{position:absolute;left:6px;bottom:6px;background:#fff;color:#1A2330;font:700 .68rem Manrope,system-ui,sans-serif;padding:2px 6px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.tabs button{min-height:44px;padding:0 12px;border:2px solid var(--i);background:#fff;font:800 .9rem Manrope,system-ui,sans-serif;cursor:pointer}
+.tabs button.on{background:var(--i);color:#fff}
+.hp{position:absolute;left:-9999px;height:0;width:0}
 @media(min-width:760px){.hero svg{aspect-ratio:8/5}.nums{grid-template-columns:repeat(4,1fr)}nav{grid-template-columns:repeat(6,1fr)}nav a{flex-direction:row;gap:8px;font-size:.98rem;border-bottom:0}.mast{gap:20px}.mast svg{width:76px}}
 @media(min-width:860px){.g{grid-template-columns:1.65fr 1fr;gap:40px}.side{order:0}}
 @keyframes f{from{opacity:0}}

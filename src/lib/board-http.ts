@@ -1,0 +1,106 @@
+import { getRequest } from "@tanstack/react-start/server";
+import { isAdminCookie } from "./admin/http.ts";
+import {
+  addClassified,
+  boardAllowed,
+  deleteClassified,
+  deskItems,
+  listClassifieds,
+  liveAds,
+  requeue,
+  revealPhone,
+  saveAd,
+  setHidden,
+  setPhoto,
+  type AdPlace,
+  type ContactKind,
+} from "./board.ts";
+
+function ipOf(request: Request): string {
+  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+}
+
+export async function handleBoard(request: Request): Promise<Response> {
+  if (request.method === "GET") {
+    const [classifieds, ads] = await Promise.all([listClassifieds(), liveAds()]);
+    return Response.json({ classifieds, ads }, { headers: { "cache-control": "no-store" } });
+  }
+  if (!boardAllowed(ipOf(request))) return Response.json({ error: "rate" }, { status: 429 });
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: "json" }, { status: 400 });
+  }
+  if (typeof body.website === "string" && body.website.trim()) return Response.json({ ok: true });
+  if (body.action === "phone" && typeof body.id === "string") {
+    const phone = await revealPhone(body.id);
+    return Response.json({ phone });
+  }
+  if (body.consent !== true) return Response.json({ error: "consent" }, { status: 400 });
+  const category = typeof body.category === "string" ? body.category.trim() : "";
+  const text = typeof body.body === "string" ? body.body.trim() : "";
+  const kind = body.contactKind === "email" || body.contactKind === "social" ? body.contactKind : "phone";
+  const contact = typeof body.contact === "string" ? body.contact.trim() : "";
+  if (!category || text.length < 8 || contact.length < 4) return Response.json({ error: "text" }, { status: 400 });
+  const id = await addClassified({ category, body: text, contactKind: kind as ContactKind, contact });
+  return Response.json({ ok: true, id }, { headers: { "cache-control": "no-store" } });
+}
+
+async function guard(request: Request): Promise<Response | null> {
+  if (!isAdminCookie(request.headers.get("cookie"))) return Response.json({ error: "unauthorized" }, { status: 401 });
+  return null;
+}
+
+export async function handleDesk(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  if (request.method === "GET") {
+    return Response.json({ items: await deskItems() }, { headers: { "cache-control": "no-store" } });
+  }
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json({ error: "json" }, { status: 400 });
+  }
+  const action = typeof body.action === "string" ? body.action : "";
+  const id = typeof body.id === "string" ? body.id : "";
+  try {
+    if (action === "delete-note") {
+      await deleteClassified(id);
+    } else if (action === "hide") {
+      await setHidden(id, true);
+    } else if (action === "show") {
+      await setHidden(id, false);
+    } else if (action === "rewrite") {
+      await requeue(id);
+    } else if (action === "photo") {
+      await setPhoto(id, typeof body.image === "string" ? body.image : "");
+    } else if (action === "ad") {
+      const slot = body.slot === "header" || body.slot === "side" ? body.slot : "feed";
+      await saveAd({
+        id: id || `slot/${crypto.randomUUID()}`,
+        slot: slot as AdPlace,
+        imageUrl: typeof body.image === "string" ? body.image : "",
+        link: typeof body.link === "string" ? body.link : "",
+        active: body.active !== false,
+        startsOn: typeof body.startsOn === "string" && body.startsOn ? body.startsOn : null,
+        endsOn: typeof body.endsOn === "string" && body.endsOn ? body.endsOn : null,
+      });
+    } else {
+      return Response.json({ error: "action" }, { status: 400 });
+    }
+  } catch {
+    return Response.json({ error: "store" }, { status: 503 });
+  }
+  return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+export function deskRequest(): Request | null {
+  try {
+    return getRequest();
+  } catch {
+    return null;
+  }
+}

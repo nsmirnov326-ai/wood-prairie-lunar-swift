@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { AdminDelete, IssueFrame } from "@/components/paper";
+import { AdminDelete, IssueFrame, PhotoFrame } from "@/components/paper";
 import { loadArchiveItem } from "@/lib/archive/pages";
 import { withoutRepeatedHeadline } from "@/lib/city-feed";
 import { loadAdminFlag } from "@/lib/admin/flag";
@@ -130,20 +130,7 @@ function ArchiveItemPage() {
               </p>
               <h1>{item.title}</h1>
               {item.rewritten && item.lead ? <p className="lead">{item.lead}</p> : null}
-              {item.image ? (
-                <img
-                  src={item.image}
-                  alt=""
-                  style={{
-                    display: "block",
-                    width: "100%",
-                    maxHeight: 420,
-                    objectFit: "cover",
-                    border: "2px solid var(--i)",
-                    margin: "0 0 16px",
-                  }}
-                />
-              ) : null}
+              <PhotoFrame src={item.image} section={item.section} tall />
               <div className="body">
                 {paragraphs.map((paragraph) => (
                   <p key={paragraph.slice(0, 80)}>{paragraph}</p>
@@ -180,13 +167,15 @@ function ArchiveItemPage() {
               {item.also ? <p className="mt">{item.also}</p> : null}
               <AdminDelete id={item.id} url={item.sourceUrl} />
               {admin ? <ManualEdit id={item.id} title={item.title} lead={item.lead} text={item.text} /> : null}
-              {item.sourceUrl ? (
+              {item.section === "afisha" && item.sourceUrl ? (
                 <p className="mt">
                   <a href={item.sourceUrl} target="_blank" rel="noreferrer">
-                    Источник: {item.sourceTitle || "оригинал"}
+                    Подробности и регистрация — у организатора
                   </a>
                 </p>
-              ) : null}
+              ) : (
+                <p className="mt">По материалам открытых источников</p>
+              )}
             </>
           ) : !data.enabled ? (
             <>
