@@ -21,33 +21,6 @@ const NOTES = [
   "При аварии звоните в диспетчерскую: номер на двери подъезда. В беде — 112.",
 ];
 
-const ROUTES: { num: string; title: string; note: string; stops: string }[] = [
-  {
-    num: "21",
-    title: "Центр — Заречье",
-    note: "Остановка «Московские ворота» на время ремонта — у проспекта, на сто метров ближе к центру",
-    stops: "Вокзал 6:40 · Центр 6:48 · Московские ворота 6:55 · Заречье 7:10. Далее каждые 20 минут до 22:00.",
-  },
-  {
-    num: "35",
-    title: "Вокзал — Испытателей",
-    note: "Идёт в объезд по Чкалова, рейс дольше на 4–6 минут",
-    stops: "Вокзал 6:30 · Чкалова 6:42 · Испытателей 6:55. Интервал 15–20 минут, последний рейс 21:40.",
-  },
-  {
-    num: "7",
-    title: "Кольцевой",
-    note: "Без изменений",
-    stops: "Центр 6:50 · Рынок 7:00 · Школа 7:10 · Центр 7:25. Круг около 35 минут, до 21:30.",
-  },
-  {
-    num: "12",
-    title: "Маршрутка",
-    note: "Последний рейс теперь в 22:10, было 22:30",
-    stops: "Вокзал 7:00 · Испытателей 7:15 · Заречье 7:30. Последний от вокзала в 22:10.",
-  },
-];
-
 const PLACES: [string, string, string, string, PaperIcon][] = [
   ["Администрация", "ул. Чкалова, 25", "Часы ориентировочно: пн–пт, 9:00–18:00", "#1E3A52", "home"],
   ["МФЦ", "пр-т Испытателей, 7", "Часы ориентировочно: пн–сб, 9:00–20:00", "#B8432F", "note"],
@@ -473,25 +446,35 @@ function SideAd() {
   return <AdMark creative={ads.side} />;
 }
 
-function BusBoard() {
-  const [open, setOpen] = useState<string | null>(null);
+function RouteTiles() {
+  const [routes, setRoutes] = useState<
+    { id: string; number: string; name: string; forward: { name: string }[]; weekday: string[]; weekend: string[] }[]
+  >([]);
+  useEffect(() => {
+    void fetch("/api/board")
+      .then((response) => response.json())
+      .then((data: { routes?: typeof routes }) => setRoutes(data.routes ?? []))
+      .catch(() => setRoutes([]));
+  }, []);
+  if (!routes.length) return <p className="none">Расписание ещё не заполнено.</p>;
   return (
     <div className="buses">
-      {ROUTES.map((route) => (
-        <button
-          key={route.num}
-          type="button"
-          className={open === route.num ? "bus on" : "bus"}
-          onClick={() => setOpen((value) => (value === route.num ? null : route.num))}
-        >
-          <span className="rt">{route.num}</span>
-          <span>
-            <b>{route.title}</b>
-            <span className="mt">{route.note}</span>
-            {open === route.num ? <span className="mt">{route.stops}</span> : null}
-          </span>
-        </button>
-      ))}
+      {routes.map((route) => {
+        const from = route.forward[0]?.name;
+        const to = route.forward[route.forward.length - 1]?.name;
+        const span = from && to && from !== to ? `${from} → ${to}` : route.name;
+        return (
+          <a key={route.id} className="bus" href={`/transport/${encodeURIComponent(route.id)}`}>
+            <span className="rt">{route.number}</span>
+            <span>
+              <b>{span}</b>
+              <span className="mt">
+                {route.weekday.length || route.weekend.length ? "Расписание на странице маршрута" : "Расписание ещё не заполнено"}
+              </span>
+            </span>
+          </a>
+        );
+      })}
     </div>
   );
 }
@@ -504,7 +487,7 @@ function Transport({ pages }: { pages: PageBundle }) {
     return (
       <div className="pg">
         <h1>Транспорт</h1>
-        <BusBoard />
+        <RouteTiles />
         <p className="lead">Сообщения о маршрутах, тарифах и перекрытиях.</p>
         {page.length ? (
           page.map((item) => <Item key={item.id} item={item} />)
@@ -518,29 +501,8 @@ function Transport({ pages }: { pages: PageBundle }) {
   return (
     <div className="pg">
       <h1>Транспорт</h1>
-      <p className="lead">Что изменилось из-за ремонта у ворот.</p>
-      <table>
-        <thead>
-          <tr>
-            <th>Маршрут</th>
-            <th>Что изменилось</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ROUTES.map((route) => (
-            <tr key={route.num}>
-              <td>
-                <span className="rt">{route.num}</span>
-              </td>
-              <td>
-                <b>{route.title}</b>
-                <br />
-                {route.note}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <RouteTiles />
+      <p className="none">Расписание ещё не заполнено.</p>
     </div>
   );
 }

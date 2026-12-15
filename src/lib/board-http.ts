@@ -4,18 +4,20 @@ import {
   addClassified,
   boardAllowed,
   deleteClassified,
+  deleteRoute,
   deskItems,
   listClassifieds,
+  listRoutes,
   liveAds,
   requeue,
   revealPhone,
   saveAd,
+  saveRoute,
   setHidden,
   setPhoto,
   type AdPlace,
   type ContactKind,
 } from "./board.ts";
-import { rerunImage, saveCleanSettings, setImageChoice } from "./photos/run.ts";
 
 function ipOf(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -23,8 +25,8 @@ function ipOf(request: Request): string {
 
 export async function handleBoard(request: Request): Promise<Response> {
   if (request.method === "GET") {
-    const [classifieds, ads] = await Promise.all([listClassifieds(), liveAds()]);
-    return Response.json({ classifieds, ads }, { headers: { "cache-control": "no-store" } });
+    const [classifieds, ads, routes] = await Promise.all([listClassifieds(), liveAds(), listRoutes()]);
+    return Response.json({ classifieds, ads, routes }, { headers: { "cache-control": "no-store" } });
   }
   if (!boardAllowed(ipOf(request))) return Response.json({ error: "rate" }, { status: 429 });
   let body: Record<string, unknown> = {};
@@ -67,8 +69,12 @@ export async function handleDesk(request: Request): Promise<Response> {
   }
   const action = typeof body.action === "string" ? body.action : "";
   const id = typeof body.id === "string" ? body.id : "";
+  const { rerunImage, setImageChoice } = await import("./photos/run.ts");
   try {
-    if (action === "delete-note") {
+    if (action === "delete") {
+      const { hideItem } = await import("./admin/store.ts");
+      await hideItem(id, "");
+    } else if (action === "delete-note") {
       await deleteClassified(id);
     } else if (action === "hide") {
       await setHidden(id, true);
@@ -82,6 +88,12 @@ export async function handleDesk(request: Request): Promise<Response> {
       await setImageChoice(id, body.show === "original" ? "original" : "clean");
     } else if (action === "photo-clean") {
       await rerunImage(id);
+    } else if (action === "route-save") {
+      const route = body.route;
+      if (!route || typeof route !== "object") return Response.json({ error: "route" }, { status: 400 });
+      await saveRoute(route as never);
+    } else if (action === "route-delete") {
+      await deleteRoute(id);
     } else if (action === "ad") {
       const slot = body.slot === "header" || body.slot === "side" ? body.slot : "feed";
       await saveAd({

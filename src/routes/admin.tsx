@@ -24,12 +24,78 @@ type DeskItem = {
   id: string;
   title: string;
   section: string;
+  sectionLabel?: string;
   at: string | null;
   status: string;
   source: string;
   imageShow?: string;
   imageState?: string;
 };
+
+function RouteEditor({
+  act,
+}: {
+  act: (action: string, id: string, extra?: Record<string, unknown>) => Promise<void>;
+}) {
+  const [number, setNumber] = useState("");
+  const [name, setName] = useState("");
+  const [stops, setStops] = useState("");
+  const [times, setTimes] = useState("");
+  const [weekend, setWeekend] = useState("");
+  function parseStops(text: string) {
+    return text
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const [stopName, lat, lon] = line.split("|").map((part) => part.trim());
+        const stop: { name: string; lat?: number; lon?: number } = { name: stopName ?? "" };
+        if (lat && lon && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon))) {
+          stop.lat = Number(lat);
+          stop.lon = Number(lon);
+        }
+        return stop;
+      });
+  }
+  function timesOf(text: string) {
+    return text
+      .split(/[\n,]/)
+      .map((part) => part.trim())
+      .filter((part) => /^\d{1,2}:\d{2}$/.test(part));
+  }
+  return (
+    <div className="fm">
+      <p>
+        Номер, название и остановки. Координаты необязательны: «Название | 56.12 | 38.14». Время отправления — ЧЧ:ММ.
+        Если время не указано, на сайте будет «Расписание ещё не заполнено».
+      </p>
+      <input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Номер" />
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название" />
+      <textarea value={stops} onChange={(e) => setStops(e.target.value)} placeholder="Остановки туда, по одной на строку" />
+      <textarea value={times} onChange={(e) => setTimes(e.target.value)} placeholder="Будни, ЧЧ:ММ" />
+      <textarea value={weekend} onChange={(e) => setWeekend(e.target.value)} placeholder="Выходные, ЧЧ:ММ" />
+      <button
+        className="btn"
+        type="button"
+        onClick={() =>
+          void act("route-save", number.trim(), {
+            route: {
+              id: number.trim(),
+              number: number.trim(),
+              name: name.trim(),
+              forward: parseStops(stops),
+              back: [],
+              weekday: timesOf(times),
+              weekend: timesOf(weekend),
+            },
+          })
+        }
+      >
+        Сохранить маршрут
+      </button>
+    </div>
+  );
+}
 
 function Desk(props: {
   onLogout: () => void;
@@ -85,6 +151,7 @@ function Desk(props: {
           ["news", "Новости"],
           ["afisha", "Афиша"],
           ["notes", "Объявления"],
+          ["routes", "Маршруты"],
           ["ads", "Реклама"],
           ["settings", "Настройки"],
         ].map(([id, title]) => (
@@ -106,42 +173,54 @@ function Desk(props: {
             </select>
             <select value={status} onChange={(e) => setStatus(e.target.value)}>
               <option value="all">Любой статус</option>
-              <option value="готово">Готово</option>
-              <option value="ждёт">Ждёт пересказ</option>
-              <option value="admin">Скрыто</option>
-              <option value="failed">Не вышло</option>
+              <option value="видно">Видно</option>
+              <option value="скрыто">Скрыто</option>
+              <option value="ждёт пересказ">Ждёт пересказ</option>
+              <option value="пересказ не вышел">Пересказ не вышел</option>
+              <option value="чистится фото">Чистится фото</option>
             </select>
           </div>
           {shown
             .filter((item) => (tab === "afisha" ? item.section === "afisha" : true))
             .map((item) => (
-              <p key={item.id} className="ad">
+              <article key={item.id} className="ad">
                 <b>{item.title}</b> <span className="chip">{item.status}</span>
                 <span className="mt">
                   {" "}
-                  {item.section}
-                  {item.at ? ` · ${item.at.slice(0, 10)}` : ""}
+                  {item.sectionLabel ?? item.section} · {item.source}
+                  {item.at ? ` · ${item.at}` : ""}
                 </span>
-                <a href={`/archive/${encodeURIComponent(item.id)}`}>Открыть</a>{" "}
-                <button className="x" type="button" onClick={() => void act("hide", item.id)}>
-                  Скрыть
-                </button>
-                <button className="x" type="button" onClick={() => void act("show", item.id)}>
-                  Показать
-                </button>
-                <button className="x" type="button" onClick={() => void act("rewrite", item.id)}>
-                  Переписать
-                </button>
-                <button
-                  className="x"
-                  type="button"
-                  onClick={() => void act("photo-show", item.id, { show: item.imageShow === "original" ? "clean" : "original" })}
-                >
-                  {item.imageShow === "original" ? "Оригинал" : "Очищенное"}
-                </button>
-                <button className="x" type="button" onClick={() => void act("photo-clean", item.id)}>
-                  Очистить фото
-                </button>
+                <p>
+                  <a href={`/archive/${encodeURIComponent(item.id)}#edit`}>Изменить</a>{" "}
+                  <button className="x" type="button" onClick={() => void act("hide", item.id)}>
+                    Скрыть
+                  </button>
+                  <button className="x" type="button" onClick={() => void act("show", item.id)}>
+                    Показать
+                  </button>
+                  <button className="x" type="button" onClick={() => void act("rewrite", item.id)}>
+                    Переписать снова
+                  </button>
+                  <button
+                    className="x"
+                    type="button"
+                    onClick={() => void act("photo-show", item.id, { show: item.imageShow === "original" ? "clean" : "original" })}
+                  >
+                    {item.imageShow === "original" ? "Показать очищенное" : "Показать оригинал"}
+                  </button>
+                  <button className="x" type="button" onClick={() => void act("photo-clean", item.id)}>
+                    Очистить снова
+                  </button>
+                  <button
+                    className="x"
+                    type="button"
+                    onClick={() => {
+                      if (confirm("Удалить эту публикацию?")) void act("delete", item.id);
+                    }}
+                  >
+                    Удалить
+                  </button>
+                </p>
                 <button
                   className="x"
                   type="button"
@@ -169,7 +248,7 @@ function Desk(props: {
                     }}
                   />
                 </label>
-              </p>
+              </article>
             ))}
           <h2>Написать публикацию</h2>
           <div className="fm">
@@ -189,6 +268,7 @@ function Desk(props: {
           </div>
         </>
       ) : null}
+      {tab === "routes" ? <RouteEditor act={act} /> : null}
       {tab === "notes" ? <p className="mt">Снять объявление можно здесь, если знаете его id. Список живёт 30 дней.</p> : null}
       {tab === "notes" ? (
         <button className="btn" type="button" onClick={() => {
@@ -233,7 +313,7 @@ function Desk(props: {
           </a>
         </p>
       ) : null}
-      {note ? <p className="mt">{note}</p> : null}
+      {note ? <p className="lead" role="status">{note}</p> : null}
     </>
   );
 }

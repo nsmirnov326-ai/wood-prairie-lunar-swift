@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { articlesBy, formatDate } from "@/lib/content";
 import { Kicker } from "@/components/site-shell";
 
@@ -11,6 +11,8 @@ const ROWS = [
 ];
 
 function TransportPage() {
+  const path = useRouterState({ select: (state) => state.location.pathname }).replace(/\/$/, "");
+  if (path !== "/transport") return <Outlet />;
   const items = articlesBy("transport");
   return (
     <div>
