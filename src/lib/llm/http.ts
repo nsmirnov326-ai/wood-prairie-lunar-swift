@@ -37,6 +37,12 @@ export async function readStatus(
     pending = queue.pending;
     failed = queue.failed;
     lastError = queue.lastError;
+    const { archiveQueueCounts } = await import("../archive/store.ts");
+    const archived = await archiveQueueCounts();
+    if (archived) {
+      pending = archived.pending;
+      failed = archived.failed;
+    }
   } catch {
     pending = 0;
   }

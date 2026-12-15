@@ -1,0 +1,2 @@
+ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS rewrite_attempts INTEGER NOT NULL DEFAULT 0;

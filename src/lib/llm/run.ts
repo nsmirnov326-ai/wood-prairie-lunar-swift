@@ -178,10 +178,8 @@ export function passesRewriteCutoff(item: { id: string }, seenBefore: ReadonlySe
 }
 
 function pendingOf(digest: CityDigest, snapshot: LlmSnapshot): CityItem[] {
-  const items = storyList(digest);
-  const seen = seenBeforeIds(items);
-  return items.filter(
-    (item) => passesRewriteCutoff(item, seen) && needsRewrite(item, snapshot.items[item.id]),
+  return storyList(digest).filter(
+    (item) => item.source !== "krasno" && needsRewrite(item, snapshot.items[item.id]),
   );
 }
 
@@ -192,13 +190,13 @@ export function queueStats(
   const lastError = snapshot.lastError ?? null;
   if (!digest) return { pending: 0, failed: 0, lastError };
   const items = storyList(digest);
-  const seen = seenBeforeIds(items);
   let pending = 0;
   let failed = 0;
   for (const item of items) {
     const stored = snapshot.items[item.id];
-    if (passesRewriteCutoff(item, seen) && needsRewrite(item, stored)) pending += 1;
-    if (passesRewriteCutoff(item, seen) && stored?.fallback === "invalid") failed += 1;
+    if (item.source === "krasno") continue;
+    if (needsRewrite(item, stored)) pending += 1;
+    if (stored?.fallback === "invalid") failed += 1;
   }
   return { pending, failed, lastError };
 }
@@ -331,7 +329,19 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
 
   const digest = await readDigest(deps);
   const snapshot = await Promise.resolve(deps.results.read(now));
-  const pending = digest ? pendingOf(digest, snapshot) : [];
+  let pending = digest ? pendingOf(digest, snapshot) : [];
+  try {
+    const { listRewriteQueue } = await import("../archive/store.ts");
+    const queued = await listRewriteQueue(40);
+    const have = new Set(pending.map((item) => item.id));
+    for (const item of queued) {
+      if (have.has(item.id) || !needsRewrite(item, snapshot.items[item.id])) continue;
+      pending.push(item);
+      have.add(item.id);
+    }
+  } catch {
+    // Очередь архива необязательна: текущая сводка всё равно уходит в модель.
+  }
 
   if (budget.used >= config.dailyBudget) {
     return finish({

@@ -52,11 +52,16 @@ export const loadArchiveItem = createServerFn({ method: "GET" })
       }
     };
     const found = await readArchiveItem(data.id);
+    const publish = (item: ArchiveCard | null) => {
+      if (!item) return null;
+      if (item.rewritten || item.sourceTitle === "Красноармейск Сегодня") return item;
+      return null;
+    };
     if (found.item) {
       try {
-        return { ...found, item: await paint(await expandArchiveCard(found.item)) };
+        return { ...found, item: publish(await paint(await expandArchiveCard(found.item))) };
       } catch {
-        return { ...found, item: await paint(found.item) };
+        return { ...found, item: publish(await paint(found.item)) };
       }
     }
     try {
