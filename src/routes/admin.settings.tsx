@@ -20,21 +20,53 @@ function SettingsPage() {
   const [message, setMessage] = useState("");
   const [keyState, setKeyState] = useState(settings?.keyState ?? "не задан");
   const [keyMask, setKeyMask] = useState(settings?.keyMask ?? null);
+  const [cfAccount, setCfAccount] = useState(settings?.cfAccount ?? "ae30efe1cbde5fa4009b0c602e0c14e9");
+  const [cfToken, setCfToken] = useState("");
+  const [cfEnabled, setCfEnabled] = useState(settings?.cfEnabled ?? false);
+  const [cfCap, setCfCap] = useState(settings?.cfCap ?? 30);
+  const [cfToday, setCfToday] = useState(settings?.cfToday ?? 0);
+  const [cfKeyState, setCfKeyState] = useState(settings?.cfKeyState ?? "не задан");
+  const [cfKeyMask, setCfKeyMask] = useState(settings?.cfKeyMask ?? null);
   async function save(resetPrompt = false) {
     const response = await fetch("/api/admin/settings", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt: resetPrompt ? undefined : prompt, apiKey, resetPrompt }),
+      body: JSON.stringify({
+        prompt: resetPrompt ? undefined : prompt,
+        apiKey,
+        resetPrompt,
+        cfAccount,
+        cfToken,
+        cfEnabled,
+        cfCap,
+      }),
     });
     if (!response.ok) {
       setMessage("Не сохранилось.");
       return;
     }
-    const data = (await response.json()) as { prompt: string; keyState: "задан" | "не задан"; keyMask: string | null };
+    const data = (await response.json()) as {
+      prompt: string;
+      keyState: "задан" | "не задан";
+      keyMask: string | null;
+      cfAccount?: string;
+      cfEnabled?: boolean;
+      cfCap?: number;
+      cfToday?: number;
+      cfKeyState?: "задан" | "не задан";
+      cfKeyMask?: string | null;
+    };
     setPrompt(data.prompt);
     setKeyState(data.keyState);
     setKeyMask(data.keyMask);
     setApiKey("");
+    if (data.cfAccount) setCfAccount(data.cfAccount);
+    if (typeof data.cfEnabled === "boolean") setCfEnabled(data.cfEnabled);
+    if (typeof data.cfCap === "number") setCfCap(data.cfCap);
+    if (typeof data.cfToday === "number") setCfToday(data.cfToday);
+    if (data.cfKeyState) setCfKeyState(data.cfKeyState);
+    setCfKeyMask(data.cfKeyMask ?? null);
+    setCfToken("");
     setMessage(resetPrompt ? "Промпт сброшен." : "Сохранено.");
   }
   if (!settings) {
@@ -73,6 +105,21 @@ function SettingsPage() {
             <button className="btn" type="button" onClick={() => void save(true)}>
               Сбросить к стандартному
             </button>
+            <h2>Очистка фото</h2>
+            <label htmlFor="cf-account">Cloudflare Account ID</label>
+            <input id="cf-account" value={cfAccount} onChange={(e) => setCfAccount(e.target.value)} />
+            <p className="mt">
+              Токен Cloudflare: {cfKeyState}
+              {cfKeyMask ? ` ${cfKeyMask}` : ""}
+            </p>
+            <label htmlFor="cf-token">Новый токен Cloudflare</label>
+            <input id="cf-token" type="password" value={cfToken} onChange={(e) => setCfToken(e.target.value)} autoComplete="off" />
+            <label>
+              <input type="checkbox" checked={cfEnabled} onChange={(e) => setCfEnabled(e.target.checked)} /> Очистка включена
+            </label>
+            <label htmlFor="cf-cap">Лимит картинок в день</label>
+            <input id="cf-cap" type="number" min={0} max={200} value={cfCap} onChange={(e) => setCfCap(Number(e.target.value))} />
+            <p className="mt">Сегодня обработано: {cfToday}</p>
           </div>
           {message ? <p className="mt">{message}</p> : null}
         </article>

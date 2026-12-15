@@ -19,6 +19,10 @@ export type LlmStatus = {
   hidden: number;
   intervalMs: number;
   scheduler: "interval" | "cron";
+  imagesEnabled: boolean;
+  imagesToday: number;
+  imagesCap: number;
+  imagesErrors: number;
 };
 
 export async function readStatus(
@@ -46,6 +50,20 @@ export async function readStatus(
   } catch {
     pending = 0;
   }
+  let imagesEnabled = false;
+  let imagesToday = 0;
+  let imagesCap = 30;
+  let imagesErrors = 0;
+  try {
+    const { imageStatus } = await import("../photos/run.ts");
+    const images = await imageStatus(now);
+    imagesEnabled = images.cfEnabled;
+    imagesToday = images.cfToday;
+    imagesCap = images.cfCap;
+    imagesErrors = images.cfErrors;
+  } catch {
+    imagesEnabled = false;
+  }
   return {
     enabled: config.enabled,
     model: config.model,
@@ -61,6 +79,10 @@ export async function readStatus(
     ).length,
     intervalMs: config.intervalMs,
     scheduler: isLongRunningServer() ? "interval" : "cron",
+    imagesEnabled,
+    imagesToday,
+    imagesCap,
+    imagesErrors,
   };
 }
 

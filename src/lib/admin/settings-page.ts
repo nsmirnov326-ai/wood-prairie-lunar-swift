@@ -5,5 +5,10 @@ export const loadAdminSettings = createServerFn({ method: "GET" }).handler(async
   if (!(await requestIsAdmin())) return null;
   const { publicLlmSettings } = await import("../llm/settings.ts");
   const { SYSTEM_PROMPT } = await import("../llm/prompt.ts");
-  return publicLlmSettings(SYSTEM_PROMPT);
+  const { imageStatus } = await import("../photos/run.ts");
+  const [view, images] = await Promise.all([
+    publicLlmSettings(SYSTEM_PROMPT),
+    imageStatus().catch(() => null),
+  ]);
+  return { ...view, ...images };
 });

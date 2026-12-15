@@ -64,6 +64,9 @@ test("embedded archive sql is the review file and an empty list fails out loud",
   const reviewBoard = readFileSync(join(root, "migrations/archive/0006_board.sql"), "utf8");
   assert.equal(ARCHIVE_MIGRATIONS[5]?.name, "0006_board.sql");
   assert.equal(ARCHIVE_MIGRATIONS[5]?.sql.trim(), reviewBoard.trim());
+  const reviewPhoto = readFileSync(join(root, "migrations/archive/0007_photo_clean.sql"), "utf8");
+  assert.equal(ARCHIVE_MIGRATIONS[6]?.name, "0007_photo_clean.sql");
+  assert.equal(ARCHIVE_MIGRATIONS[6]?.sql.trim(), reviewPhoto.trim());
   const errors: string[] = [];
   const original = console.error;
   console.error = (...args: unknown[]) => {

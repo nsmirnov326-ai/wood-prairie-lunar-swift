@@ -13,7 +13,16 @@ export const Route = createFileRoute("/admin")({
   component: AdminPage,
 });
 
-type DeskItem = { id: string; title: string; section: string; at: string | null; status: string; source: string };
+type DeskItem = {
+  id: string;
+  title: string;
+  section: string;
+  at: string | null;
+  status: string;
+  source: string;
+  imageShow?: string;
+  imageState?: string;
+};
 
 function Desk(props: {
   onLogout: () => void;
@@ -115,6 +124,16 @@ function Desk(props: {
                 </button>
                 <button className="x" type="button" onClick={() => void act("rewrite", item.id)}>
                   Переписать
+                </button>
+                <button
+                  className="x"
+                  type="button"
+                  onClick={() => void act("photo-show", item.id, { show: item.imageShow === "original" ? "clean" : "original" })}
+                >
+                  {item.imageShow === "original" ? "Оригинал" : "Очищенное"}
+                </button>
+                <button className="x" type="button" onClick={() => void act("photo-clean", item.id)}>
+                  Очистить фото
                 </button>
                 <button
                   className="x"

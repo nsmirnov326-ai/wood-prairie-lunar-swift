@@ -32,7 +32,7 @@ const COLUMNS = `
   event_time, venue, price, address, image_url,
   cluster_id, dedup_stage, dedup_score, dedup_borderline,
   also_reported, outages, afisha, members, fingerprint,
-  first_seen, last_seen
+  first_seen, last_seen, image_clean, image_show, image_clean_state
 `;
 
 export type ListResult = {
@@ -96,14 +96,14 @@ INSERT INTO archive_items (
   event_date, event_time, venue, price, address, image_url,
   cluster_id, dedup_stage, dedup_score, dedup_borderline,
   also_reported, outages, afisha, members, fingerprint,
-  first_seen, last_seen
+  first_seen, last_seen, image_clean_state
 ) VALUES (
   $1, $2, $3, $4, $5, $6, $7,
   $8, $9, $10, $11, $12,
   $13, $14, $15, $16, $17, $18,
   $19, $20, $21, $22,
   $23::jsonb, $24::jsonb, $25::jsonb, $26::jsonb, $27,
-  $28, $29
+  $28, $29, $30
 )
 ON CONFLICT (id) DO UPDATE SET
   source = EXCLUDED.source,
@@ -133,7 +133,11 @@ ON CONFLICT (id) DO UPDATE SET
   members = CASE WHEN EXCLUDED.members = '[]'::jsonb THEN archive_items.members ELSE EXCLUDED.members END,
   fingerprint = EXCLUDED.fingerprint,
   first_seen = LEAST(archive_items.first_seen, EXCLUDED.first_seen),
-  last_seen = GREATEST(archive_items.last_seen, EXCLUDED.last_seen)
+  last_seen = GREATEST(archive_items.last_seen, EXCLUDED.last_seen),
+  image_clean_state = CASE
+    WHEN archive_items.image_clean_state = 'none' AND EXCLUDED.image_url IS NOT NULL THEN 'pending'
+    ELSE archive_items.image_clean_state
+  END
 `;
 
 function valuesOf(row: ArchiveInput): unknown[] {
@@ -167,6 +171,7 @@ function valuesOf(row: ArchiveInput): unknown[] {
     row.fingerprint,
     row.firstSeen,
     row.lastSeen,
+    row.imageUrl ? "pending" : "none",
   ];
 }
 

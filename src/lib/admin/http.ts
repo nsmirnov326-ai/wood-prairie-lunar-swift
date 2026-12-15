@@ -13,6 +13,7 @@ import {
 import { hideItem, loginAllowed, saveManual, saveOverride, type ManualInput } from "./store.ts";
 import { SYSTEM_PROMPT } from "../llm/prompt.ts";
 import { publicLlmSettings, saveLlmSettings } from "../llm/settings.ts";
+import { imageStatus, saveCleanSettings } from "../photos/run.ts";
 
 function secret(): string | null {
   return sessionSecret({
@@ -167,25 +168,44 @@ export async function handleAdminSettings(request: Request): Promise<Response> {
   const denied = await guard(request);
   if (denied) return denied;
   if (request.method === "GET") {
-    const view = await publicLlmSettings(SYSTEM_PROMPT);
-    return Response.json(view, { headers: { "cache-control": "no-store" } });
+    const [view, images] = await Promise.all([publicLlmSettings(SYSTEM_PROMPT), imageStatus().catch(() => null)]);
+    return Response.json({ ...view, ...images }, { headers: { "cache-control": "no-store" } });
   }
   let prompt: string | undefined;
   let apiKey: string | undefined;
   let resetPrompt = false;
+  let cfAccount: string | undefined;
+  let cfToken: string | undefined;
+  let cfEnabled: boolean | undefined;
+  let cfCap: number | undefined;
   try {
-    const payload = (await request.json()) as { prompt?: unknown; apiKey?: unknown; resetPrompt?: unknown };
+    const payload = (await request.json()) as {
+      prompt?: unknown;
+      apiKey?: unknown;
+      resetPrompt?: unknown;
+      cfAccount?: unknown;
+      cfToken?: unknown;
+      cfEnabled?: unknown;
+      cfCap?: unknown;
+    };
     if (typeof payload.prompt === "string") prompt = payload.prompt;
     if (typeof payload.apiKey === "string") apiKey = payload.apiKey;
     resetPrompt = payload.resetPrompt === true;
+    if (typeof payload.cfAccount === "string") cfAccount = payload.cfAccount;
+    if (typeof payload.cfToken === "string") cfToken = payload.cfToken;
+    if (typeof payload.cfEnabled === "boolean") cfEnabled = payload.cfEnabled;
+    if (typeof payload.cfCap === "number") cfCap = payload.cfCap;
   } catch {
     return Response.json({ error: "json" }, { status: 400 });
   }
   try {
     await saveLlmSettings({ prompt, apiKey, resetPrompt });
+    if (cfAccount || cfToken || cfEnabled !== undefined || cfCap !== undefined) {
+      await saveCleanSettings({ account: cfAccount, token: cfToken, enabled: cfEnabled, cap: cfCap });
+    }
   } catch {
     return Response.json({ error: "store" }, { status: 503 });
   }
-  const view = await publicLlmSettings(SYSTEM_PROMPT);
-  return Response.json(view, { headers: { "cache-control": "no-store" } });
+  const [view, images] = await Promise.all([publicLlmSettings(SYSTEM_PROMPT), imageStatus().catch(() => null)]);
+  return Response.json({ ...view, ...images }, { headers: { "cache-control": "no-store" } });
 }

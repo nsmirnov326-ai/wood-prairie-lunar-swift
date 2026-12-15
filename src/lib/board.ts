@@ -212,7 +212,16 @@ export async function setPhoto(id: string, image: string): Promise<void> {
 }
 
 export async function deskItems(): Promise<
-  { id: string; title: string; section: string; at: string | null; status: string; source: string }[]
+  {
+    id: string;
+    title: string;
+    section: string;
+    at: string | null;
+    status: string;
+    source: string;
+    imageShow: string;
+    imageState: string;
+  }[]
 > {
   const pool = await db();
   if (!pool) return [];
@@ -224,11 +233,13 @@ export async function deskItems(): Promise<
     rewritten: boolean;
     hidden: string;
     source: string;
+    image_show: string | null;
+    image_clean_state: string | null;
   }>(
     `SELECT id, title, rubric, published_at,
             COALESCE(rewritten_body, '') <> '' AS rewritten,
             COALESCE(hidden_reason, '') AS hidden,
-            source
+            source, image_show, image_clean_state
      FROM archive_items
      ORDER BY published_at DESC NULLS LAST
      LIMIT 200`,
@@ -240,6 +251,8 @@ export async function deskItems(): Promise<
     at: row.published_at ? row.published_at.toISOString() : null,
     status: row.hidden ? row.hidden : row.rewritten ? "готово" : row.source === "krasno" ? "редакция" : "ждёт",
     source: row.source,
+    imageShow: row.image_show ?? "clean",
+    imageState: row.image_clean_state ?? "",
   }));
 }
 
