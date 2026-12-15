@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { IssueFrame } from "@/components/paper";
 import { loadAdminFlag } from "@/lib/admin/flag";
@@ -10,8 +10,14 @@ export const Route = createFileRoute("/admin")({
     const [pages, admin] = await Promise.all([loadCityPages(), loadAdminFlag()]);
     return { pages, admin, enabled: true };
   },
-  component: AdminPage,
+  component: AdminRoute,
 });
+
+function AdminRoute() {
+  const path = useRouterState({ select: (state) => state.location.pathname }).replace(/\/$/, "");
+  if (path !== "/admin") return <Outlet />;
+  return <AdminPage />;
+}
 
 type DeskItem = {
   id: string;
@@ -222,7 +228,7 @@ function Desk(props: {
       {tab === "settings" ? (
         <p>
           <a className="btn" href="/admin/settings">
-            Промпт и ключ
+            Сценарий и ключ
           </a>
         </p>
       ) : null}
