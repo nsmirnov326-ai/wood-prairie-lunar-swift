@@ -41,6 +41,10 @@ function SettingsPage() {
         cfCap,
       }),
     });
+    if (response.status === 401) {
+      setMessage("Нет прав. Войдите снова.");
+      return;
+    }
     if (!response.ok) {
       setMessage("Не сохранилось.");
       return;
@@ -75,7 +79,8 @@ function SettingsPage() {
         <style>{css}</style>
         <IssueFrame pages={pages} homeHash={false}>
           <article className="pg">
-            <h1>Нужен вход</h1>
+            <h1>Нет доступа</h1>
+            <p>Сценарий и ключ открываются только после служебного входа.</p>
             <p>
               <a href="/admin">Служебный вход</a>
             </p>

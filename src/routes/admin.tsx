@@ -14,8 +14,9 @@ export const Route = createFileRoute("/admin")({
 });
 
 function AdminRoute() {
+  const { admin } = Route.useLoaderData();
   const path = useRouterState({ select: (state) => state.location.pathname }).replace(/\/$/, "");
-  if (path !== "/admin") return <Outlet />;
+  if (path !== "/admin" && admin) return <Outlet />;
   return <AdminPage />;
 }
 
