@@ -95,16 +95,18 @@ function SettingsPage() {
             {keyMask ? ` ${keyMask}` : ""}
           </p>
           <div className="fm">
-            <label htmlFor="prompt">Системный промпт</label>
+            <label htmlFor="prompt">Сценарий редакции</label>
             <textarea id="prompt" rows={16} value={prompt} onChange={(e) => setPrompt(e.target.value)} />
             <label htmlFor="key">Новый ключ DeepSeek</label>
             <input id="key" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />
-            <button className="btn" type="button" onClick={() => void save(false)}>
-              Сохранить
-            </button>{" "}
-            <button className="btn" type="button" onClick={() => void save(true)}>
-              Сбросить к стандартному
-            </button>
+            <div className="acts">
+              <button className="btn" type="button" onClick={() => void save(false)}>
+                Сохранить сценарий и ключ
+              </button>
+              <button className="btn ghost" type="button" onClick={() => void save(true)}>
+                Сбросить сценарий
+              </button>
+            </div>
             <h2>Очистка фото</h2>
             <label htmlFor="cf-account">Cloudflare Account ID</label>
             <input id="cf-account" value={cfAccount} onChange={(e) => setCfAccount(e.target.value)} />

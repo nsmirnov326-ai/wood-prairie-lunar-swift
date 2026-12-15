@@ -23,8 +23,11 @@ figure{margin:14px 0 0}
 .rub{font-weight:800;font-size:.85rem;color:var(--b)}
 .main h2{font-weight:900;font-size:clamp(1.9rem,6.6vw,3.6rem);line-height:1.08;margin:.25em 0 .35em;letter-spacing:-.01em}
 .lead{font:500 1.2rem/1.55 var(--s);margin:.4em 0 1em}
-.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;background:var(--b);color:#fff;font:800 1rem Manrope,system-ui,sans-serif;border:0;border-radius:3px;text-decoration:none;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 24px;background:var(--b);color:#fff;font:800 1rem Manrope,system-ui,sans-serif;border:0;border-radius:3px;text-decoration:none;cursor:pointer}
 .btn:hover{background:#9C3626}
+.btn.ghost{background:#fff;color:var(--i);border:2px solid var(--i)}
+.btn.ghost:hover{background:var(--i);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .g{display:grid;gap:28px;padding:24px 0}.side{order:-1}
 .lb{display:block;font-weight:800;font-size:.95rem;margin-bottom:6px}
 .sr{width:100%;min-height:52px;padding:0 14px;font:600 1.05rem Manrope,system-ui,sans-serif;color:var(--i);background:#FFFDF8;border:2px solid var(--i);border-radius:3px}
@@ -62,7 +65,8 @@ td{padding:14px 0;border-bottom:1px solid var(--l);vertical-align:top;line-heigh
 .evs .ev{grid-template-columns:100px 1fr;padding:16px 0}.evs .dd{font-size:3.5rem}
 .fm{display:grid;gap:14px;background:#FBF8F1;border:2px solid var(--i);padding:16px;margin:12px 0 6px}
 .fm label{font-weight:800;font-size:.95rem}
-.fm select,.fm textarea,.fm input{display:block;width:100%;min-height:52px;margin-top:6px;padding:12px 14px;font:600 1.05rem Manrope,system-ui,sans-serif;color:var(--i);background:#fff;border:2px solid var(--i);border-radius:3px}
+.fm select,.fm textarea,.fm input:not([type=checkbox]){display:block;width:100%;min-height:52px;margin-top:6px;padding:12px 14px;font:600 1.05rem Manrope,system-ui,sans-serif;color:var(--i);background:#fff;border:2px solid var(--i);border-radius:3px}
+.fm input[type=checkbox]{width:1.15rem;height:1.15rem;min-height:0;margin:0 8px 0 0;accent-color:var(--b);vertical-align:middle}
 .fm textarea{min-height:110px;resize:vertical}
 .ad{border-top:1px solid var(--l);padding:16px 0}.ad .chip{--c:var(--n);margin:0 8px 0 0}.ad p{margin:.5em 0}
 .x{min-height:44px;background:none;border:0;color:var(--b);font:800 .95rem Manrope,system-ui,sans-serif;cursor:pointer;padding:0 0 0 12px}
