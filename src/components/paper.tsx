@@ -164,12 +164,33 @@ function Item({ item }: { item: NewsView }) {
   );
 }
 
+function More({
+  count,
+  shown,
+  onMore,
+}: {
+  count: number;
+  shown: number;
+  onMore: () => void;
+}) {
+  if (shown >= count) return null;
+  return (
+    <p>
+      <button className="btn" type="button" onClick={onMore}>
+        Показать ещё
+      </button>
+    </p>
+  );
+}
+
 function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
   const [q, setQ] = useState("");
+  const [shown, setShown] = useState(12);
   const query = q.trim().toLowerCase();
   const list = items.filter((item, index) =>
     query ? `${item.title} ${item.lead}`.toLowerCase().includes(query) : !(skip && index === 0),
   );
+  const page = list.slice(0, shown);
   return (
     <div>
       <label className="lb" htmlFor="q">
@@ -183,13 +204,14 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
         onChange={(e) => setQ(e.target.value)}
         placeholder="например: вода, ворота, двор"
       />
-      {list.length ? (
-        list.map((item) => <Item key={item.id} item={item} />)
+      {page.length ? (
+        page.map((item) => <Item key={item.id} item={item} />)
       ) : (
         <p className="none">
           {query ? "Ничего не нашли. Попробуйте другое слово." : "В лентах пока тихо."}
         </p>
       )}
+      <More count={list.length} shown={page.length} onMore={() => setShown((value) => value + 12)} />
     </div>
   );
 }
@@ -366,6 +388,8 @@ function Home({ pages }: { pages: PageBundle }) {
 }
 
 function Zhkh({ pages }: { pages: PageBundle }) {
+  const [shown, setShown] = useState(12);
+  const notices = pages.notices.slice(0, shown);
   return (
     <div className="pg">
       <h1>ЖКХ</h1>
@@ -382,9 +406,10 @@ function Zhkh({ pages }: { pages: PageBundle }) {
       {pages.notices.length ? (
         <>
           <h2>Сообщения</h2>
-          {pages.notices.map((item) => (
+          {notices.map((item) => (
             <Item key={item.id} item={item} />
           ))}
+          <More count={pages.notices.length} shown={notices.length} onMore={() => setShown((value) => value + 12)} />
         </>
       ) : null}
       <h2>Заметки</h2>
@@ -398,17 +423,20 @@ function Zhkh({ pages }: { pages: PageBundle }) {
 }
 
 function Transport({ pages }: { pages: PageBundle }) {
+  const [shown, setShown] = useState(12);
   const list = pages.news.filter((item) => item.section === "transport");
+  const page = list.slice(0, shown);
   if (pages.origin !== "static") {
     return (
       <div className="pg">
         <h1>Транспорт</h1>
         <p className="lead">Сообщения о маршрутах, тарифах и перекрытиях.</p>
-        {list.length ? (
-          list.map((item) => <Item key={item.id} item={item} />)
+        {page.length ? (
+          page.map((item) => <Item key={item.id} item={item} />)
         ) : (
           <p className="none">В лентах нет сообщений о транспорте.</p>
         )}
+        <More count={list.length} shown={page.length} onMore={() => setShown((value) => value + 12)} />
       </div>
     );
   }
@@ -443,15 +471,18 @@ function Transport({ pages }: { pages: PageBundle }) {
 }
 
 function Afisha({ pages }: { pages: PageBundle }) {
+  const [shown, setShown] = useState(12);
+  const page = pages.events.slice(0, shown);
   return (
     <div className="pg evs">
       <h1>Афиша</h1>
       <p className="lead">Что будет в городе на этой неделе.</p>
-      {pages.events.length ? (
-        pages.events.map((event) => <EventRow key={event.id} event={event} />)
+      {page.length ? (
+        page.map((event) => <EventRow key={event.id} event={event} />)
       ) : (
         <p className="none">{pages.emptyEvents}</p>
       )}
+      <More count={pages.events.length} shown={page.length} onMore={() => setShown((value) => value + 12)} />
     </div>
   );
 }
@@ -682,9 +713,6 @@ export function IssueFrame({
                   placeholder="вода, Чкалова"
                 />
               </form>
-              <a className="arch" href="/archive" aria-current={archiveCurrent ? "page" : undefined}>
-                Архив
-              </a>
               {fontButton}
             </div>
           ) : (

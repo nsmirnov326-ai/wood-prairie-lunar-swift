@@ -1,4 +1,5 @@
 import { archiveHref } from "./archive/query.ts";
+import { cleanLead, normalizeHeadline } from "./headlines.ts";
 import {
   shownHeadline,
   type CityDigest,
@@ -313,8 +314,8 @@ function mapNews(item: CityItem): NewsView {
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.news;
   return {
     id: item.id,
-    title: item.rewrite?.trim() ? item.title : shownHeadline(item.title, item.text),
-    lead: item.lead,
+    title: normalizeHeadline(item.rewrite?.trim() ? item.title : shownHeadline(item.title, item.text)),
+    lead: cleanLead(item.lead),
     text: item.text,
     at: item.at,
     when: moscowDayLabel(item.at),

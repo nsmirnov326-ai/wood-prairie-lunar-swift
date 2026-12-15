@@ -324,13 +324,30 @@ export async function getCityDigest(): Promise<CityDigest> {
 }
 
 export async function getCityPages(now = Date.now()): Promise<PageBundle> {
+  let pages: PageBundle;
   try {
     const loaded = await loadCityDigest(now);
     const origin =
       loaded.origin === "cache" ? "cache" : loaded.origin === "live" ? "live" : "static";
-    if (!loaded.digest || origin === "static") return pagesFromDigest(null, "static", now);
-    return pagesFromDigest(await withAdmin(await withLlm(loaded.digest, now)), origin, now);
+    pages =
+      !loaded.digest || origin === "static"
+        ? pagesFromDigest(null, "static", now)
+        : pagesFromDigest(await withAdmin(await withLlm(loaded.digest, now)), origin, now);
   } catch {
-    return pagesFromDigest(null, "static", now);
+    pages = pagesFromDigest(null, "static", now);
+  }
+  try {
+    const { loadStoredFeed } = await import("./archive/feed.ts");
+    const stored = await loadStoredFeed(now);
+    if (!stored) return pages;
+    return {
+      ...pages,
+      origin: pages.origin === "static" ? "cache" : pages.origin,
+      news: stored.home,
+      notices: stored.notices,
+      events: stored.events,
+    };
+  } catch {
+    return pages;
   }
 }

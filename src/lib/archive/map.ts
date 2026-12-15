@@ -9,6 +9,7 @@ import {
 } from "../city-feed.ts";
 import { type PassedPost } from "../city-feed.ts";
 import { alsoLine, sourceImage } from "../digest-view.ts";
+import { cleanLead, normalizeHeadline, polishBody } from "../headlines.ts";
 import type { AfishaEvent } from "../extract/events.ts";
 import type { Outage } from "../extract/outages.ts";
 import { applyLlmEdits } from "../llm/merge.ts";
@@ -143,7 +144,7 @@ function structured(outages: Outage[], afisha: AfishaEvent[]) {
   const timed = outages.find((outage) => outage.timeFrom || outage.timeTo);
   const range = timed ? [timed.timeFrom, timed.timeTo].filter(Boolean).join("–") : "";
   return {
-    eventDate: dates[0] ?? null,
+    eventDate: dates.at(-1) ?? null,
     eventTime: clean(event?.time) ?? (range || null),
     venue: clean(event?.place),
     price: clean(event?.price),
@@ -379,9 +380,9 @@ export function cardsFromRows(
       !stored && row?.rewritten_body?.trim() ? row.rewritten_body.trim() : "";
     const rewrite = item.rewrite?.trim() || fromColumn;
     const rewritten = Boolean(rewrite);
-    const title = rewritten ? item.title : shownHeadline(item.title, item.text || row?.body || "");
+    const title = normalizeHeadline(rewritten ? item.title : shownHeadline(item.title, item.text || row?.body || ""));
     const titleParts = highlightField(row?.title_hl, title, query, mode);
-    const leadSource = item.lead || row?.lead || "";
+    const leadSource = cleanLead(item.lead || row?.lead || "");
     const leadParts = highlightField(row?.lead_hl, leadSource, query, mode);
     const snippetParts =
       mode === "fts" && row?.body_hl
@@ -397,7 +398,7 @@ export function cardsFromRows(
       lead: leadSource,
       leadParts: hasMark(leadParts) ? leadParts : [{ text: leadSource, mark: false }],
       snippetParts: hasMark(snippetParts) ? snippetParts : [],
-      text: rewritten ? rewrite : withoutRepeatedHeadline(title, item.text),
+      text: polishBody(rewritten ? rewrite : withoutRepeatedHeadline(title, item.text), leadSource),
       rewritten,
       kicker: look.kicker,
       section: look.section,

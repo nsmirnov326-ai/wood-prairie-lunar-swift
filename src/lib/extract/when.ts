@@ -140,6 +140,21 @@ export function findDates(
   const hits: DateHit[] = [];
   const skip = (index: number) => options.skipMeta && isMetaLine(lineAround(text, index));
 
+  for (const match of text.matchAll(
+    /(\d{1,2})\s*[-–—]\s*(\d{1,2})[./](\d{1,2})(?:[./](\d{2,4}))?/g,
+  )) {
+    if (skip(match.index ?? 0)) continue;
+    const day = Number(match[2]);
+    const month = Number(match[3]);
+    if (day < 1 || day > 31 || month < 1 || month > 12) continue;
+    const index = match.index ?? 0;
+    const explicit = match[4] ? Number(match[4]) : 0;
+    const date = explicit
+      ? ymdString(explicit < 100 ? explicit + 2000 : explicit, month, day)
+      : yearFor(month, day, post);
+    pushHit(hits, date, index, index + match[0].length);
+  }
+
   for (const match of text.matchAll(/\b(\d{1,2})[./](\d{1,2})[./](\d{2,4})\s*г?\.?/g)) {
     if (skip(match.index ?? 0)) continue;
     const day = Number(match[1]);

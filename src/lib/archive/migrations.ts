@@ -100,11 +100,16 @@ CREATE TABLE IF NOT EXISTS admin_settings (
 );
 `;
 
+export const ARCHIVE_SQL_0005 = `ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS hidden_reason TEXT;
+ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS rewrite_attempts INTEGER NOT NULL DEFAULT 0;
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
   { name: "0003_admin.sql", sql: ARCHIVE_SQL_0003 },
   { name: "0004_admin_edits.sql", sql: ARCHIVE_SQL_0004 },
+  { name: "0005_feed_gate.sql", sql: ARCHIVE_SQL_0005 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

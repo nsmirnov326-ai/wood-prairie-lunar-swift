@@ -1,9 +1,10 @@
 import pg from "pg";
 import { isCommercialAd } from "../ads.ts";
-import { digestPassed, type CityDigest, type PassedPost } from "../city-feed.ts";
+import { digestPassed, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
 import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
 import {
+  asKind,
   cardsFromRows,
   rowsFromPosts,
   type ArchiveCard,
@@ -114,7 +115,7 @@ ON CONFLICT (id) DO UPDATE SET
   rewritten_title = COALESCE(EXCLUDED.rewritten_title, archive_items.rewritten_title),
   rewritten_lead = COALESCE(EXCLUDED.rewritten_lead, archive_items.rewritten_lead),
   rewritten_body = COALESCE(EXCLUDED.rewritten_body, archive_items.rewritten_body),
-  rubric = EXCLUDED.rubric,
+  rubric = archive_items.rubric,
   published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
   event_date = COALESCE(EXCLUDED.event_date, archive_items.event_date),
   event_time = COALESCE(EXCLUDED.event_time, archive_items.event_time),
@@ -177,6 +178,9 @@ export type ArchiveHandle = {
   upsertDigest(digest: CityDigest, now?: number): Promise<number>;
   importIfEmpty(digest: CityDigest | null, now?: number): Promise<number>;
   count(): Promise<number>;
+  publicRows(limit?: number): Promise<StoredArchiveRow[]>;
+  rewriteQueue(limit?: number): Promise<import("../city-feed.ts").CityItem[]>;
+  queueCounts(): Promise<{ pending: number; failed: number }>;
   list(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<ListResult>;
   search(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<SearchResult>;
   get(id: string, now?: number, snapshot?: LlmSnapshot): Promise<ArchiveCard | null>;
@@ -480,6 +484,90 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     return cardsFromRows([row], shot, now)[0] ?? null;
   }
 
+  const PUBLIC_WHERE = `
+    id NOT IN (SELECT id FROM admin_deleted)
+    AND COALESCE(hidden_reason, '') = ''
+    AND (
+      source = 'krasno'
+      OR id IN (SELECT id FROM admin_overrides)
+      OR COALESCE(rewritten_body, '') <> ''
+    )
+  `;
+
+  async function publicRows(limit = 400): Promise<StoredArchiveRow[]> {
+    await ensure();
+    const result = await pool.query<StoredArchiveRow>(
+      `SELECT ${COLUMNS} FROM archive_items
+       WHERE ${PUBLIC_WHERE}
+       ORDER BY published_at DESC NULLS LAST, id DESC
+       LIMIT ${Math.max(1, Math.min(limit, 500))}`,
+    );
+    return result.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`));
+  }
+
+  async function rewriteQueue(limit = 40): Promise<CityItem[]> {
+    await ensure();
+    const result = await pool.query<{
+      id: string;
+      source: string;
+      source_title: string;
+      url: string;
+      title: string;
+      lead: string;
+      body: string;
+      rubric: string;
+      published_at: Date | null;
+    }>(
+      `SELECT id, source, source_title, url, title, lead, body, rubric, published_at
+       FROM archive_items
+       WHERE source <> 'krasno'
+         AND COALESCE(rewritten_body, '') = ''
+         AND COALESCE(hidden_reason, '') = ''
+         AND rewrite_attempts < 3
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND id NOT IN (SELECT id FROM admin_overrides)
+       ORDER BY published_at DESC NULLS LAST, id DESC
+       LIMIT ${Math.max(1, Math.min(limit, 80))}`,
+    );
+    return result.rows.map((row) => ({
+      id: row.id,
+      at: row.published_at ? new Date(row.published_at).toISOString() : new Date().toISOString(),
+      text: row.body,
+      url: row.url,
+      source: row.source,
+      sourceTitle: row.source_title,
+      image: null,
+      forwardedFrom: null,
+      kind: asKind(row.rubric),
+      title: row.title,
+      lead: row.lead,
+      fingerprint: row.id,
+      alsoReported: [],
+      dedup: { clusterId: row.id, stage: "none" as const, score: 1, borderline: false },
+    }));
+  }
+
+  async function queueCounts(): Promise<{ pending: number; failed: number }> {
+    await ensure();
+    const result = await pool.query<{ pending: number; failed: number }>(
+      `SELECT
+         count(*) FILTER (
+           WHERE source <> 'krasno'
+             AND COALESCE(rewritten_body, '') = ''
+             AND COALESCE(hidden_reason, '') = ''
+             AND rewrite_attempts < 3
+             AND id NOT IN (SELECT id FROM admin_deleted)
+             AND id NOT IN (SELECT id FROM admin_overrides)
+         )::int AS pending,
+         count(*) FILTER (
+           WHERE hidden_reason = 'failed'
+              OR (rewrite_attempts >= 3 AND COALESCE(rewritten_body, '') = '')
+         )::int AS failed
+       FROM archive_items`,
+    );
+    return result.rows[0] ?? { pending: 0, failed: 0 };
+  }
+
   async function syncRewrites(snapshot: LlmSnapshot): Promise<void> {
     await ensure();
     const entries = Object.values(snapshot.items).filter(
@@ -487,7 +575,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         item.fallback === "ok" &&
         Boolean(item.headline?.trim() || item.lead?.trim() || item.body?.trim()),
     );
-    if (!entries.length) return;
+    const failures = Object.values(snapshot.items).filter((item) => item.fallback === "invalid");
+    if (!entries.length && !failures.length) return;
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -497,6 +586,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
            SET rewritten_title = NULLIF($2, ''),
                rewritten_lead = NULLIF($3, ''),
                rewritten_body = COALESCE(NULLIF($5, ''), rewritten_body),
+               hidden_reason = CASE WHEN $6 = 'hide' THEN COALESCE(NULLIF($7, ''), 'moderation') ELSE NULL END,
+               rewrite_attempts = 0,
                rubric = CASE
                  WHEN $4 IN ('news', 'объявления') THEN 'news'
                  WHEN $4 = 'афиша' THEN 'afisha'
@@ -511,7 +602,21 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
             item.lead?.trim() ?? "",
             item.category ?? "",
             item.body?.trim() ?? "",
+            item.verdict,
+            item.reason ?? "",
           ],
+        );
+      }
+      for (const item of failures) {
+        await client.query(
+          `UPDATE archive_items
+           SET rewrite_attempts = GREATEST(rewrite_attempts, $2),
+               hidden_reason = CASE
+                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN 'failed'
+                 ELSE hidden_reason
+               END
+           WHERE id = $1`,
+          [item.id, item.attempts ?? 0],
         );
       }
       await client.query("COMMIT");
@@ -544,6 +649,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       return upsertPosts(digestPassed(digest), now);
     },
     count,
+    publicRows,
+    rewriteQueue,
+    queueCounts,
     list,
     search,
     get,
@@ -637,6 +745,38 @@ export async function persistCityDigest(digest: CityDigest, now = Date.now()): P
     const message = error instanceof Error ? error.message : "error";
     console.error(`[archive] запись не удалась: ${message}`);
     return 0;
+  }
+}
+
+export async function listRewriteQueue(limit = 40): Promise<CityItem[]> {
+  const store = sharedStore();
+  if (!store) return [];
+  try {
+    return await store.rewriteQueue(limit);
+  } catch (error) {
+    console.error(`[archive] очередь: ${archiveError(error)}`);
+    return [];
+  }
+}
+
+export async function publicArchiveRows(limit = 400): Promise<StoredArchiveRow[] | null> {
+  const store = sharedStore();
+  if (!store) return null;
+  try {
+    return await store.publicRows(limit);
+  } catch (error) {
+    console.error(`[archive] лента: ${archiveError(error)}`);
+    return null;
+  }
+}
+
+export async function archiveQueueCounts(): Promise<{ pending: number; failed: number } | null> {
+  const store = sharedStore();
+  if (!store) return null;
+  try {
+    return await store.queueCounts();
+  } catch {
+    return null;
   }
 }
 
