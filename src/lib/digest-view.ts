@@ -1,5 +1,6 @@
 import { archiveHref } from "./archive/query.ts";
 import { cleanLead, normalizeHeadline } from "./headlines.ts";
+import { usableImage } from "./photos.ts";
 import {
   shownHeadline,
   type CityDigest,
@@ -72,7 +73,12 @@ export type EventView = {
   sort: string;
 };
 
-export type SlotLine = { state: "yes" | "no" | "unknown"; line: string; url?: string };
+export type SlotLine = {
+  state: "yes" | "no" | "unknown";
+  line: string;
+  url?: string;
+  lines?: { text: string; href?: string }[];
+};
 
 export type PageBundle = {
   origin: PageOrigin;
@@ -113,10 +119,7 @@ const ARTICLE_STYLE: Record<SectionId, { icon: IconName; color: string; section:
 const ZHKH_TYPES = new Set(["water", "power", "heat", "gas"]);
 
 export function sourceImage(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const trimmed = value.trim();
-  if (!/^https?:\/\//i.test(trimmed)) return null;
-  return trimmed;
+  return usableImage(value);
 }
 
 export function alsoLine(

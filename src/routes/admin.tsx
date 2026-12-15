@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IssueFrame } from "@/components/paper";
 import { loadAdminFlag } from "@/lib/admin/flag";
 import { loadCityPages } from "@/lib/city-pages";
@@ -12,6 +12,205 @@ export const Route = createFileRoute("/admin")({
   },
   component: AdminPage,
 });
+
+type DeskItem = { id: string; title: string; section: string; at: string | null; status: string; source: string };
+
+function Desk(props: {
+  onLogout: () => void;
+  headline: string;
+  lead: string;
+  body: string;
+  category: string;
+  imageUrl: string;
+  setHeadline: (value: string) => void;
+  setLead: (value: string) => void;
+  setBody: (value: string) => void;
+  setCategory: (value: string) => void;
+  setImageUrl: (value: string) => void;
+  onPublish: () => void;
+}) {
+  const [tab, setTab] = useState("news");
+  const [items, setItems] = useState<DeskItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [section, setSection] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [note, setNote] = useState("");
+  async function reload() {
+    const data = (await fetch("/api/admin/desk").then((response) => response.json())) as { items?: DeskItem[] };
+    setItems(data.items ?? []);
+  }
+  useEffect(() => {
+    void reload();
+  }, []);
+  async function act(action: string, id: string, extra: Record<string, unknown> = {}) {
+    const response = await fetch("/api/admin/desk", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action, id, ...extra }),
+    });
+    setNote(response.ok ? "Готово." : "Не вышло. Нужна база.");
+    if (response.ok) void reload();
+  }
+  const shown = items.filter((item) => {
+    if (section !== "all" && item.section !== section) return false;
+    if (status !== "all" && item.status !== status) return false;
+    if (query && !`${item.title} ${item.id}`.toLowerCase().includes(query.toLowerCase())) return false;
+    return true;
+  });
+  return (
+    <>
+      <p>
+        <button className="btn" type="button" onClick={props.onLogout}>
+          Выйти
+        </button>
+      </p>
+      <div className="tabs">
+        {[
+          ["news", "Новости"],
+          ["afisha", "Афиша"],
+          ["notes", "Объявления"],
+          ["ads", "Реклама"],
+          ["settings", "Настройки"],
+        ].map(([id, title]) => (
+          <button key={id} type="button" className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+            {title}
+          </button>
+        ))}
+      </div>
+      {tab === "news" || tab === "afisha" ? (
+        <>
+          <div className="fm">
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск" />
+            <select value={section} onChange={(e) => setSection(e.target.value)}>
+              <option value="all">Все разделы</option>
+              <option value="news">Новости</option>
+              <option value="water">ЖКХ</option>
+              <option value="transport">Транспорт</option>
+              <option value="afisha">Афиша</option>
+            </select>
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="all">Любой статус</option>
+              <option value="готово">Готово</option>
+              <option value="ждёт">Ждёт пересказ</option>
+              <option value="admin">Скрыто</option>
+              <option value="failed">Не вышло</option>
+            </select>
+          </div>
+          {shown
+            .filter((item) => (tab === "afisha" ? item.section === "afisha" : true))
+            .map((item) => (
+              <p key={item.id} className="ad">
+                <b>{item.title}</b> <span className="chip">{item.status}</span>
+                <span className="mt">
+                  {" "}
+                  {item.section}
+                  {item.at ? ` · ${item.at.slice(0, 10)}` : ""}
+                </span>
+                <a href={`/archive/${encodeURIComponent(item.id)}`}>Открыть</a>{" "}
+                <button className="x" type="button" onClick={() => void act("hide", item.id)}>
+                  Скрыть
+                </button>
+                <button className="x" type="button" onClick={() => void act("show", item.id)}>
+                  Показать
+                </button>
+                <button className="x" type="button" onClick={() => void act("rewrite", item.id)}>
+                  Переписать
+                </button>
+                <button
+                  className="x"
+                  type="button"
+                  onClick={() => {
+                    const image = prompt("Ссылка на фото или вставьте data-url");
+                    if (image) void act("photo", item.id, { image });
+                  }}
+                >
+                  Фото
+                </button>
+                <label className="x">
+                  Файл
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file || file.size > 900_000) {
+                        setNote("Файл до 900 КБ, jpg, png или webp.");
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => void act("photo", item.id, { image: String(reader.result) });
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </p>
+            ))}
+          <h2>Написать публикацию</h2>
+          <div className="fm">
+            <input value={props.headline} onChange={(e) => props.setHeadline(e.target.value)} placeholder="Заголовок" />
+            <textarea value={props.lead} onChange={(e) => props.setLead(e.target.value)} placeholder="Лид" />
+            <textarea value={props.body} onChange={(e) => props.setBody(e.target.value)} placeholder="Текст" />
+            <select value={props.category} onChange={(e) => props.setCategory(e.target.value)}>
+              <option value="news">Новости</option>
+              <option value="zhkh">ЖКХ</option>
+              <option value="transport">Транспорт</option>
+              <option value="afisha">Афиша</option>
+            </select>
+            <input value={props.imageUrl} onChange={(e) => props.setImageUrl(e.target.value)} placeholder="Ссылка на картинку" />
+            <button className="btn" type="button" onClick={props.onPublish}>
+              Опубликовать
+            </button>
+          </div>
+        </>
+      ) : null}
+      {tab === "notes" ? <p className="mt">Снять объявление можно здесь, если знаете его id. Список живёт 30 дней.</p> : null}
+      {tab === "notes" ? (
+        <button className="btn" type="button" onClick={() => {
+          const id = prompt("id объявления");
+          if (id) void act("delete-note", id);
+        }}>
+          Удалить объявление
+        </button>
+      ) : null}
+      {tab === "ads" ? (
+        <div className="fm">
+          <p>Форматы: полоска под шапкой 728×90, карточка в ленте 600×400, боковой блок 300×250. jpg, png или webp, до 900 КБ.</p>
+          <select id="slot" defaultValue="header">
+            <option value="header">Под шапкой, 728×90</option>
+            <option value="feed">В ленте, 600×400</option>
+            <option value="side">Сбоку, 300×250</option>
+          </select>
+          <input id="adlink" placeholder="Ссылка" />
+          <input id="adimg" placeholder="Адрес картинки" />
+          <input id="adfrom" type="date" />
+          <input id="adto" type="date" />
+          <button
+            className="btn"
+            type="button"
+            onClick={() => {
+              const slot = (document.getElementById("slot") as HTMLSelectElement).value;
+              const link = (document.getElementById("adlink") as HTMLInputElement).value;
+              const image = (document.getElementById("adimg") as HTMLInputElement).value;
+              const startsOn = (document.getElementById("adfrom") as HTMLInputElement).value;
+              const endsOn = (document.getElementById("adto") as HTMLInputElement).value;
+              void act("ad", "", { slot, link, image, startsOn, endsOn, active: true });
+            }}
+          >
+            Поставить рекламу
+          </button>
+        </div>
+      ) : null}
+      {tab === "settings" ? (
+        <p>
+          <a className="btn" href="/admin/settings">
+            Промпт и ключ
+          </a>
+        </p>
+      ) : null}
+      {note ? <p className="mt">{note}</p> : null}
+    </>
+  );
+}
 
 function AdminPage() {
   const { pages, admin } = Route.useLoaderData();
@@ -52,37 +251,20 @@ function AdminPage() {
         <article className="pg">
           <h1>Служебный вход</h1>
           {admin ? (
-            <>
-              <p>
-                <button className="btn" type="button" onClick={() => void logout()}>
-                  Выйти
-                </button>{" "}
-                <a className="btn" href="/admin/settings">
-                  Настройки
-                </a>
-              </p>
-              <h2>Написать публикацию</h2>
-              <div className="fm">
-                <label htmlFor="h">Заголовок</label>
-                <input id="h" value={headline} onChange={(e) => setHeadline(e.target.value)} />
-                <label htmlFor="l">Лид</label>
-                <textarea id="l" value={lead} onChange={(e) => setLead(e.target.value)} />
-                <label htmlFor="b">Текст</label>
-                <textarea id="b" value={body} onChange={(e) => setBody(e.target.value)} />
-                <label htmlFor="cat">Рубрика</label>
-                <select id="cat" value={category} onChange={(e) => setCategory(e.target.value)}>
-                  <option value="news">Новости</option>
-                  <option value="zhkh">ЖКХ</option>
-                  <option value="transport">Транспорт</option>
-                  <option value="afisha">Афиша</option>
-                </select>
-                <label htmlFor="img">Ссылка на картинку</label>
-                <input id="img" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
-                <button className="btn" type="button" onClick={() => void publish()}>
-                  Опубликовать
-                </button>
-              </div>
-            </>
+            <Desk
+              onLogout={() => void logout()}
+              headline={headline}
+              lead={lead}
+              body={body}
+              category={category}
+              imageUrl={imageUrl}
+              setHeadline={setHeadline}
+              setLead={setLead}
+              setBody={setBody}
+              setCategory={setCategory}
+              setImageUrl={setImageUrl}
+              onPublish={() => void publish()}
+            />
           ) : (
             <div className="fm">
               <label htmlFor="pw">Пароль</label>

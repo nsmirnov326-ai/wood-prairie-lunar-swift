@@ -21,15 +21,31 @@ const NOTES = [
   "При аварии звоните в диспетчерскую: номер на двери подъезда. В беде — 112.",
 ];
 
-const ROUTES: [string, string, string][] = [
-  [
-    "21",
-    "Центр — Заречье",
-    "Остановка «Московские ворота» на время ремонта — у проспекта, на сто метров ближе к центру",
-  ],
-  ["35", "Вокзал — Испытателей", "Идёт в объезд по Чкалова, рейс дольше на 4–6 минут"],
-  ["7", "Кольцевой", "Без изменений"],
-  ["12", "Маршрутка", "Последний рейс теперь в 22:10, было 22:30"],
+const ROUTES: { num: string; title: string; note: string; stops: string }[] = [
+  {
+    num: "21",
+    title: "Центр — Заречье",
+    note: "Остановка «Московские ворота» на время ремонта — у проспекта, на сто метров ближе к центру",
+    stops: "Вокзал 6:40 · Центр 6:48 · Московские ворота 6:55 · Заречье 7:10. Далее каждые 20 минут до 22:00.",
+  },
+  {
+    num: "35",
+    title: "Вокзал — Испытателей",
+    note: "Идёт в объезд по Чкалова, рейс дольше на 4–6 минут",
+    stops: "Вокзал 6:30 · Чкалова 6:42 · Испытателей 6:55. Интервал 15–20 минут, последний рейс 21:40.",
+  },
+  {
+    num: "7",
+    title: "Кольцевой",
+    note: "Без изменений",
+    stops: "Центр 6:50 · Рынок 7:00 · Школа 7:10 · Центр 7:25. Круг около 35 минут, до 21:30.",
+  },
+  {
+    num: "12",
+    title: "Маршрутка",
+    note: "Последний рейс теперь в 22:10, было 22:30",
+    stops: "Вокзал 7:00 · Испытателей 7:15 · Заречье 7:30. Последний от вокзала в 22:10.",
+  },
 ];
 
 const PLACES: [string, string, string, string, PaperIcon][] = [
@@ -64,41 +80,42 @@ function Icon({ name }: { name: PaperIcon }) {
   );
 }
 
-function Tile({ color, icon, image }: { color: string; icon: PaperIcon; image: string | null }) {
+const COVERS: Record<string, [string, string]> = {
+  water: ["#1E3A52", "Вода"],
+  power: ["#9A6B1E", "Свет"],
+  road: ["#B8432F", "Дороги"],
+  zhkh: ["#1E3A52", "ЖКХ"],
+  transport: ["#1E3A52", "Транспорт"],
+  afisha: ["#1A2330", "Афиша"],
+  news: ["#1E3A52", "Новости"],
+};
+
+export function PhotoFrame({
+  src,
+  section = "news",
+  tall = false,
+}: {
+  src: string | null;
+  section?: string;
+  tall?: boolean;
+}) {
   const [broken, setBroken] = useState(false);
+  const cover = COVERS[section] ?? COVERS.news;
+  const show = Boolean(src) && !broken;
   return (
-    <span className="tile" style={{ ...tone(color), overflow: "hidden" }}>
-      {image && !broken ? (
-        <img
-          src={image}
-          alt=""
-          onError={() => setBroken(true)}
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
-      ) : (
-        <Icon name={icon} />
-      )}
+    <span className={tall ? "frame tall" : "frame"} style={{ background: cover?.[0] }}>
+      {show ? <span className="blur" style={{ backgroundImage: `url(${src})` }} /> : null}
+      {show ? <img src={src ?? ""} alt="" onError={() => setBroken(true)} /> : <span className="cover">{cover?.[1]}</span>}
     </span>
   );
 }
 
-function LeadPhoto({ src }: { src: string | null }) {
-  const [broken, setBroken] = useState(false);
-  if (!src || broken) return null;
+function Tile({ color, icon, image, section }: { color: string; icon: PaperIcon; image: string | null; section?: string }) {
+  if (image) return <PhotoFrame src={image} section={section} />;
   return (
-    <img
-      src={src}
-      alt=""
-      onError={() => setBroken(true)}
-      style={{
-        display: "block",
-        width: "100%",
-        maxHeight: 420,
-        objectFit: "cover",
-        border: "2px solid var(--i)",
-        margin: "0 0 16px",
-      }}
-    />
+    <span className="tile" style={tone(color)}>
+      <Icon name={icon} />
+    </span>
   );
 }
 
@@ -112,6 +129,39 @@ function outbound(href: string | null, external: boolean) {
 }
 
 const AdminOn = createContext(false);
+type Creative = { id: string; imageUrl: string; link: string };
+const BoardAds = createContext<Partial<Record<"header" | "feed" | "side", Creative>>>({});
+
+function AdMark({ creative }: { creative: Creative | undefined }) {
+  if (!creative) return null;
+  const body = (
+    <span className="promo">
+      <img src={creative.imageUrl} alt="" />
+      <small>Реклама</small>
+    </span>
+  );
+  return creative.link ? (
+    <a className="promo-link" href={creative.link} target="_blank" rel="noreferrer">
+      {body}
+    </a>
+  ) : (
+    body
+  );
+}
+
+function TearOff({ label }: { label: string }) {
+  const match = label.match(/(\p{L}+),\s+(\d+)\s+(\p{L}+)/u);
+  const weekday = match?.[1] ?? "";
+  const day = match?.[2] ?? "";
+  const month = match?.[3] ?? "";
+  return (
+    <span className="tear" aria-label={label}>
+      <small>{weekday}</small>
+      <b>{day}</b>
+      <small>{month}</small>
+    </span>
+  );
+}
 
 export function AdminEdit({ href }: { href: string }) {
   const admin = useContext(AdminOn);
@@ -148,7 +198,7 @@ function Item({ item }: { item: NewsView }) {
   return (
     <div>
       <a className="it" {...outbound(item.href, item.external)}>
-      <Tile color={item.color} icon={item.icon} image={item.image} />
+      <Tile color={item.color} icon={item.icon} image={item.image} section={item.section} />
       <span>
         <span className="rub">
           {item.kicker}
@@ -162,6 +212,11 @@ function Item({ item }: { item: NewsView }) {
       <AdminDelete id={item.id} url={item.href ?? ""} />
     </div>
   );
+}
+
+function FeedAd() {
+  const ads = useContext(BoardAds);
+  return <AdMark creative={ads.feed} />;
 }
 
 function More({
@@ -205,7 +260,12 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
         placeholder="например: вода, ворота, двор"
       />
       {page.length ? (
-        page.map((item) => <Item key={item.id} item={item} />)
+        page.map((item, index) => (
+          <span key={item.id}>
+            <Item item={item} />
+            {index % 6 === 5 ? <FeedAd /> : null}
+          </span>
+        ))
       ) : (
         <p className="none">
           {query ? "Ничего не нашли. Попробуйте другое слово." : "В лентах пока тихо."}
@@ -217,50 +277,35 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
 }
 
 function Side({ pages }: { pages: PageBundle }) {
-  const rows: [PaperIcon, string, string, string, string | undefined][] = [
-    [
-      "drop",
-      "Вода",
-      pages.slots.water.line,
-      pages.slots.water.state === "yes" ? "#1E3A52" : "#4A5461",
-      pages.slots.water.url,
-    ],
-    [
-      "bolt",
-      "Свет",
-      pages.slots.power.line,
-      pages.slots.power.state === "yes" ? "#9A6B1E" : "#4A5461",
-      pages.slots.power.url,
-    ],
-    [
-      "road",
-      "Дорога",
-      pages.slots.road.line,
-      pages.slots.road.state === "yes" ? "#B8432F" : "#4A5461",
-      pages.slots.road.url,
-    ],
+  const rows: [PaperIcon, string, PageBundle["slots"]["water"], string][] = [
+    ["drop", "Вода", pages.slots.water, pages.slots.water.state === "yes" ? "#1E3A52" : "#4A5461"],
+    ["bolt", "Свет", pages.slots.power, pages.slots.power.state === "yes" ? "#9A6B1E" : "#4A5461"],
+    ["road", "Дороги", pages.slots.road, pages.slots.road.state === "yes" ? "#B8432F" : "#4A5461"],
   ];
   const events = pages.events.slice(0, 2);
   return (
     <aside className="side">
       <div className="box">
         <h3>Сейчас в городе</h3>
-        {rows.map(([icon, title, line, color, url]) => (
+        {rows.map(([icon, title, slot, color]) => (
           <div className="row" key={title} style={tone(color)}>
             <Icon name={icon} />
             <span>
               <b>{title}</b>
-              {url ? (
-                <a
-                  href={url}
-                  target={url.startsWith("/") ? undefined : "_blank"}
-                  rel={url.startsWith("/") ? undefined : "noreferrer"}
-                  style={{ color: "inherit" }}
-                >
-                  {line}
+              {slot.lines?.length ? (
+                <ul className="panel">
+                  {slot.lines.map((row) => (
+                    <li key={row.text}>
+                      {row.href ? <a href={row.href}>{row.text}</a> : row.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : slot.url ? (
+                <a href={slot.url} style={{ color: "inherit" }}>
+                  {slot.line}
                 </a>
               ) : (
-                line
+                slot.line
               )}
             </span>
           </div>
@@ -274,6 +319,7 @@ function Side({ pages }: { pages: PageBundle }) {
         <a className="more" href="#afisha">
           Вся афиша
         </a>
+        <SideAd />
       </div>
     </aside>
   );
@@ -364,7 +410,7 @@ function Home({ pages }: { pages: PageBundle }) {
           <h2>{lead.title}</h2>
           <p className="lead">{lead.lead}</p>
           {lead.also ? <p className="mt">{lead.also}</p> : null}
-          <LeadPhoto src={lead.image} />
+          <PhotoFrame src={lead.image} section={lead.section} tall />
           {lead.href ? (
             <a className="btn" {...outbound(lead.href, lead.external)}>
               Читать материал
@@ -422,6 +468,34 @@ function Zhkh({ pages }: { pages: PageBundle }) {
   );
 }
 
+function SideAd() {
+  const ads = useContext(BoardAds);
+  return <AdMark creative={ads.side} />;
+}
+
+function BusBoard() {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="buses">
+      {ROUTES.map((route) => (
+        <button
+          key={route.num}
+          type="button"
+          className={open === route.num ? "bus on" : "bus"}
+          onClick={() => setOpen((value) => (value === route.num ? null : route.num))}
+        >
+          <span className="rt">{route.num}</span>
+          <span>
+            <b>{route.title}</b>
+            <span className="mt">{route.note}</span>
+            {open === route.num ? <span className="mt">{route.stops}</span> : null}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Transport({ pages }: { pages: PageBundle }) {
   const [shown, setShown] = useState(12);
   const list = pages.news.filter((item) => item.section === "transport");
@@ -430,6 +504,7 @@ function Transport({ pages }: { pages: PageBundle }) {
     return (
       <div className="pg">
         <h1>Транспорт</h1>
+        <BusBoard />
         <p className="lead">Сообщения о маршрутах, тарифах и перекрытиях.</p>
         {page.length ? (
           page.map((item) => <Item key={item.id} item={item} />)
@@ -452,15 +527,15 @@ function Transport({ pages }: { pages: PageBundle }) {
           </tr>
         </thead>
         <tbody>
-          {ROUTES.map(([num, title, note]) => (
-            <tr key={num}>
+          {ROUTES.map((route) => (
+            <tr key={route.num}>
               <td>
-                <span className="rt">{num}</span>
+                <span className="rt">{route.num}</span>
               </td>
               <td>
-                <b>{title}</b>
+                <b>{route.title}</b>
                 <br />
-                {note}
+                {route.note}
               </td>
             </tr>
           ))}
@@ -487,102 +562,102 @@ function Afisha({ pages }: { pages: PageBundle }) {
   );
 }
 
+type Note = { id: string; category: string; body: string; contactKind: string; contact: string; createdAt: string };
+
 function Ads() {
-  const [ads, setAds] = useState<Ad[]>([]);
-  const [ready, setReady] = useState(false);
-  const [section, setSection] = useState(AD_SECTIONS[0]);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [section, setSection] = useState(AD_SECTIONS[0] ?? "Продам");
   const [text, setText] = useState("");
+  const [kind, setKind] = useState("phone");
   const [contact, setContact] = useState("");
+  const [consent, setConsent] = useState(false);
+  const [website, setWebsite] = useState("");
   const [message, setMessage] = useState("");
+  const [phones, setPhones] = useState<Record<string, string>>({});
   useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("ks-ads") || "[]") as Ad[];
-      if (Array.isArray(saved)) setAds(saved);
-    } catch {
-      setAds([]);
-    }
-    setReady(true);
+    void fetch("/api/board")
+      .then((response) => response.json())
+      .then((data: { classifieds?: Note[] }) => setNotes(data.classifieds ?? []))
+      .catch(() => setNotes([]));
   }, []);
-  function save(next: Ad[]) {
-    setAds(next);
-    try {
-      localStorage.setItem("ks-ads", JSON.stringify(next));
-    } catch {
-      /* объявление остаётся на экране, даже если браузер не пустил запись */
-    }
-  }
-  function add() {
-    if (!text.trim() || !contact.trim()) {
-      setMessage("Напишите текст и как с вами связаться.");
+  async function add() {
+    if (!consent) {
+      setMessage("Нужно согласие на обработку данных.");
       return;
     }
-    save([{ s: section, x: text.trim(), c: contact.trim(), d: Date.now() }, ...ads]);
+    const response = await fetch("/api/board", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ category: section, body: text, contactKind: kind, contact, consent, website }),
+    });
+    if (!response.ok) {
+      setMessage(response.status === 429 ? "Слишком часто. Подождите минуту." : "Не отправилось.");
+      return;
+    }
     setText("");
     setContact("");
-    setMessage("Готово: ваше объявление первое в списке.");
+    setMessage("Объявление принято. Оно пропадёт через 30 дней.");
+    const data = (await fetch("/api/board").then((item) => item.json())) as { classifieds?: Note[] };
+    setNotes(data.classifieds ?? []);
   }
-  const shown = ready ? [...ads, ...AD_SEED] : AD_SEED;
+  async function showPhone(id: string) {
+    const data = (await fetch("/api/board", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "phone", id }),
+    }).then((item) => item.json())) as { phone?: string };
+    if (data.phone) setPhones((prev) => ({ ...prev, [id]: data.phone as string }));
+  }
   return (
     <div className="pg">
       <h1>Объявления</h1>
-      <p className="lead">Подайте объявление за минуту. Видно только в этом браузере.</p>
+      <p className="lead">Частные объявления. Через 30 дней снимаются сами.</p>
       <div className="fm">
-        <div>
-          <label htmlFor="s">Раздел</label>
-          <select id="s" value={section} onChange={(e) => setSection(e.target.value)}>
-            {AD_SECTIONS.map((option) => (
-              <option key={option}>{option}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="x">Текст</label>
-          <textarea
-            id="x"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Что хотите сообщить?"
-          />
-        </div>
-        <div>
-          <label htmlFor="c">Контакт</label>
-          <input
-            id="c"
-            value={contact}
-            onChange={(e) => setContact(e.target.value)}
-            placeholder="Телефон или имя"
-          />
-        </div>
-        <div>
-          <button className="btn" type="button" onClick={add}>
-            Подать объявление
-          </button>
-        </div>
-        <div className="mt" aria-live="polite">
-          {message}
-        </div>
+        <label htmlFor="s">Раздел</label>
+        <select id="s" value={section} onChange={(e) => setSection(e.target.value)}>
+          {AD_SECTIONS.map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+        </select>
+        <label htmlFor="x">Текст</label>
+        <textarea id="x" value={text} onChange={(e) => setText(e.target.value)} />
+        <label htmlFor="k">Как связаться</label>
+        <select id="k" value={kind} onChange={(e) => setKind(e.target.value)}>
+          <option value="phone">Телефон</option>
+          <option value="email">Почта</option>
+          <option value="social">Ссылка VK или Telegram</option>
+        </select>
+        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Контакт" />
+        <input className="hp" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
+        <label>
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Согласен на обработку данных по{" "}
+          <a href="/privacy">политике</a>
+        </label>
+        <button className="btn" type="button" onClick={() => void add()}>
+          Подать объявление
+        </button>
+        {message ? <p className="mt">{message}</p> : null}
       </div>
-      {shown.map((ad, index) => (
-        <div className="ad" key={`${ad.s}-${index}`}>
-          <span className="chip">{ad.s}</span>
-          <span className="mt">
-            {ad.d
-              ? new Date(ad.d).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })
-              : "пример"}
-          </span>
-          <p>{ad.x}</p>
-          <b>{ad.c}</b>
-          {index < ads.length ? (
-            <button
-              className="x"
-              type="button"
-              onClick={() => save(ads.filter((_, j) => j !== index))}
-            >
-              Удалить
-            </button>
-          ) : null}
+      {notes.map((note) => (
+        <div className="ad" key={note.id}>
+          <span className="chip">{note.category}</span>
+          <p>{note.body}</p>
+          {note.contactKind === "phone" ? (
+            phones[note.id] ? (
+              <b>{phones[note.id]}</b>
+            ) : (
+              <button className="x" type="button" onClick={() => void showPhone(note.id)}>
+                Показать телефон
+              </button>
+            )
+          ) : (
+            <b>{note.contact}</b>
+          )}
         </div>
       ))}
+      <p className="mt">
+        <a href="/terms">Условия объявлений</a>
+      </p>
     </div>
   );
 }
@@ -653,6 +728,13 @@ export function IssueFrame({
 }) {
   const [big, setBig] = useState(false);
   const [bigReady, setBigReady] = useState(false);
+  const [creatives, setCreatives] = useState<Partial<Record<"header" | "feed" | "side", Creative>>>({});
+  useEffect(() => {
+    void fetch("/api/board")
+      .then((response) => response.json())
+      .then((data: { ads?: Partial<Record<"header" | "feed" | "side", Creative>> }) => setCreatives(data.ads ?? {}))
+      .catch(() => setCreatives({}));
+  }, []);
   useEffect(() => {
     try {
       setBig(localStorage.getItem("ks-big") === "1");
@@ -681,6 +763,7 @@ export function IssueFrame({
     </button>
   );
   return (
+    <BoardAds.Provider value={creatives}>
     <AdminOn.Provider value={admin}>
     <div>
       <div className="w">
@@ -691,12 +774,12 @@ export function IssueFrame({
           </svg>
           <div>
             <div className="ti">Красноармейск Сегодня</div>
-            <div className="sub">городской выпуск · Московская область</div>
+            <div className="sub">Пушкинский округ, Подмосковье</div>
           </div>
         </a>
         <div className="dr">
           <span>
-            {pages.issueLabel}, выпуск № {pages.issueNo}
+            <TearOff label={pages.issueLabel} />
           </span>
           {archive ? (
             <div className="dr-tools">
@@ -732,10 +815,12 @@ export function IssueFrame({
             </a>
           ))}
         </nav>
+        <AdMark creative={creatives.header} />
         {children}
       </div>
       <footer className="w ft">
         Красноармейск Сегодня. {pages.banner}{" "}
+        <a href="/privacy">Политика</a> <a href="/terms">Условия</a>{" "}
         <a href="/admin" style={{ color: "inherit", opacity: 0.4, textDecoration: "none" }}>
           ©
         </a>
@@ -748,6 +833,7 @@ export function IssueFrame({
       </footer>
     </div>
     </AdminOn.Provider>
+    </BoardAds.Provider>
   );
 }
 

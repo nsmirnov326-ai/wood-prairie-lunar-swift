@@ -2,7 +2,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { buildDigest, type CityDigest, type SourceScope } from "./city-feed.ts";
 import pipelineFile from "./data/pipeline.json" with { type: "json" };
-import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin } from "./digest-view.ts";
+import { pagesFromDigest, selectDigest, type PageBundle, type PageOrigin, type SlotLine } from "./digest-view.ts";
+import { activePanels, panelFacts, type PanelKind } from "./panels.ts";
 import { createJsonSeenStore } from "./dedup/store.ts";
 import type { DedupStats, SeenStore } from "./dedup/types.ts";
 import { readEnv } from "./env.server.ts";
@@ -308,6 +309,38 @@ async function runCrawl(now: number): Promise<Loaded> {
   }
 }
 
+function panelSlots(digest: CityDigest, now: number): PageBundle["slots"] {
+  const items = (digest.catalog?.length ? digest.catalog : digest.items).map((item) => ({
+    id: item.id,
+    at: item.at,
+    title: item.title,
+    text: item.text,
+    url: item.url,
+  }));
+  const groups = activePanels(items, now);
+  const quiet = {
+    water: "Свежих сообщений о воде нет",
+    power: "Свежих сообщений о свете нет",
+    road: "Свежих сообщений о дорогах нет",
+  };
+  const one = (kind: PanelKind): SlotLine => {
+    const rows = groups[kind];
+    if (!rows.length) return { state: "no", line: quiet[kind] };
+    if (rows.length === 1) {
+      return { state: "yes", line: panelFacts(`${rows[0]!.title}\n${rows[0]!.text}`), url: `/archive/${encodeURIComponent(rows[0]!.id)}` };
+    }
+    return {
+      state: "yes",
+      line: "Несколько сообщений",
+      lines: rows.map((row) => ({
+        text: panelFacts(`${row.title}\n${row.text}`),
+        href: `/archive/${encodeURIComponent(row.id)}`,
+      })),
+    };
+  };
+  return { water: one("water"), power: one("power"), road: one("road") };
+}
+
 async function withAdmin(digest: CityDigest): Promise<CityDigest> {
   try {
     const { overlayAdmin } = await import("./admin/store.ts");
@@ -332,7 +365,10 @@ export async function getCityPages(now = Date.now()): Promise<PageBundle> {
     pages =
       !loaded.digest || origin === "static"
         ? pagesFromDigest(null, "static", now)
-        : pagesFromDigest(await withAdmin(await withLlm(loaded.digest, now)), origin, now);
+        : {
+            ...pagesFromDigest(await withAdmin(await withLlm(loaded.digest, now)), origin, now),
+            slots: panelSlots(loaded.digest, now),
+          };
   } catch {
     pages = pagesFromDigest(null, "static", now);
   }
