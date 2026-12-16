@@ -255,6 +255,7 @@ export async function deskItems(): Promise<
     source: string;
     imageShow: string;
     imageState: string;
+    eventDate: string | null;
   }[]
 > {
   const pool = await db();
@@ -270,10 +271,12 @@ export async function deskItems(): Promise<
     source_title: string;
     image_show: string | null;
     image_clean_state: string | null;
+    event_date: string | null;
   }>(
     `SELECT id,
             COALESCE(NULLIF(rewritten_title, ''), NULLIF(title, ''), '') AS title,
             rubric, published_at,
+            to_char(event_date, 'YYYY-MM-DD') AS event_date,
             COALESCE(rewritten_body, '') <> '' AS rewritten,
             COALESCE(hidden_reason, '') AS hidden,
             source, COALESCE(NULLIF(source_title, ''), source) AS source_title,
@@ -300,7 +303,18 @@ export async function deskItems(): Promise<
       source: row.source_title,
       imageShow: row.image_show ?? "clean",
       imageState: row.image_clean_state ?? "",
+      eventDate: row.event_date,
     }));
+}
+
+export async function setEventDate(id: string, date: string): Promise<void> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("date");
+  const pool = await db();
+  if (!pool) throw new Error("store");
+  await pool.query(
+    `UPDATE archive_items SET event_date = $2::date WHERE id = $1 AND rubric = 'afisha'`,
+    [id, date],
+  );
 }
 
 export async function setHidden(id: string, hidden: boolean): Promise<void> {

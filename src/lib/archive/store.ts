@@ -6,6 +6,7 @@ import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "
 import {
   asKind,
   cardsFromRows,
+  latestAfishaDate,
   rowsFromPosts,
   type ArchiveCard,
   type ArchiveInput,
@@ -117,7 +118,7 @@ ON CONFLICT (id) DO UPDATE SET
   rewritten_body = COALESCE(EXCLUDED.rewritten_body, archive_items.rewritten_body),
   rubric = archive_items.rubric,
   published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
-  event_date = COALESCE(EXCLUDED.event_date, archive_items.event_date),
+  event_date = COALESCE(archive_items.event_date, EXCLUDED.event_date),
   event_time = COALESCE(EXCLUDED.event_time, archive_items.event_time),
   venue = COALESCE(EXCLUDED.venue, archive_items.venue),
   price = COALESCE(EXCLUDED.price, archive_items.price),
@@ -245,6 +246,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         applied.push(file.name);
       }
       trgm = await ensureTrgm(client);
+      await backfillAfishaDates(client);
       return { applied, trgm };
     } finally {
       try {
@@ -253,6 +255,25 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         // Замок сессии отпустится вместе с соединением.
       }
       client.release();
+    }
+  }
+
+  async function backfillAfishaDates(client: pg.PoolClient): Promise<void> {
+    const rows = await client.query<{ id: string; posted: Date | null; text: string }>(
+      `SELECT id,
+              COALESCE(published_at, first_seen) AS posted,
+              concat_ws(E'\\n', title, lead, body) AS text
+       FROM archive_items
+       WHERE rubric = 'afisha' AND event_date IS NULL`,
+    );
+    for (const row of rows.rows) {
+      const posted = row.posted instanceof Date ? row.posted.toISOString() : null;
+      const date = latestAfishaDate(row.text, posted);
+      if (!date) continue;
+      await client.query(
+        `UPDATE archive_items SET event_date = $2::date WHERE id = $1 AND event_date IS NULL AND rubric = 'afisha'`,
+        [row.id, date],
+      );
     }
   }
 
