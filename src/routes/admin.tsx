@@ -30,6 +30,7 @@ type DeskItem = {
   source: string;
   imageShow?: string;
   imageState?: string;
+  eventDate?: string | null;
 };
 
 function RouteEditor({
@@ -189,7 +190,19 @@ function Desk(props: {
                   {" "}
                   {item.sectionLabel ?? item.section} · {item.source}
                   {item.at ? ` · ${item.at}` : ""}
+                  {item.eventDate ? ` · ${item.eventDate}` : ""}
                 </span>
+                {item.section === "afisha" && !item.eventDate ? <span className="chip">без даты</span> : null}
+                {item.section === "afisha" ? (
+                  <input
+                    type="date"
+                    aria-label="Дата события"
+                    defaultValue={item.eventDate ?? ""}
+                    onChange={(event) => {
+                      if (event.target.value) void act("event-date", item.id, { date: event.target.value });
+                    }}
+                  />
+                ) : null}
                 <p>
                   <a href={`/archive/${encodeURIComponent(item.id)}#edit`}>Изменить</a>{" "}
                   <button className="x" type="button" onClick={() => void act("hide", item.id)}>

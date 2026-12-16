@@ -77,7 +77,7 @@ export function PhotoFrame({
   const show = Boolean(src) && !broken;
   return (
     <span className={tall ? "frame tall" : "frame"} style={{ background: cover?.[0] }}>
-      {show ? <span className="blur" style={{ backgroundImage: `url(${src})` }} /> : null}
+      {show && !tall ? <span className="blur" style={{ backgroundImage: `url(${src})` }} /> : null}
       {show ? <img src={src ?? ""} alt="" onError={() => setBroken(true)} /> : <span className="cover">{cover?.[1]}</span>}
     </span>
   );

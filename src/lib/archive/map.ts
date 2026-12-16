@@ -11,6 +11,7 @@ import { type PassedPost } from "../city-feed.ts";
 import { alsoLine, sourceImage } from "../digest-view.ts";
 import { cleanLead, normalizeHeadline, polishBody } from "../headlines.ts";
 import type { AfishaEvent } from "../extract/events.ts";
+import { findDates } from "../extract/when.ts";
 import type { Outage } from "../extract/outages.ts";
 import { applyLlmEdits } from "../llm/merge.ts";
 import { emptySnapshot, type LlmSnapshot } from "../llm/results.ts";
@@ -133,18 +134,37 @@ function dayLabel(iso: string | null): string {
   }).format(new Date(ms));
 }
 
-function structured(outages: Outage[], afisha: AfishaEvent[]) {
+/** Самая поздняя дата в тексте поста. Только регулярки, без модели. */
+export function latestAfishaDate(text: string, postedAt: string | null | undefined): string | null {
+  if (!postedAt || Number.isNaN(Date.parse(postedAt))) return null;
+  const dates = findDates(text, postedAt, { skipMeta: true })
+    .map((hit) => hit.date)
+    .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort();
+  return dates.at(-1) ?? null;
+}
+
+function structured(
+  outages: Outage[],
+  afisha: AfishaEvent[],
+  fallback?: { text: string; postedAt: string | null },
+) {
   const places = [
     ...new Set(outages.flatMap((outage) => outage.places.map((place) => place.trim()).filter(Boolean))),
   ];
   const dates = [...outages.flatMap((outage) => outage.dates), ...afisha.map((event) => event.date)]
     .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
     .sort();
+  const afishaDates = afisha.map((event) => event.date).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date));
+  let eventDate = dates.at(-1) ?? null;
+  if (!afishaDates.length && fallback) {
+    eventDate = latestAfishaDate(fallback.text, fallback.postedAt) ?? eventDate;
+  }
   const event = afisha.find((item) => item.place || item.price || item.time) ?? afisha[0];
   const timed = outages.find((outage) => outage.timeFrom || outage.timeTo);
   const range = timed ? [timed.timeFrom, timed.timeTo].filter(Boolean).join("–") : "";
   return {
-    eventDate: dates.at(-1) ?? null,
+    eventDate,
     eventTime: clean(event?.time) ?? (range || null),
     venue: clean(event?.place),
     price: clean(event?.price),
@@ -198,7 +218,14 @@ export function rowsFromPosts(
     const item = post.item;
     if (!item.id || !item.url) continue;
     const next = byId.get(item.id);
-    const facts = structured(post.outages, post.afisha);
+    const rubric = next?.kind ?? item.kind;
+    const facts = structured(
+      post.outages,
+      post.afisha,
+      rubric === "afisha"
+        ? { text: [item.title, item.lead, item.text].filter(Boolean).join("\n"), postedAt: item.at }
+        : undefined,
+    );
     rows.push({
       id: item.id,
       source: item.source,
@@ -210,7 +237,7 @@ export function rowsFromPosts(
       rewrittenTitle: next && next.title !== item.title ? next.title : null,
       rewrittenLead: next && next.lead !== item.lead ? next.lead : null,
       rewrittenBody: next?.rewrite?.trim() || null,
-      rubric: next?.kind ?? item.kind,
+      rubric,
       publishedAt: isoOrNull(item.at),
       eventDate: facts.eventDate,
       eventTime: facts.eventTime,

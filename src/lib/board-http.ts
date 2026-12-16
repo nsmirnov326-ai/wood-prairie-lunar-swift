@@ -13,6 +13,7 @@ import {
   revealPhone,
   saveAd,
   saveRoute,
+  setEventDate,
   setHidden,
   setPhoto,
   type AdPlace,
@@ -80,6 +81,8 @@ export async function handleDesk(request: Request): Promise<Response> {
       await setHidden(id, true);
     } else if (action === "show") {
       await setHidden(id, false);
+    } else if (action === "event-date") {
+      await setEventDate(id, typeof body.date === "string" ? body.date : "");
     } else if (action === "rewrite") {
       await requeue(id);
     } else if (action === "photo") {
