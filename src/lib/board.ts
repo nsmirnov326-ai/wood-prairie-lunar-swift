@@ -2,6 +2,7 @@ import pg from "pg";
 import { sharedStore } from "./archive/store.ts";
 import { readEnv } from "./env.server.ts";
 import type { BusRoute } from "./bus.ts";
+import { mergeRoutes } from "./bus-defaults.ts";
 import { usableImage } from "./photos.ts";
 
 export type ContactKind = "phone" | "email" | "social";
@@ -335,16 +336,25 @@ function asRoute(value: unknown): BusRoute | null {
     back: Array.isArray(row.back) ? row.back : [],
     weekday: Array.isArray(row.weekday) ? row.weekday : [],
     weekend: Array.isArray(row.weekend) ? row.weekend : [],
+    travelTime: typeof row.travelTime === "string" ? row.travelTime : undefined,
+    intervalWeekday: typeof row.intervalWeekday === "string" ? row.intervalWeekday : undefined,
+    intervalWeekend: typeof row.intervalWeekend === "string" ? row.intervalWeekend : undefined,
+    hours: typeof row.hours === "string" ? row.hours : undefined,
+    note: typeof row.note === "string" ? row.note : undefined,
+    weekdayBack: Array.isArray(row.weekdayBack) ? row.weekdayBack : undefined,
+    weekendBack: Array.isArray(row.weekendBack) ? row.weekendBack : undefined,
+    forwardLabel: typeof row.forwardLabel === "string" ? row.forwardLabel : undefined,
+    backLabel: typeof row.backLabel === "string" ? row.backLabel : undefined,
   };
 }
 
 export async function listRoutes(): Promise<BusRoute[]> {
   const pool = await db();
-  if (!pool) return memory.routes;
+  if (!pool) return mergeRoutes(memory.routes);
   const rows = await pool.query<{ payload: BusRoute }>(
     `SELECT payload FROM bus_routes ORDER BY (payload->>'number')`,
   );
-  return rows.rows.map((row) => asRoute(row.payload)).filter((row): row is BusRoute => Boolean(row));
+  return mergeRoutes(rows.rows.map((row) => asRoute(row.payload)).filter((row): row is BusRoute => Boolean(row)));
 }
 
 export async function getRoute(id: string): Promise<BusRoute | null> {

@@ -8,7 +8,52 @@ export type BusRoute = {
   back: BusStop[];
   weekday: string[];
   weekend: string[];
+  travelTime?: string;
+  intervalWeekday?: string;
+  intervalWeekend?: string;
+  hours?: string;
+  note?: string;
+  weekdayBack?: string[];
+  weekendBack?: string[];
+  forwardLabel?: string;
+  backLabel?: string;
 };
+
+export function directionLabel(route: BusRoute, back: boolean): string {
+  if (back) return route.backLabel?.trim() || "В Красноармейск";
+  return route.forwardLabel?.trim() || "Из Красноармейска";
+}
+
+export function timesFor(route: BusRoute, back: boolean, weekend: boolean): string[] {
+  if (back) return (weekend ? route.weekendBack : route.weekdayBack) ?? [];
+  return weekend ? route.weekend : route.weekday;
+}
+
+export function intervalFor(route: BusRoute, weekend: boolean): string {
+  const value = weekend ? route.intervalWeekend : route.intervalWeekday;
+  return value?.trim() || "—";
+}
+
+export function stopsWord(count: number): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${count} остановка`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} остановки`;
+  return `${count} остановок`;
+}
+
+export function groupDepartures(times: readonly string[]): { hour: string; minutes: string[] }[] {
+  const groups: { hour: string; minutes: string[] }[] = [];
+  for (const time of times) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
+    if (!match) continue;
+    const hour = match[1]!.padStart(2, "0");
+    const last = groups[groups.length - 1];
+    if (last && last.hour === hour) last.minutes.push(match[2]!);
+    else groups.push({ hour, minutes: [match[2]!] });
+  }
+  return groups;
+}
 
 export function routeEnds(route: BusRoute, back = false): string {
   const stops = back ? route.back : route.forward;

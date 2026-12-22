@@ -1,7 +1,18 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { IssueFrame } from "@/components/paper";
-import { isWeekend, nextBus, routeEnds, type BusRoute, type BusStop } from "@/lib/bus";
+import {
+  directionLabel,
+  groupDepartures,
+  intervalFor,
+  isWeekend,
+  nextBus,
+  routeEnds,
+  stopsWord,
+  timesFor,
+  type BusRoute,
+  type BusStop,
+} from "@/lib/bus";
 import { loadBusRoute } from "@/lib/bus-page";
 import { loadCityPages } from "@/lib/city-pages";
 import css from "../vypusk.css?raw";
@@ -20,6 +31,11 @@ function stopsOf(route: BusRoute, back: boolean): BusStop[] {
   return chosen.length ? chosen : route.forward;
 }
 
+function shown(value: string | undefined): string {
+  const text = value?.trim();
+  return text ? text : "—";
+}
+
 function RoutePage() {
   const { pages, route } = Route.useLoaderData();
   const [back, setBack] = useState(false);
@@ -34,63 +50,121 @@ function RoutePage() {
     return (
       <>
         <style>{css}</style>
-        <IssueFrame pages={pages} homeHash={false}>
+        <IssueFrame pages={pages} current="transport" homeHash={false}>
           <article className="pg">
+            <p>
+              <a href="/transport">← Назад к маршрутам</a>
+            </p>
             <h1>Маршрут не найден</h1>
-            <p className="none">Расписание ещё не заполнено.</p>
-            <Link to="/">На главную</Link>
           </article>
         </IssueFrame>
       </>
     );
   }
   const stops = stopsOf(route, back);
-  const times = weekend ? route.weekend : route.weekday;
+  const times = timesFor(route, back, weekend);
   const next = times.length ? nextBus(times, now) : null;
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Moscow", hour: "2-digit", hourCycle: "h23" }).format(now),
-  );
+  const hour = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Moscow",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+  const groups = groupDepartures(times);
   return (
     <>
       <style>{css}</style>
-      <IssueFrame pages={pages} homeHash={false}>
+      <IssueFrame pages={pages} current="transport" homeHash={false}>
         <article className="pg">
           <p>
-            <a href="/#transport">← Назад</a>
+            <a href="/transport">← Назад к маршрутам</a>
           </p>
-          <h1>
-            {route.number}. {routeEnds(route, back)}
-          </h1>
-          <p>
-            <button className="btn ghost" type="button" onClick={() => setBack((value) => !value)}>
-              {back ? "Обратно" : "Туда"}
-            </button>{" "}
-            <button className="btn ghost" type="button" onClick={() => setWeekend((value) => !value)}>
-              {weekend ? "Выходные" : "Будни"}
+          <div className="route-head">
+            <span className="rt">{route.number}</span>
+            <h1>
+              {directionLabel(route, back)} · {routeEnds(route, back)}
+            </h1>
+          </div>
+          <div className="ride">
+            <div>
+              <b>В пути</b>
+              {shown(route.travelTime)}
+            </div>
+            <div>
+              <b>Интервал</b>
+              {intervalFor(route, weekend)}
+            </div>
+            <div>
+              <b>Время работы</b>
+              {shown(route.hours)}
+            </div>
+            <div>
+              <b>Примечание</b>
+              {shown(route.note)}
+            </div>
+          </div>
+          <div className="tabs">
+            <button type="button" aria-pressed={!back} onClick={() => setBack(false)}>
+              Из Красноармейска
             </button>
-          </p>
-          {next ? <p className="lead">Следующий автобус через {next.minutes} мин, в {next.time}</p> : <p className="none">Расписание ещё не заполнено.</p>}
+            <button type="button" aria-pressed={back} onClick={() => setBack(true)}>
+              В Красноармейск
+            </button>
+            <button type="button" aria-pressed={!weekend} onClick={() => setWeekend(false)}>
+              Будни
+            </button>
+            <button type="button" aria-pressed={weekend} onClick={() => setWeekend(true)}>
+              Выходные
+            </button>
+          </div>
+          {stops.length >= 18 && times.length ? (
+            <p>
+              <a href="#schedule">К расписанию ↓</a>
+            </p>
+          ) : null}
           {stops.length ? (
-            <ol className="line">
-              {stops.map((stop, index) => (
-                <li key={`${stop.name}-${index}`} className={index === 0 || index === stops.length - 1 ? "end" : ""}>
-                  {stop.name}
-                </li>
-              ))}
-            </ol>
+            <>
+              <p className="mt">{stopsWord(stops.length)}</p>
+              <ol className="line">
+                {stops.map((stop, index) => (
+                  <li key={`${stop.name}-${index}`} className={index === 0 || index === stops.length - 1 ? "end" : ""}>
+                    {stop.name}
+                  </li>
+                ))}
+              </ol>
+            </>
           ) : (
             <p className="none">Остановки ещё не заполнены.</p>
           )}
           {times.length ? (
-            <p>
-              {times.map((time) => (
-                <span key={time} className={Number(time.slice(0, 2)) === hour ? "chip now" : "chip"}>
-                  {time}
-                </span>
-              ))}
-            </p>
+            <section id="schedule">
+              <h2>Расписание</h2>
+              {next ? (
+                <p className="lead">
+                  Следующий автобус через {next.minutes} мин, в {next.time}
+                </p>
+              ) : null}
+              <ol className="hours">
+                {groups.map((group) => (
+                  <li key={group.hour} className={group.hour === hour ? "on" : ""}>
+                    <b>{group.hour}:</b>
+                    <span>
+                      {group.minutes.map((minute) => {
+                        const stamp = `${group.hour}:${minute}`;
+                        const isNext = next?.time === stamp;
+                        return (
+                          <span key={stamp} className={isNext ? "dep next" : "dep"}>
+                            {minute}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
           ) : null}
           <RouteMap stops={stops} />
+          <p className="ref">Расписание справочное — перед поездкой сверьтесь с табло или перевозчиком.</p>
         </article>
       </IssueFrame>
     </>
