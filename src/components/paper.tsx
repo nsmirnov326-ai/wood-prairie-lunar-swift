@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type CSSProperties } fr
 import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-view";
 import { eventMeta } from "@/lib/digest-view";
 import { GATE_SVG, MARK_PATH, iconPath, type PaperIcon } from "@/components/paper-mark";
-import { intervalFor, isWeekend, nextBus, timesFor, type BusRoute } from "@/lib/bus";
+import { intervalLine, type BusRoute } from "@/lib/bus";
 
 const SECTIONS = ["home", "news", "zhkh", "transport", "afisha", "ads", "info"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -457,24 +457,13 @@ function SideAd() {
   return <AdMark creative={ads.side} />;
 }
 
-function tileNote(route: BusRoute, now: number): string {
-  const weekend = isWeekend(now);
-  const times = timesFor(route, false, weekend);
-  const next = times.length ? nextBus(times, now) : null;
-  if (next) return `Ближайший в ${next.time} (через ${next.minutes} мин)`;
-  return intervalFor(route, weekend);
-}
-
 function RouteTiles() {
   const [routes, setRoutes] = useState<BusRoute[]>([]);
-  const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     void fetch("/api/board")
       .then((response) => response.json())
       .then((data: { routes?: BusRoute[] }) => setRoutes(data.routes ?? []))
       .catch(() => setRoutes([]));
-    const timer = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
   }, []);
   if (!routes.length) return <p className="none">Расписание ещё не заполнено.</p>;
   return (
@@ -488,7 +477,7 @@ function RouteTiles() {
             <span className="rt">{route.number}</span>
             <span className="bus-copy">
               <b>{span}</b>
-              <span className="mt">{tileNote(route, now)}</span>
+              <span className="mt">{intervalLine(route)}</span>
             </span>
             <span className="bus-go" aria-hidden="true">
               →

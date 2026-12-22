@@ -34,6 +34,19 @@ export function intervalFor(route: BusRoute, weekend: boolean): string {
   return value?.trim() || "—";
 }
 
+function cleanInterval(value: string | undefined): string {
+  const text = value?.trim() ?? "";
+  return text && text !== "—" ? text : "";
+}
+
+/** Одна строка интервала: будни и выходные вместе, если они разные. */
+export function intervalLine(route: BusRoute): string {
+  const weekday = cleanInterval(route.intervalWeekday);
+  const weekend = cleanInterval(route.intervalWeekend);
+  if (weekday && weekend && weekday !== weekend) return `Будни: ${weekday}. Выходные: ${weekend}.`;
+  return weekday || weekend || "—";
+}
+
 export function stopsWord(count: number): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
