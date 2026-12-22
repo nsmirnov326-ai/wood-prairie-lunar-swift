@@ -313,7 +313,7 @@ function EventRow({ event }: { event: EventView }) {
   const meta = eventMeta(event);
   return (
     <div className="ev">
-      <div className="dd">
+      <div className={event.month ? "dd" : "dd ask"}>
         {event.day}
         {event.month ? <small>{event.month}</small> : null}
       </div>

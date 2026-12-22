@@ -247,6 +247,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       }
       trgm = await ensureTrgm(client);
       await backfillAfishaDates(client);
+      await purgeExpiredAfisha(client, Date.now());
       return { applied, trgm };
     } finally {
       try {
@@ -262,7 +263,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     const rows = await client.query<{ id: string; posted: Date | null; text: string }>(
       `SELECT id,
               COALESCE(published_at, first_seen) AS posted,
-              concat_ws(E'\\n', title, lead, body) AS text
+              concat_ws(E'\\n', title, lead, body, rewritten_title, rewritten_lead, rewritten_body) AS text
        FROM archive_items
        WHERE rubric = 'afisha' AND event_date IS NULL`,
     );
@@ -275,6 +276,20 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         [row.id, date],
       );
     }
+  }
+
+  async function purgeExpiredAfisha(client: pg.PoolClient, now: number): Promise<void> {
+    const { moscowYmd } = await import("../afisha-window.ts");
+    const today = moscowYmd(now);
+    const gone = await client.query<{ id: string }>(
+      `DELETE FROM archive_items
+       WHERE rubric = 'afisha' AND event_date IS NOT NULL AND event_date < $1::date
+       RETURNING id`,
+      [today],
+    );
+    const ids = gone.rows.map((row) => row.id);
+    if (!ids.length) return;
+    await client.query(`DELETE FROM admin_overrides WHERE id = ANY($1::text[])`, [ids]);
   }
 
   function ensure(): Promise<MigrateResult> {
@@ -294,12 +309,15 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
   ): Promise<number> {
     await ensure();
     const rows = rowsFromPosts(posts, now, snapshot ?? (await readSnapshot(now)));
-    if (!rows.length) return 0;
     const client = await pool.connect();
     try {
-      await client.query("BEGIN");
-      for (const row of rows) await client.query(UPSERT, valuesOf(row));
-      await client.query("COMMIT");
+      if (rows.length) {
+        await client.query("BEGIN");
+        for (const row of rows) await client.query(UPSERT, valuesOf(row));
+        await client.query("COMMIT");
+      }
+      await backfillAfishaDates(client);
+      await purgeExpiredAfisha(client, now);
       return rows.length;
     } catch (error) {
       try {

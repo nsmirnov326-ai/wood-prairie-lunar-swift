@@ -32,12 +32,16 @@ function newsOf(card: ArchiveCard): NewsView {
   };
 }
 
-function eventOf(card: ArchiveCard): EventView {
+export function afishaOnFeed(card: { section: string; eventDate: string | null; at: string | null }, now: number): boolean {
+  return card.section !== "afisha" || afishaStillOn(card.eventDate, card.at, now);
+}
+
+export function eventOf(card: ArchiveCard): EventView {
   const date = card.eventDate;
-  const stamp = date ? `${date}T12:00:00Z` : card.at;
+  const stamp = date ? `${date}T12:00:00Z` : null;
   const day = stamp
     ? new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "numeric" }).format(new Date(stamp))
-    : "";
+    : "Дата уточняется";
   const month = stamp
     ? new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", month: "short" }).format(new Date(stamp))
     : "";
@@ -56,7 +60,7 @@ function eventOf(card: ArchiveCard): EventView {
     sourceTitle: card.sourceTitle,
     also: card.also,
     image: card.image,
-    sort: date ?? card.at ?? card.id,
+    sort: date ?? "9999-99-99",
   };
 }
 
@@ -75,16 +79,14 @@ export async function loadStoredFeed(now = Date.now()): Promise<StoredFeed | nul
     // Правки необязательны.
   }
   const visible = cards.filter((card) => card.rewritten || card.sourceTitle === "Красноармейск Сегодня");
-  const open = visible.filter(
-    (card) => card.section !== "afisha" || afishaStillOn(card.eventDate, card.at, now),
-  );
+  const open = visible.filter((card) => afishaOnFeed(card, now));
   const news = open.map(newsOf);
   const dated = [...news].sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id));
   return {
     home: balanceSources(dated),
     notices: dated.filter((item) => item.section === "zhkh"),
     events: visible
-      .filter((card) => card.section === "afisha" && afishaStillOn(card.eventDate, card.at, now))
+      .filter((card) => card.section === "afisha" && afishaOnFeed(card, now))
       .map(eventOf)
       .sort((a, b) => a.sort.localeCompare(b.sort) || a.id.localeCompare(b.id)),
   };

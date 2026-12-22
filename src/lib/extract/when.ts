@@ -133,7 +133,7 @@ export function isMetaLine(line: string): boolean {
 export function findDates(
   text: string,
   postedAt: string,
-  options: { skipMeta?: boolean } = {},
+  options: { skipMeta?: boolean; relative?: boolean } = {},
 ): DateHit[] {
   const post = moscowYmd(postedAt);
   if (!post) return [];
@@ -183,6 +183,8 @@ export function findDates(
       pushHit(hits, yearFor(month, day, post), index, index + match[0].length);
     }
   }
+
+  if (options.relative === false) return hits;
 
   const afterTomorrow = /(?<![\p{L}\p{N}])послезавтра(?![\p{L}\p{N}])/iu;
   const tomorrow = /(?<![\p{L}\p{N}])завтра(?![\p{L}\p{N}])/iu;
