@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupDepartures, nextBus, routeEnds, stopsWord, timesFor, type BusRoute } from "./bus.ts";
+import { groupDepartures, intervalLine, nextBus, routeEnds, stopsWord, timesFor, type BusRoute } from "./bus.ts";
 import { DEFAULT_ROUTES, mergeRoutes } from "./bus-defaults.ts";
 
 const route: BusRoute = {
@@ -31,4 +31,7 @@ test("default routes stay until the desk saves the same number", () => {
   assert.equal(timesFor(back, true, false)[0], "06:42");
   assert.equal(groupDepartures(["06:42", "06:54", "07:06"])[0]?.minutes.join(","), "42,54");
   assert.equal(stopsWord(34), "34 остановки");
+  assert.match(intervalLine(DEFAULT_ROUTES.find((item) => item.id === "21")!), /Будни:/);
+  assert.equal(intervalLine(DEFAULT_ROUTES.find((item) => item.id === "43")!), "~50–60 мин (по расписанию)");
+  assert.equal(intervalLine({ ...route, intervalWeekday: "—", intervalWeekend: "—" }), "—");
 });
