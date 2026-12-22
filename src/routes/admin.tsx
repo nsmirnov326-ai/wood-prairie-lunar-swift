@@ -151,6 +151,7 @@ function Desk(props: {
         {[
           ["news", "Новости"],
           ["afisha", "Афиша"],
+          ["undated", "Ждут даты"],
           ["notes", "Объявления"],
           ["routes", "Маршруты"],
           ["ads", "Реклама"],
@@ -161,7 +162,7 @@ function Desk(props: {
           </button>
         ))}
       </div>
-      {tab === "news" || tab === "afisha" ? (
+      {tab === "news" || tab === "afisha" || tab === "undated" ? (
         <>
           <div className="fm">
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск" />
@@ -183,6 +184,7 @@ function Desk(props: {
           </div>
           {shown
             .filter((item) => (tab === "afisha" ? item.section === "afisha" : true))
+            .filter((item) => (tab === "undated" ? item.section === "afisha" && !item.eventDate : true))
             .map((item) => (
               <article key={item.id} className="ad">
                 <b>{item.title}</b> <span className="chip">{item.status}</span>

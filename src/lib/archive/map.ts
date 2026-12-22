@@ -11,7 +11,7 @@ import { type PassedPost } from "../city-feed.ts";
 import { alsoLine, sourceImage } from "../digest-view.ts";
 import { cleanLead, normalizeHeadline, polishBody } from "../headlines.ts";
 import type { AfishaEvent } from "../extract/events.ts";
-import { findDates } from "../extract/when.ts";
+import { addDays, findDates, moscowYmd } from "../extract/when.ts";
 import type { Outage } from "../extract/outages.ts";
 import { applyLlmEdits } from "../llm/merge.ts";
 import { emptySnapshot, type LlmSnapshot } from "../llm/results.ts";
@@ -135,13 +135,35 @@ function dayLabel(iso: string | null): string {
 }
 
 /** Самая поздняя дата в тексте поста. Только регулярки, без модели. */
+function sundayOfWeek(postedAt: string): string | null {
+  const post = moscowYmd(postedAt);
+  if (!post) return null;
+  const delta = post.weekday === 0 ? 0 : 7 - post.weekday;
+  return addDays(post, delta);
+}
+
+function relativeAfishaDate(text: string, postedAt: string): string | null {
+  const post = moscowYmd(postedAt);
+  if (!post) return null;
+  const dates: string[] = [];
+  if (/(?<![\p{L}\p{N}])послезавтра(?![\p{L}\p{N}])/iu.test(text)) dates.push(addDays(post, 2));
+  else if (/(?<![\p{L}\p{N}])завтра(?![\p{L}\p{N}])/iu.test(text)) dates.push(addDays(post, 1));
+  if (/(?<![\p{L}\p{N}])сегодня(?![\p{L}\p{N}])/iu.test(text)) dates.push(addDays(post, 0));
+  if (/на\s+этой\s+неделе|до\s+конца\s+недели|в\s+эти\s+выходные|в\s+выходные|на\s+выходных/iu.test(text)) {
+    const sunday = sundayOfWeek(postedAt);
+    if (sunday) dates.push(sunday);
+  }
+  return dates.sort().at(-1) ?? null;
+}
+
+/** Самая поздняя дата в тексте поста. Явная дата важнее «завтра» и «на этой неделе». */
 export function latestAfishaDate(text: string, postedAt: string | null | undefined): string | null {
   if (!postedAt || Number.isNaN(Date.parse(postedAt))) return null;
-  const dates = findDates(text, postedAt, { skipMeta: true })
+  const dates = findDates(text, postedAt, { skipMeta: true, relative: false })
     .map((hit) => hit.date)
     .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
     .sort();
-  return dates.at(-1) ?? null;
+  return dates.at(-1) ?? relativeAfishaDate(text, postedAt);
 }
 
 function structured(
