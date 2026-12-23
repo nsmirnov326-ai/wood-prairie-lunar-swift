@@ -55,13 +55,34 @@ export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImp
     `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-9b`,
     { method: "POST", headers: { authorization: `Bearer ${config.token}` }, body: form },
   );
-  if (!response.ok) throw new Error(`http ${response.status}`);
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 80);
+    throw new Error(`${response.status} ${response.statusText || "Cloudflare"} ${detail}`.trim());
+  }
   const type = response.headers.get("content-type");
   const parsed = type?.includes("image/")
     ? parseModelImage(new Uint8Array(await response.arrayBuffer()), type)
     : parseModelImage(await response.json(), type);
   if (!parsed) throw new Error("empty");
   return cropSquare(parsed, pad);
+}
+
+export function tokenSource(adminToken: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string {
+  if (adminToken?.trim()) return "настройки админки";
+  if (readEnv("CLOUDFLARE_API_TOKEN", env)) return "переменная сервера (RelaxDev)";
+  return "не задан";
+}
+
+export function sanitizeCleanError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  const cleaned = raw
+    .replace(/Bearer\s+\S+/gi, "Bearer")
+    .replace(/[A-Za-z0-9_-]{20,}/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  if (/timeout|aborted|AbortError/i.test(raw)) return "timeout";
+  return cleaned || "ошибка";
 }
 
 export function publicClean(config: CleanConfig): {
