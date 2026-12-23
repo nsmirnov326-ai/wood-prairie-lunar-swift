@@ -282,9 +282,13 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     const { moscowYmd } = await import("../afisha-window.ts");
     const today = moscowYmd(now);
     const gone = await client.query<{ id: string }>(
-      `DELETE FROM archive_items
-       WHERE rubric = 'afisha' AND event_date IS NOT NULL AND event_date < $1::date
-       RETURNING id`,
+      `DELETE FROM archive_items AS a
+       WHERE a.rubric = 'afisha' AND a.event_date IS NOT NULL AND a.event_date < $1::date
+         AND NOT EXISTS (
+           SELECT 1 FROM admin_overrides o
+           WHERE o.id = a.id AND o.category NOT IN ('afisha', 'афиша')
+         )
+       RETURNING a.id`,
       [today],
     );
     const ids = gone.rows.map((row) => row.id);
@@ -412,7 +416,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
          ELSE a.rubric
        END
        FROM unnest($1::text[], $2::text[]) AS v(id, category)
-       WHERE a.id = v.id`,
+       WHERE a.id = v.id
+         AND a.id NOT IN (SELECT id FROM admin_overrides)`,
       [rows.map((item) => item.id), rows.map((item) => item.category)],
     );
   }

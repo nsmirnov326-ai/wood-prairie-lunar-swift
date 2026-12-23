@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { eventOf } from "./archive/feed.ts";
+import { collapseAfisha, eventOf, publicAfisha } from "./archive/feed.ts";
 import { latestAfishaDate } from "./archive/map.ts";
 import { afishaStillOn } from "./afisha-window.ts";
 import type { ArchiveCard } from "./archive/map.ts";
@@ -35,6 +35,29 @@ test("a 24 December event stays through Moscow midnight and is gone at 00:00 on 
   assert.equal(afishaStillOn("2026-12-24", null, Date.parse("2026-12-24T21:00:00Z")), false);
 });
 
+test("two posts for the same show collapse and the venue source wins", () => {
+  const base = {
+    title: "Спектакль",
+    lead: "",
+    eventDate: "2026-12-27",
+    eventTime: "11:00",
+    venue: "ДК Ленина",
+    price: "1100 ₽",
+    href: "/archive/1",
+    sourceTitle: "ДК",
+    also: "",
+    image: null,
+    at: "2026-12-01T10:00:00Z",
+    section: "afisha",
+  };
+  const kept = collapseAfisha([
+    { ...base, id: "krasnonews/1", title: "Новогодний спектакль в ДК" } as ArchiveCard,
+    { ...base, id: "dklenina/2", title: "Ёлка 27 декабря" } as ArchiveCard,
+  ]);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0]?.id, "dklenina/2");
+});
+
 test("an undated afisha card says the date is being checked", () => {
   const card = {
     id: "krasnogdk/1",
@@ -54,4 +77,5 @@ test("an undated afisha card says the date is being checked", () => {
   assert.equal(view.day, "Дата уточняется");
   assert.equal(view.month, "");
   assert.equal(view.sort, "9999-99-99");
+  assert.equal(publicAfisha({ ...card, section: "afisha" }, Date.parse("2026-12-10T10:00:00Z")), false);
 });

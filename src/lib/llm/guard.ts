@@ -150,9 +150,8 @@ export function categoryChangeAllowed(
   const toAfisha = modelCategory === "афиша";
   const fromAfisha = pipelineKind === "afisha";
   if (toAfisha === fromAfisha) return true;
-  const upcoming = hasUpcomingEventDate(text, postedAt, now);
-  if (toAfisha) return upcoming;
-  return !upcoming;
+  if (fromAfisha && !toAfisha) return true;
+  return hasUpcomingEventDate(text, postedAt, now);
 }
 
 export function guardModelFields(

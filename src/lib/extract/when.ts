@@ -127,7 +127,9 @@ function lineAround(text: string, index: number): string {
 
 /** Строка про продажу билетов — не дата самого события. */
 export function isMetaLine(line: string): boolean {
-  return /продаж\w*\s+билет|старт\s+продаж|билеты\s+в\s+кассе|в\s+кассе\s+гдк/i.test(line);
+  return /продаж\w*\s+билет|старт\s+продаж|билеты\s+в\s+кассе|в\s+кассе\s+гдк|запись\s+до|при[её]м\s+заявок\s+до|регистрац\w*\s+до/i.test(
+    line,
+  );
 }
 
 export function findDates(

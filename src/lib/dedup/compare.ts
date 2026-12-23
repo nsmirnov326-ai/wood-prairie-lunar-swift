@@ -191,6 +191,19 @@ export function structuredConflict(a: Features, b: Features): boolean {
   return !factsAlign(a, b);
 }
 
+function sameEventSlot(a: Features, b: Features): boolean {
+  return a.events.some((event) =>
+    b.events.some(
+      (other) =>
+        event.event.date &&
+        event.event.date === other.event.date &&
+        timesCompatible(event.event.time, other.event.time) &&
+        placesCompatible(event.placeKey, other.placeKey) &&
+        Boolean(event.placeKey && other.placeKey),
+    ),
+  );
+}
+
 export function fuzzyLink(
   a: Features,
   b: Features,
@@ -198,7 +211,7 @@ export function fuzzyLink(
   windowMs: number,
 ): Link | null {
   if (!within(a, b, windowMs)) return null;
-  if (structuredConflict(a, b)) return null;
+  if (!sameEventSlot(a, b) && structuredConflict(a, b)) return null;
   if (a.tokens.length < 4 || b.tokens.length < 4) return null;
   if (sharedTokenCount(a.tokens, b.tokens) < DEDUP.fuzzyMinShared) return null;
   const score = fuzzyScore(a, b, idf);
@@ -278,7 +291,9 @@ function eventScore(a: EventFeat, b: EventFeat): number {
   if (!a.event.date || !b.event.date || a.event.date !== b.event.date) return 0;
   if (!timesCompatible(a.event.time, b.event.time)) return 0;
   if (!placesCompatible(a.placeKey, b.placeKey)) return 0;
-  if (!titlesSimilar(a.titleTokens, b.titleTokens)) return 0;
+  const shared = a.titleTokens.filter((token) => b.titleTokens.includes(token)).length;
+  const samePrice = Boolean(a.event.price && b.event.price && a.event.price === b.event.price);
+  if (!titlesSimilar(a.titleTokens, b.titleTokens) && shared < 1 && !samePrice) return 0;
   const title = jaccard(new Set(a.titleTokens), new Set(b.titleTokens));
   return 0.82 + 0.18 * title;
 }

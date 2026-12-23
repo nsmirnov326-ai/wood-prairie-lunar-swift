@@ -1152,7 +1152,7 @@ test("afisha moves follow regex dates, and the Banny les report stays news", () 
   assert.equal(classify(DISCO), "afisha");
   assert.equal(hasUpcomingEventDate(DISCO, POSTED, NOW), true);
   assert.equal(categoryChangeAllowed("news", "афиша", DISCO, POSTED, NOW), true);
-  assert.equal(categoryChangeAllowed("afisha", "news", DISCO, POSTED, NOW), false);
+  assert.equal(categoryChangeAllowed("afisha", "news", DISCO, POSTED, NOW), true);
 
   assert.equal(classify(CINEMA), "news");
   assert.equal(hasUpcomingEventDate(CINEMA, POSTED, NOW), false);

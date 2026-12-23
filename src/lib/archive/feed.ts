@@ -3,6 +3,7 @@ import { cleanLead, normalizeHeadline, polishBody } from "../headlines.ts";
 import { balanceSources } from "../source-balance.ts";
 import type { EventView, NewsView } from "../digest-view.ts";
 import { publicArchiveRows } from "./store.ts";
+import { SOURCE_TIER } from "../dedup/config.ts";
 import type { ArchiveCard } from "./map.ts";
 
 export type StoredFeed = {
@@ -64,6 +65,53 @@ export function eventOf(card: ArchiveCard): EventView {
   };
 }
 
+function venueKey(value: string | null): string {
+  return (value ?? "")
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9]+/gi, " ")
+    .trim();
+}
+
+function minutesOf(value: string | null): number | null {
+  const match = value?.match(/(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function sameSlot(left: ArchiveCard, right: ArchiveCard): boolean {
+  if (!left.eventDate || left.eventDate !== right.eventDate) return false;
+  const venue = venueKey(left.venue);
+  if (!venue || venue !== venueKey(right.venue)) return false;
+  const a = minutesOf(left.eventTime);
+  const b = minutesOf(right.eventTime);
+  if (a == null || b == null) return a == null && b == null;
+  return Math.abs(a - b) <= 45;
+}
+
+function sourceTier(card: ArchiveCard): number {
+  const source = card.id.split("/")[0] ?? "";
+  return SOURCE_TIER[source] ?? 0;
+}
+
+export function publicAfisha(card: ArchiveCard, now: number): boolean {
+  return card.section === "afisha" && Boolean(card.eventDate) && afishaOnFeed(card, now);
+}
+
+/** Одинаковые дата, время и место — одна карточка. Площадка важнее городского канала. */
+export function collapseAfisha(cards: ArchiveCard[]): ArchiveCard[] {
+  const kept: ArchiveCard[] = [];
+  for (const card of cards) {
+    const index = kept.findIndex((other) => sameSlot(card, other));
+    if (index < 0) {
+      kept.push(card);
+      continue;
+    }
+    if (sourceTier(card) > sourceTier(kept[index]!)) kept[index] = card;
+  }
+  return kept;
+}
+
 /** Все сохранённые материалы. null — базы нет, страница остаётся на текущей сводке. */
 export async function loadStoredFeed(now = Date.now()): Promise<StoredFeed | null> {
   const { cardsFromRows } = await import("./map.ts");
@@ -85,8 +133,9 @@ export async function loadStoredFeed(now = Date.now()): Promise<StoredFeed | nul
   return {
     home: balanceSources(dated),
     notices: dated.filter((item) => item.section === "zhkh"),
-    events: visible
-      .filter((card) => card.section === "afisha" && afishaOnFeed(card, now))
+    events: collapseAfisha(
+      visible.filter((card) => publicAfisha(card, now)),
+    )
       .map(eventOf)
       .sort((a, b) => a.sort.localeCompare(b.sort) || a.id.localeCompare(b.id)),
   };
