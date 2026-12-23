@@ -48,6 +48,7 @@ export type CycleDeps = {
   peek: () => CityDigest | null;
   load: () => Promise<CityDigest | null>;
   log: (report: CycleReport) => void;
+  readPoster?: (item: CityItem) => Promise<string>;
 };
 
 const inflight = new WeakMap<RunLock, Promise<CycleReport>>();
@@ -235,6 +236,7 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
     peek: override.peek ?? peekCachedDigest,
     load: override.load ?? ensureCachedDigest,
     log: override.log ?? defaultLog,
+    readPoster: override.readPoster,
   };
 }
 
@@ -473,9 +475,39 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     sent += group.length;
   };
 
-  for (const item of batch) {
+  for (const raw of batch) {
     budget = await Promise.resolve(deps.budget.read(now));
     if (budget.used >= config.dailyBudget) break;
+    let item = raw;
+    try {
+      const { posterVisionEligible, posterText, splitPosterEvents, readPosterImage } = await import("../photos/vision.ts");
+      if (posterVisionEligible(item)) {
+        const events = deps.readPoster || process.env.NODE_TEST_CONTEXT
+          ? []
+          : (await import("../photos/vision.ts")).takeVisionSlot(now)
+            ? await readPosterImage(item.image ?? "", item.at, deps.fetchImpl as typeof fetch)
+            : [];
+        const extra = deps.readPoster ? await deps.readPoster(item) : posterText(events);
+        if (extra.trim()) item = { ...item, text: `${item.text}\n\nТекст с афиши:\n${extra.trim()}` };
+        if (!deps.readPoster && events.length) {
+          const { savePosterSplit } = await import("../archive/store.ts");
+          for (const split of splitPosterEvents(item.id, events)) {
+            await savePosterSplit({
+              parentId: item.id,
+              id: split.id,
+              date: split.event.date!,
+              time: split.event.time,
+              venue: split.event.venue,
+              price: split.event.price,
+              title: split.event.title || item.title,
+              text: posterText([split.event]),
+            });
+          }
+        }
+      }
+    } catch {
+      // Сбой чтения афиши не останавливает проверку поста.
+    }
     const stored = snapshot.items[item.id];
     if (stored?.triage !== "keep") {
       attempts += 1;
