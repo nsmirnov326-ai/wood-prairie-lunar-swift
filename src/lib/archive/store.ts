@@ -90,7 +90,7 @@ async function readSnapshot(now: number): Promise<LlmSnapshot> {
   }
 }
 
-const UPSERT = `
+export const ARCHIVE_UPSERT_SQL = `
 INSERT INTO archive_items (
   id, source, source_title, url, title, lead, body,
   rewritten_title, rewritten_lead, rewritten_body, rubric, published_at,
@@ -110,12 +110,30 @@ ON CONFLICT (id) DO UPDATE SET
   source = EXCLUDED.source,
   source_title = EXCLUDED.source_title,
   url = EXCLUDED.url,
-  title = EXCLUDED.title,
-  lead = EXCLUDED.lead,
-  body = EXCLUDED.body,
-  rewritten_title = COALESCE(EXCLUDED.rewritten_title, archive_items.rewritten_title),
-  rewritten_lead = COALESCE(EXCLUDED.rewritten_lead, archive_items.rewritten_lead),
-  rewritten_body = COALESCE(EXCLUDED.rewritten_body, archive_items.rewritten_body),
+  title = CASE
+    WHEN archive_items.source = 'krasno' OR archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.title
+    ELSE EXCLUDED.title
+  END,
+  lead = CASE
+    WHEN archive_items.source = 'krasno' OR archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.lead
+    ELSE EXCLUDED.lead
+  END,
+  body = CASE
+    WHEN archive_items.source = 'krasno' OR archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.body
+    ELSE EXCLUDED.body
+  END,
+  rewritten_title = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.rewritten_title
+    ELSE COALESCE(EXCLUDED.rewritten_title, archive_items.rewritten_title)
+  END,
+  rewritten_lead = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.rewritten_lead
+    ELSE COALESCE(EXCLUDED.rewritten_lead, archive_items.rewritten_lead)
+  END,
+  rewritten_body = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.rewritten_body
+    ELSE COALESCE(EXCLUDED.rewritten_body, archive_items.rewritten_body)
+  END,
   rubric = archive_items.rubric,
   published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
   event_date = COALESCE(archive_items.event_date, EXCLUDED.event_date),
@@ -123,7 +141,10 @@ ON CONFLICT (id) DO UPDATE SET
   venue = COALESCE(EXCLUDED.venue, archive_items.venue),
   price = COALESCE(EXCLUDED.price, archive_items.price),
   address = COALESCE(EXCLUDED.address, archive_items.address),
-  image_url = COALESCE(EXCLUDED.image_url, archive_items.image_url),
+  image_url = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.image_url
+    ELSE COALESCE(EXCLUDED.image_url, archive_items.image_url)
+  END,
   cluster_id = EXCLUDED.cluster_id,
   dedup_stage = EXCLUDED.dedup_stage,
   dedup_score = EXCLUDED.dedup_score,
@@ -322,12 +343,16 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     snapshot?: LlmSnapshot,
   ): Promise<number> {
     await ensure();
-    const rows = rowsFromPosts(posts, now, snapshot ?? (await readSnapshot(now)));
+    const incoming = rowsFromPosts(posts, now, snapshot ?? (await readSnapshot(now)));
+    const blocked = await pool.query<{ id: string; url: string }>("SELECT id, url FROM admin_deleted");
+    const blockedIds = new Set(blocked.rows.map((row) => row.id));
+    const blockedUrls = new Set(blocked.rows.map((row) => row.url).filter(Boolean));
+    const rows = incoming.filter((row) => !blockedIds.has(row.id) && !(row.url && blockedUrls.has(row.url)));
     const client = await pool.connect();
     try {
       if (rows.length) {
         await client.query("BEGIN");
-        for (const row of rows) await client.query(UPSERT, valuesOf(row));
+        for (const row of rows) await client.query(ARCHIVE_UPSERT_SQL, valuesOf(row));
         await client.query("COMMIT");
       }
       await backfillAfishaDates(client);
@@ -437,7 +462,11 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     for (const row of rows) {
       const next = live.get(row.id);
       if (!next || next === row.rubric) continue;
-      await pool.query("UPDATE archive_items SET rubric = $2 WHERE id = $1", [row.id, next]);
+      await pool.query(
+        `UPDATE archive_items SET rubric = $2
+         WHERE id = $1 AND id NOT IN (SELECT id FROM admin_overrides)`,
+        [row.id, next],
+      );
       row.rubric = next;
     }
   }
@@ -689,7 +718,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
                  WHEN $4 = 'жкх' THEN CASE WHEN rubric IN ('water', 'power') THEN rubric ELSE 'water' END
                  ELSE rubric
                END
-           WHERE id = $1`,
+           WHERE id = $1
+             AND id NOT IN (SELECT id FROM admin_overrides)
+             AND id NOT IN (SELECT id FROM admin_deleted)`,
           [
             item.id,
             item.headline?.trim() ?? "",
@@ -709,7 +740,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
                  WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN 'failed'
                  ELSE hidden_reason
                END
-           WHERE id = $1`,
+           WHERE id = $1
+             AND id NOT IN (SELECT id FROM admin_overrides)
+             AND id NOT IN (SELECT id FROM admin_deleted)`,
           [item.id, item.attempts ?? 0],
         );
       }

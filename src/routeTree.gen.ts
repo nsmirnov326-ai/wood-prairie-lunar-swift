@@ -21,21 +21,28 @@ import { Route as SearchRouteImport } from './routes/search'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
+import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminNewRouteImport } from './routes/admin.new'
+import { Route as AdminPostsRouteImport } from './routes/admin.posts'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as ApiBoardRouteImport } from './routes/api/board'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
 import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as TransportIdRouteImport } from './routes/transport.$id'
+import { Route as AdminEditIdRouteImport } from './routes/admin.edit.$id'
 import { Route as ApiAdminDeleteRouteImport } from './routes/api/admin/delete'
 import { Route as ApiAdminDeskRouteImport } from './routes/api/admin/desk'
 import { Route as ApiAdminEditRouteImport } from './routes/api/admin/edit'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminLogoutRouteImport } from './routes/api/admin/logout'
+import { Route as ApiAdminPhotoRouteImport } from './routes/api/admin/photo'
 import { Route as ApiAdminPostRouteImport } from './routes/api/admin/post'
+import { Route as ApiAdminPostsRouteImport } from './routes/api/admin/posts'
 import { Route as ApiAdminSettingsRouteImport } from './routes/api/admin/settings'
 import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
 import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
+import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -97,6 +104,21 @@ const ZhkhRoute = ZhkhRouteImport.update({
   path: '/zhkh',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNewRoute = AdminNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPostsRoute = AdminPostsRouteImport.update({
+  id: '/posts',
+  path: '/posts',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminSettingsRoute = AdminSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -127,6 +149,11 @@ const TransportIdRoute = TransportIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => TransportRoute,
 } as any)
+const AdminEditIdRoute = AdminEditIdRouteImport.update({
+  id: '/edit/$id',
+  path: '/edit/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiAdminDeleteRoute = ApiAdminDeleteRouteImport.update({
   id: '/api/admin/delete',
   path: '/api/admin/delete',
@@ -152,9 +179,19 @@ const ApiAdminLogoutRoute = ApiAdminLogoutRouteImport.update({
   path: '/api/admin/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminPhotoRoute = ApiAdminPhotoRouteImport.update({
+  id: '/api/admin/photo',
+  path: '/api/admin/photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminPostRoute = ApiAdminPostRouteImport.update({
   id: '/api/admin/post',
   path: '/api/admin/post',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminPostsRoute = ApiAdminPostsRouteImport.update({
+  id: '/api/admin/posts',
+  path: '/api/admin/posts',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminSettingsRoute = ApiAdminSettingsRouteImport.update({
@@ -172,6 +209,11 @@ const ApiLlmStatusRoute = ApiLlmStatusRouteImport.update({
   path: '/api/llm/status',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMediaIdRoute = ApiMediaIdRouteImport.update({
+  id: '/api/media/$id',
+  path: '/api/media/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -186,26 +228,32 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/new': typeof AdminNewRoute
+  '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/edit/$id': typeof AdminEditIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/admin': typeof AdminRouteWithChildren
   '/ads': typeof AdsRoute
   '/afisha': typeof AfishaRoute
   '/archive': typeof ArchiveRoute
@@ -215,21 +263,28 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/new': typeof AdminNewRoute
+  '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
+  '/admin': typeof AdminIndexRoute
+  '/admin/edit/$id': typeof AdminEditIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -245,21 +300,28 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/new': typeof AdminNewRoute
+  '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive_/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
+  '/admin/': typeof AdminIndexRoute
+  '/admin/edit/$id': typeof AdminEditIdRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/post': typeof ApiAdminPostRoute
+  '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
+  '/api/media/$id': typeof ApiMediaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -276,26 +338,32 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/new'
+    | '/admin/posts'
     | '/admin/settings'
     | '/api/board'
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
     | '/transport/$id'
+    | '/admin/'
+    | '/admin/edit/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/photo'
     | '/api/admin/post'
+    | '/api/admin/posts'
     | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
+    | '/api/media/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
-    | '/admin'
     | '/ads'
     | '/afisha'
     | '/archive'
@@ -305,21 +373,28 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/new'
+    | '/admin/posts'
     | '/admin/settings'
     | '/api/board'
     | '/api/digest'
     | '/archive/$id'
     | '/news/$slug'
     | '/transport/$id'
+    | '/admin'
+    | '/admin/edit/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/photo'
     | '/api/admin/post'
+    | '/api/admin/posts'
     | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
+    | '/api/media/$id'
   id:
     | '__root__'
     | '/'
@@ -334,21 +409,28 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/new'
+    | '/admin/posts'
     | '/admin/settings'
     | '/api/board'
     | '/api/digest'
     | '/archive_/$id'
     | '/news/$slug'
     | '/transport/$id'
+    | '/admin/'
+    | '/admin/edit/$id'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/photo'
     | '/api/admin/post'
+    | '/api/admin/posts'
     | '/api/admin/settings'
     | '/api/llm/run'
     | '/api/llm/status'
+    | '/api/media/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -373,10 +455,13 @@ export interface RootRouteChildren {
   ApiAdminEditRoute: typeof ApiAdminEditRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminLogoutRoute: typeof ApiAdminLogoutRoute
+  ApiAdminPhotoRoute: typeof ApiAdminPhotoRoute
   ApiAdminPostRoute: typeof ApiAdminPostRoute
+  ApiAdminPostsRoute: typeof ApiAdminPostsRoute
   ApiAdminSettingsRoute: typeof ApiAdminSettingsRoute
   ApiLlmRunRoute: typeof ApiLlmRunRoute
   ApiLlmStatusRoute: typeof ApiLlmStatusRoute
+  ApiMediaIdRoute: typeof ApiMediaIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -465,6 +550,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ZhkhRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/new': {
+      id: '/admin/new'
+      path: '/new'
+      fullPath: '/admin/new'
+      preLoaderRoute: typeof AdminNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/posts': {
+      id: '/admin/posts'
+      path: '/posts'
+      fullPath: '/admin/posts'
+      preLoaderRoute: typeof AdminPostsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/settings': {
       id: '/admin/settings'
       path: '/settings'
@@ -507,6 +613,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TransportIdRouteImport
       parentRoute: typeof TransportRoute
     }
+    '/admin/edit/$id': {
+      id: '/admin/edit/$id'
+      path: '/edit/$id'
+      fullPath: '/admin/edit/$id'
+      preLoaderRoute: typeof AdminEditIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/admin/delete': {
       id: '/api/admin/delete'
       path: '/api/admin/delete'
@@ -542,11 +655,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminLogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/photo': {
+      id: '/api/admin/photo'
+      path: '/api/admin/photo'
+      fullPath: '/api/admin/photo'
+      preLoaderRoute: typeof ApiAdminPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/post': {
       id: '/api/admin/post'
       path: '/api/admin/post'
       fullPath: '/api/admin/post'
       preLoaderRoute: typeof ApiAdminPostRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/posts': {
+      id: '/api/admin/posts'
+      path: '/api/admin/posts'
+      fullPath: '/api/admin/posts'
+      preLoaderRoute: typeof ApiAdminPostsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/admin/settings': {
@@ -570,15 +697,30 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLlmStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/media/$id': {
+      id: '/api/media/$id'
+      path: '/api/media/$id'
+      fullPath: '/api/media/$id'
+      preLoaderRoute: typeof ApiMediaIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminNewRoute: typeof AdminNewRoute
+  AdminPostsRoute: typeof AdminPostsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+  AdminEditIdRoute: typeof AdminEditIdRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminNewRoute: AdminNewRoute,
+  AdminPostsRoute: AdminPostsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminIndexRoute: AdminIndexRoute,
+  AdminEditIdRoute: AdminEditIdRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
@@ -617,10 +759,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminEditRoute: ApiAdminEditRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminLogoutRoute: ApiAdminLogoutRoute,
+  ApiAdminPhotoRoute: ApiAdminPhotoRoute,
   ApiAdminPostRoute: ApiAdminPostRoute,
+  ApiAdminPostsRoute: ApiAdminPostsRoute,
   ApiAdminSettingsRoute: ApiAdminSettingsRoute,
   ApiLlmRunRoute: ApiLlmRunRoute,
   ApiLlmStatusRoute: ApiLlmStatusRoute,
+  ApiMediaIdRoute: ApiMediaIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

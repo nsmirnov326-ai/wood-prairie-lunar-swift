@@ -166,6 +166,7 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   let errors = config.errors;
   for (const row of rows.rows) {
     if (kraftyouBotPost(row.source, row.title, row.body)) continue;
+    if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) continue;
     if (used >= config.cap) break;
     try {
       const downloaded = await fetchImpl(row.image_url);

@@ -8,7 +8,10 @@ import {
   sessionSecret,
   signAdminSession,
 } from "./session.ts";
-import { hideItem, loginAllowed, saveManual, saveOverride, type ManualInput } from "./store.ts";
+import { loginAllowed } from "./store.ts";
+import { deleteAdminPost, listAdminPosts, publishAdminPost, readAdminPost } from "./posts.ts";
+import { readMedia, saveMedia } from "./media.ts";
+import { checkPhotoFile } from "./photo.ts";
 import { SYSTEM_PROMPT } from "../llm/prompt.ts";
 import { publicLlmSettings, saveLlmSettings } from "../llm/settings.ts";
 
@@ -97,7 +100,11 @@ export async function handleAdminDelete(request: Request): Promise<Response> {
   }
   if (!id) return Response.json({ error: "id" }, { status: 400 });
   try {
-    await hideItem(id, url);
+    await deleteAdminPost(id);
+    if (url) {
+      const { hideItem } = await import("./store.ts");
+      await hideItem(id, url);
+    }
   } catch {
     return Response.json({ error: "store" }, { status: 503 });
   }
@@ -107,10 +114,17 @@ export async function handleAdminDelete(request: Request): Promise<Response> {
 export async function handleAdminPost(request: Request): Promise<Response> {
   const denied = await guard(request);
   if (denied) return denied;
-  let input: ManualInput;
+  let input: {
+    id?: string;
+    headline: string;
+    lead: string;
+    body: string;
+    category: string;
+    imageUrl?: string;
+    at?: string;
+  };
   try {
-    const body = (await request.json()) as ManualInput;
-    input = body;
+    input = (await request.json()) as typeof input;
   } catch {
     return Response.json({ error: "json" }, { status: 400 });
   }
@@ -118,9 +132,13 @@ export async function handleAdminPost(request: Request): Promise<Response> {
     return Response.json({ error: "text" }, { status: 400 });
   }
   try {
-    const id = await saveManual(input);
+    const id = await publishAdminPost(input);
     return Response.json({ ok: true, id }, { headers: { "cache-control": "no-store" } });
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "store";
+    if (message === "text" || message === "image" || message === "missing") {
+      return Response.json({ error: message }, { status: 400 });
+    }
     return Response.json({ error: "store" }, { status: 503 });
   }
 }
@@ -128,34 +146,95 @@ export async function handleAdminPost(request: Request): Promise<Response> {
 export async function handleAdminEdit(request: Request): Promise<Response> {
   const denied = await guard(request);
   if (denied) return denied;
-  let id = "";
-  let headline = "";
-  let lead = "";
-  let body = "";
-  let category = "news";
+  let payload: {
+    id?: string;
+    headline?: string;
+    lead?: string;
+    body?: string;
+    category?: string;
+    imageUrl?: string;
+  };
   try {
-    const payload = (await request.json()) as {
-      id?: unknown;
-      headline?: unknown;
-      lead?: unknown;
-      body?: unknown;
-      category?: unknown;
-    };
-    id = typeof payload.id === "string" ? payload.id : "";
-    headline = typeof payload.headline === "string" ? payload.headline : "";
-    lead = typeof payload.lead === "string" ? payload.lead : "";
-    body = typeof payload.body === "string" ? payload.body : "";
-    category = typeof payload.category === "string" ? payload.category : "news";
+    payload = (await request.json()) as typeof payload;
   } catch {
     return Response.json({ error: "json" }, { status: 400 });
   }
+  const id = typeof payload.id === "string" ? payload.id : "";
+  const headline = typeof payload.headline === "string" ? payload.headline : "";
+  const body = typeof payload.body === "string" ? payload.body : "";
   if (!id || !headline.trim() || !body.trim()) return Response.json({ error: "text" }, { status: 400 });
   try {
-    await saveOverride({ id, headline, lead, body, category });
-  } catch {
+    await publishAdminPost({
+      id,
+      headline,
+      lead: typeof payload.lead === "string" ? payload.lead : "",
+      body,
+      category: typeof payload.category === "string" ? payload.category : "news",
+      imageUrl: typeof payload.imageUrl === "string" ? payload.imageUrl : undefined,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "store";
+    if (message === "text" || message === "image" || message === "missing") {
+      return Response.json({ error: message }, { status: 400 });
+    }
     return Response.json({ error: "store" }, { status: 503 });
   }
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+export async function handleAdminPosts(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  const url = new URL(request.url);
+  if (request.method === "GET") {
+    const id = url.searchParams.get("id") ?? "";
+    if (id) {
+      const item = await readAdminPost(id);
+      if (!item) return Response.json({ error: "missing" }, { status: 404 });
+      return Response.json({ item }, { headers: { "cache-control": "no-store" } });
+    }
+    const items = await listAdminPosts({
+      q: url.searchParams.get("q") ?? "",
+      category: url.searchParams.get("category") ?? "",
+      source: url.searchParams.get("source") ?? "",
+    });
+    return Response.json({ items }, { headers: { "cache-control": "no-store" } });
+  }
+  return Response.json({ error: "method" }, { status: 405 });
+}
+
+export async function handleAdminPhoto(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  let file: File | null = null;
+  try {
+    const form = await request.formData();
+    const value = form.get("file");
+    file = value instanceof File ? value : null;
+  } catch {
+    return Response.json({ error: "file" }, { status: 400 });
+  }
+  if (!file) return Response.json({ error: "file" }, { status: 400 });
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const checked = checkPhotoFile({ name: file.name, type: file.type, bytes });
+  if (!checked.ok) return Response.json({ error: checked.error }, { status: 400 });
+  try {
+    const saved = await saveMedia(checked.bytes, checked.mime);
+    return Response.json({ ok: true, url: saved.url }, { headers: { "cache-control": "no-store" } });
+  } catch {
+    return Response.json({ error: "store" }, { status: 503 });
+  }
+}
+
+export async function handleMedia(id: string): Promise<Response> {
+  const file = await readMedia(id);
+  if (!file) return new Response("Not found", { status: 404 });
+  return new Response(new Uint8Array(file.bytes), {
+    headers: {
+      "content-type": file.mime,
+      "cache-control": "public, max-age=31536000, immutable",
+    },
+  });
 }
 
 export async function handleAdminSettings(request: Request): Promise<Response> {

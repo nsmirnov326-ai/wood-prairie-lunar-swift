@@ -152,7 +152,17 @@ test(
         const applied = await check.query<{ name: string }>("SELECT name FROM archive_migrations");
         assert.deepEqual(
           applied.rows.map((row) => row.name),
-          ["0001_archive.sql"],
+          [
+            "0001_archive.sql",
+            "0002_rewritten_body.sql",
+            "0003_admin.sql",
+            "0004_admin_edits.sql",
+            "0005_feed_gate.sql",
+            "0006_board.sql",
+            "0007_photo_clean.sql",
+            "0008_bus_routes.sql",
+            "0009_admin_media.sql",
+          ],
         );
       } finally {
         await check.end();

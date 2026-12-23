@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS admin_media (
+  id TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  bytes BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS image_url TEXT;

@@ -67,6 +67,7 @@ test("migrations apply once and a second copy waits instead of double-applying",
       "0006_board.sql",
       "0007_photo_clean.sql",
       "0008_bus_routes.sql",
+      "0009_admin_media.sql",
     ]);
     assert.equal(first.trgm || second.trgm, true);
     const again = await store.migrate();
