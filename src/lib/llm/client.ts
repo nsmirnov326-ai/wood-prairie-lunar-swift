@@ -1,6 +1,6 @@
 import type { LlmConfig } from "./config.ts";
 import { SYSTEM_PROMPT, type PromptPayload } from "./prompt.ts";
-import { parseModelContent, type ParsedBatch } from "./schema.ts";
+import { parseModelContent, parseTriageContent, type ParsedBatch, type TriageResult } from "./schema.ts";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -101,6 +101,57 @@ function readChoice(body: unknown): { content: string | null; finishReason: stri
     content: typeof content === "string" && content.trim() ? content : null,
     finishReason,
   };
+}
+
+export async function requestTriage(options: {
+  config: LlmConfig;
+  payload: Record<string, string>;
+  fetchImpl: FetchLike;
+  systemPrompt: string;
+}): Promise<ModelOutcome | { kind: "triage"; triage: TriageResult }> {
+  const key = options.config.apiKey;
+  if (!key) return { kind: "network" };
+  const url = `${options.config.baseUrl}/chat/completions`;
+  let response: Response;
+  try {
+    response = await options.fetchImpl(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`,
+      },
+      body: JSON.stringify({
+        model: options.config.model,
+        temperature: 0.1,
+        max_tokens: 300,
+        stream: false,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: options.systemPrompt },
+          { role: "user", content: JSON.stringify(options.payload) },
+        ],
+      }),
+      signal: AbortSignal.timeout(45_000),
+    });
+  } catch {
+    return { kind: "network" };
+  }
+  if (!response.ok) return { kind: "http", status: response.status };
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return { kind: "invalid", finishReason: null, bytes: 0, detail: "response is not json" };
+  }
+  const choice = readChoice(body);
+  if (!choice.content) {
+    return { kind: "invalid", finishReason: choice.finishReason, bytes: 0, detail: "empty content" };
+  }
+  const triage = parseTriageContent(choice.content);
+  if (!triage) {
+    return { kind: "invalid", finishReason: choice.finishReason, bytes: choice.content.length, detail: "triage json" };
+  }
+  return { kind: "triage", triage };
 }
 
 /** Строка для лога: причина, длина, finish_reason. Ключ и текст новости сюда не входят. */

@@ -36,6 +36,8 @@ export type StoredItem = {
   /** Сколько раз этот материал уже не удалось разобрать. 0 у старых записей. */
   attempts: number;
   lastError: string | null;
+  /** keep — проверка пройдена, discard — дальше не идёт. Нет поля у старых записей. */
+  triage?: "keep" | "discard" | null;
 };
 
 export type StoredCluster = {
@@ -101,6 +103,7 @@ function parseItem(value: unknown): StoredItem | null {
     attempts:
       typeof body.attempts === "number" && body.attempts > 0 ? Math.floor(body.attempts) : 0,
     lastError: typeof body.lastError === "string" && body.lastError.trim() ? body.lastError : null,
+    triage: body.triage === "keep" || body.triage === "discard" ? body.triage : null,
   };
 }
 

@@ -162,7 +162,21 @@ function recordingFetch(handler: (call: Call, index: number) => Response): {
   return { fetchImpl, calls };
 }
 
+function withTriage(fetchImpl: FetchLike): FetchLike {
+  return async (url, init) => {
+    try {
+      const body = JSON.parse(String(init?.body ?? "")) as { messages?: { content?: string }[] };
+      const payload = JSON.parse(body.messages?.[1]?.content ?? "{}") as { step?: string };
+      if (payload.step === "triage") return chat({ decision: "keep", section: "news", reason: null });
+    } catch {
+      // Дальше отвечает сам тест.
+    }
+    return fetchImpl(url, init);
+  };
+}
+
 function deps(partial: Partial<CycleDeps> & Pick<CycleDeps, "digest" | "fetchImpl">): CycleDeps {
+  partial = { ...partial, fetchImpl: withTriage(partial.fetchImpl) };
   return {
     now: NOW,
     config: config(),
@@ -283,21 +297,17 @@ test("batches newest items first and does not call when nothing is new", async (
     now: NOW,
   };
   const first = await runLlmCycle(deps(shared));
-  assert.equal(first.sent, 2);
+  assert.equal(first.sent, 3);
   assert.equal(first.requested, true);
-  assert.deepEqual(seen, [["c", "b"]]);
+  assert.deepEqual(seen, [["c"], ["b"], ["a"]]);
   assert.equal(calls[0]?.url, "https://api.deepseek.com/chat/completions");
   assert.equal(calls[0]?.auth, "Bearer test-key");
   assert.match(calls[0]?.body ?? "", /"model":"deepseek-chat"/);
 
   const second = await runLlmCycle(deps(shared));
-  assert.deepEqual(seen[1], ["a"]);
-  assert.equal(second.sent, 1);
-
-  const third = await runLlmCycle(deps(shared));
-  assert.equal(third.requested, false);
-  assert.equal(third.skipped, "idle");
-  assert.equal(calls.length, 2);
+  assert.equal(second.requested, false);
+  assert.equal(second.skipped, "idle");
+  assert.equal(calls.length, 3);
 });
 
 test("daily budget stops calls and Moscow midnight resets the counter", async () => {
@@ -337,9 +347,9 @@ test("daily budget stops calls and Moscow midnight resets the counter", async ()
   );
   assert.equal(calls, 1);
   assert.equal(opened.requested, true);
-  assert.equal(opened.requestsUsedToday, 1);
+  assert.equal(opened.requestsUsedToday, 2);
   assert.equal(budget.read(AFTER_MIDNIGHT).day, "2026-12-08");
-  assert.equal(budget.read(AFTER_MIDNIGHT).used, 1);
+  assert.equal(budget.read(AFTER_MIDNIGHT).used, 2);
 });
 
 test("saved results survive a new store and are not sent again", async () => {
@@ -377,7 +387,7 @@ test("saved results survive a new store and are not sent again", async () => {
   assert.equal(calls, 1);
   assert.equal(again.requested, false);
   assert.equal(again.skipped, "idle");
-  assert.equal(again.requestsUsedToday, 1);
+  assert.equal(again.requestsUsedToday, 2);
 });
 
 test("a held lock skips the run and two overlapping runs share one request", async () => {
@@ -430,7 +440,7 @@ test("a held lock skips the run and two overlapping runs share one request", asy
   assert.equal(slow, 1);
   assert.equal(left.sent, 1);
   assert.equal(right.sent, 1);
-  assert.equal(left.requestsUsedToday, 1);
+  assert.equal(left.requestsUsedToday, 2);
 });
 
 test("invalid JSON is retried once and then the raw text stays", async () => {
@@ -447,7 +457,7 @@ test("invalid JSON is retried once and then the raw text stays", async () => {
   const first = await runLlmCycle(deps({ digest: source, fetchImpl, results }));
   assert.equal(calls.length, 2);
   assert.equal(first.sent, 0);
-  assert.equal(first.attempts, 2);
+  assert.equal(first.attempts, 3);
   const pages = pagesWithLlm(source, results.read(NOW), NOW);
   assert.equal(pages.news[0]?.title, "Сырой заголовок");
   assert.equal(pages.news[0]?.lead, "Сырой лид");
@@ -490,7 +500,7 @@ test("a bad reply followed by a valid one is accepted on the single retry", asyn
   );
   assert.equal(n, 2);
   assert.equal(report.sent, 1);
-  assert.equal(report.requestsUsedToday, 2);
+  assert.equal(report.requestsUsedToday, 3);
 });
 
 test("invented numbers and a new month drop the rewrite", async () => {
@@ -903,11 +913,12 @@ test("a pass loads the digest when nothing is cached yet", async () => {
   const report = await runLlmCycle({
     now: NOW,
     config: config(),
-    fetchImpl: async () =>
+    fetchImpl: withTriage(async () =>
       chat({
         items: [modelItem("boot", { headline: "Фонарь у арки снова горит" })],
         clusters: [],
       }),
+    ),
     budget: createMemoryBudget({ day: "2026-12-07", used: 0, lastRunAt: null }),
     results,
     lock: createMemoryLock(),
@@ -920,7 +931,7 @@ test("a pass loads the digest when nothing is cached yet", async () => {
   });
   assert.equal(loads, 1);
   assert.equal(report.sent, 1);
-  assert.equal(report.requestsUsedToday, 1);
+  assert.equal(report.requestsUsedToday, 2);
   assert.equal(report.pending, 0);
   const pages = pagesWithLlm(digest([post]), results.read(NOW), NOW);
   assert.equal(pages.news[0]?.title, "Фонарь у арки снова горит");
@@ -1262,7 +1273,7 @@ test("a stored cut-off lead is dropped on read and an old guard version is sent 
       },
     }),
   );
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
   assert.equal(report.error, "network");
   assert.equal(report.sent, 0);
 });
@@ -1323,7 +1334,7 @@ test("new edits keep a whole venue name and refuse a dateless afisha move", asyn
       },
     }),
   );
-  assert.equal(calls, 1);
+  assert.equal(calls, 3);
   const saved = results.read(NOW);
   assert.equal(saved.items.disco?.guardVersion, GUARD_VERSION);
   assert.equal(saved.items.cinema?.category, null);
@@ -1338,6 +1349,7 @@ test("new edits keep a whole venue name and refuse a dateless afisha move", asyn
   assert.equal(byId.get("cinema")?.lead, "5 и 6 декабря в кинозале ГДК идут сеансы.");
   assert.equal(byId.get("banny")?.section, "news");
 
+  calls = 0;
   const again = await runLlmCycle(
     deps({
       digest: digest([disco, cinema, forest]),
@@ -1348,8 +1360,86 @@ test("new edits keep a whole venue name and refuse a dateless afisha move", asyn
       },
     }),
   );
-  assert.equal(calls, 1);
+  assert.equal(calls, 0);
   assert.equal(again.skipped, "idle");
+});
+
+test("discard skips the rewrite and keep publishes after two calls", async () => {
+  const junk = item({
+    id: "junk",
+    at: "2026-12-07T09:00:00.000Z",
+    text: "Подписывайтесь на канал и покупайте курс.",
+  });
+  const kept = item({
+    id: "kept",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const steps: string[] = [];
+  const results = createMemoryResults();
+  const report = await runLlmCycle({
+    ...deps({
+      digest: digest([junk, kept]),
+      results,
+      fetchImpl: async () => chat({ items: [], clusters: [] }),
+    }),
+    fetchImpl: async (_url, init) => {
+        const body = JSON.parse(String(init?.body ?? "")) as { messages: { content: string }[] };
+        const payload = JSON.parse(body.messages[1]?.content ?? "{}") as { step?: string; id?: string; items?: { id: string }[] };
+        if (payload.step === "triage") {
+          steps.push(`triage:${payload.id}`);
+          if (payload.id === "junk") return chat({ decision: "discard", section: "news", reason: "spam" });
+          return chat({ decision: "keep", section: "news", reason: null });
+        }
+        steps.push(`write:${payload.items?.[0]?.id}`);
+        return chat({
+          items: [modelItem(payload.items?.[0]?.id ?? "kept", { headline: "Фонарь у арки снова горит", body: "Во дворе на улице Чкалова после ремонта снова горит фонарь у арки." })],
+          clusters: [],
+        });
+      },
+  });
+  assert.deepEqual(steps, ["triage:junk", "triage:kept", "write:kept"]);
+  assert.equal(report.requestsUsedToday, 3);
+  assert.equal(results.read(NOW).items.junk?.verdict, "hide");
+  assert.equal(results.read(NOW).items.junk?.triage, "discard");
+  assert.equal(results.read(NOW).items.kept?.body?.includes("горит"), true);
+});
+
+test("a kept post waits for the next budget slot before the rewrite", async () => {
+  const post = item({
+    id: "slot",
+    at: "2026-12-07T08:00:00.000Z",
+    text: "Во дворе на Чкалова починили фонарь у арки.",
+  });
+  const results = createMemoryResults();
+  const budget = createMemoryBudget({ day: "2026-12-07", used: 49, lastRunAt: null });
+  const first = await runLlmCycle(
+    deps({
+      digest: digest([post]),
+      results,
+      budget,
+      now: NOW,
+      fetchImpl: async () => chat({ items: [modelItem("slot")], clusters: [] }),
+    }),
+  );
+  assert.equal(first.requestsUsedToday, 50);
+  assert.equal(results.read(NOW).items.slot?.triage, "keep");
+  assert.equal(results.read(NOW).items.slot?.body ?? null, null);
+  const second = await runLlmCycle(
+    deps({
+      digest: digest([post]),
+      results,
+      budget,
+      now: AFTER_MIDNIGHT,
+      fetchImpl: async () =>
+        chat({
+          items: [modelItem("slot", { headline: "Фонарь у арки снова горит", body: "Во дворе на улице Чкалова после ремонта снова горит фонарь у арки." })],
+          clusters: [],
+        }),
+    }),
+  );
+  assert.equal(second.requestsUsedToday, 1);
+  assert.equal(results.read(AFTER_MIDNIGHT).items.slot?.headline, "Фонарь у арки снова горит");
 });
 
 test("a full rewrite is stored and a new number in the body is dropped", async () => {
@@ -1493,9 +1583,9 @@ test("a truncated batch is split in half and is not stored as a permanent failur
       },
     }),
   );
-  assert.equal(seen[0]?.length, 2);
+  assert.equal(seen[0]?.length, 1);
   assert.deepEqual(
-    seen.slice(1).map((ids) => ids.length),
+    seen.map((ids) => ids.length),
     [1, 1],
   );
   assert.equal(report.sent, 2);

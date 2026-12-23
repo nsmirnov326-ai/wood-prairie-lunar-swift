@@ -4,12 +4,12 @@ import type { CityDigest, CityItem } from "../city-feed.ts";
 import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
 import { cacheFile } from "./disk.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
-import { failureLine, requestEdit, type FetchLike } from "./client.ts";
+import { failureLine, requestEdit, requestTriage, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
 import { GUARD_VERSION, guardModelFields } from "./guard.ts";
 import { lockStore, type RunLock } from "./lock.ts";
 import { tooSimilar } from "./overlap.ts";
-import { payloadChars, payloadFor, SYSTEM_PROMPT } from "./prompt.ts";
+import { payloadChars, payloadFor, SYSTEM_PROMPT, TRIAGE_PROMPT, triagePayload } from "./prompt.ts";
 import {
   emptySnapshot,
   resultsStore,
@@ -139,6 +139,9 @@ function storyList(digest: CityDigest): CityItem[] {
 
 export function needsRewrite(item: CityItem, stored: StoredItem | undefined): boolean {
   if (!stored) return true;
+  if (stored.triage === "discard" || stored.verdict === "hide") return false;
+  if (stored.fallback === "invalid" && (stored.attempts ?? 0) >= MAX_REWRITE_ATTEMPTS) return false;
+  if (stored.triage === "keep" && !stored.body?.trim()) return true;
   if ((stored.guardVersion ?? 0) < GUARD_VERSION) return true;
   if (stored.fallback === "invalid" && (stored.attempts ?? 0) < MAX_REWRITE_ATTEMPTS) return true;
   const known = stored.sourceChars ?? 0;
@@ -335,7 +338,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
 
   const digest = await readDigest(deps);
   const snapshot = await Promise.resolve(deps.results.read(now));
-  let pending = digest ? pendingOf(digest, snapshot) : [];
+  const pending = digest ? pendingOf(digest, snapshot) : [];
   try {
     const { listRewriteQueue } = await import("../archive/store.ts");
     const queued = await listRewriteQueue(40);
@@ -361,14 +364,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     });
   }
 
-  const retryAlone = (item: CityItem) => (snapshot.items[item.id]?.attempts ?? 0) > 0;
-  const batch = selectBatch(
-    pending,
-    config.batchSize,
-    config.maxInputChars,
-    minBatchCount(pending.length, Math.max(1, config.dailyBudget - budget.used)),
-    retryAlone,
-  );
+  const batch = [...pending].sort((a, b) => timeOf(b) - timeOf(a) || a.id.localeCompare(b.id));
   if (!batch.length) {
     budget = stamp(budget, now);
     await Promise.resolve(deps.budget.write(budget));
@@ -477,7 +473,82 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     sent += group.length;
   };
 
-  await send(batch);
+  for (const item of batch) {
+    budget = await Promise.resolve(deps.budget.read(now));
+    if (budget.used >= config.dailyBudget) break;
+    const stored = snapshot.items[item.id];
+    if (stored?.triage !== "keep") {
+      attempts += 1;
+      const checked = await requestTriage({
+        config,
+        payload: triagePayload(item),
+        fetchImpl: deps.fetchImpl,
+        systemPrompt: TRIAGE_PROMPT,
+      });
+      if (checked.kind === "network") {
+        error = "network";
+        break;
+      }
+      spent += 1;
+      budget = { ...budget, used: budget.used + 1, lastRunAt: new Date(now).toISOString() };
+      await Promise.resolve(deps.budget.write(budget));
+      if (checked.kind === "http") {
+        error = `http ${checked.status}`;
+        break;
+      }
+      if (checked.kind !== "triage") {
+        const reason = checked.kind === "invalid" || checked.kind === "truncated" ? failureLine(checked) : "triage";
+        noteFailure(reason);
+        rememberFailure([item], snapshot, now, reason);
+        await Promise.resolve(deps.results.write(snapshot));
+        error = reason;
+        continue;
+      }
+      if (checked.triage.decision === "discard") {
+        snapshot.items[item.id] = {
+          id: item.id,
+          savedAt: now,
+          headline: null,
+          lead: null,
+          body: null,
+          category: checked.triage.section,
+          verdict: "hide",
+          reason: checked.triage.reason,
+          fallback: "ok",
+          guardVersion: GUARD_VERSION,
+          sourceChars: item.text.length,
+          attempts: 0,
+          lastError: null,
+          triage: "discard",
+        };
+        if (checked.triage.reason) hidden.push({ id: item.id, reason: checked.triage.reason });
+        await Promise.resolve(deps.results.write(snapshot));
+        await syncStoredRewrites(snapshot, now);
+        sent += 1;
+        continue;
+      }
+      snapshot.items[item.id] = {
+        id: item.id,
+        savedAt: now,
+        headline: null,
+        lead: null,
+        body: null,
+        category: checked.triage.section,
+        verdict: "publish",
+        reason: null,
+        fallback: "ok",
+        guardVersion: GUARD_VERSION,
+          sourceChars: item.text.length,
+          attempts: stored?.attempts ?? 0,
+          lastError: null,
+          triage: "keep",
+      };
+      await Promise.resolve(deps.results.write(snapshot));
+    }
+    budget = await Promise.resolve(deps.budget.read(now));
+    if (budget.used >= config.dailyBudget) break;
+    await send([item]);
+  }
   return finish({
     requested: spent > 0,
     sent,
