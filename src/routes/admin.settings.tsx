@@ -27,6 +27,13 @@ function SettingsPage() {
   const [cfToday, setCfToday] = useState(settings?.cfToday ?? 0);
   const [cfKeyState, setCfKeyState] = useState(settings?.cfKeyState ?? "не задан");
   const [cfKeyMask, setCfKeyMask] = useState(settings?.cfKeyMask ?? null);
+  const [cfTokenSource, setCfTokenSource] = useState(settings?.cfTokenSource ?? "не задан");
+  const [cfErrors, setCfErrors] = useState(settings?.cfErrors ?? 0);
+  const [cfPending, setCfPending] = useState(settings?.cfPending ?? 0);
+  const [cfFailed, setCfFailed] = useState(settings?.cfFailed ?? 0);
+  const [cfLastError, setCfLastError] = useState(settings?.cfLastError ?? null);
+  const [cfLastErrorAt, setCfLastErrorAt] = useState(settings?.cfLastErrorAt ?? null);
+  const [cfLastOkAt, setCfLastOkAt] = useState(settings?.cfLastOkAt ?? null);
   async function save(resetPrompt = false) {
     const response = await fetch("/api/admin/settings", {
       method: "POST",
@@ -59,6 +66,13 @@ function SettingsPage() {
       cfToday?: number;
       cfKeyState?: "задан" | "не задан";
       cfKeyMask?: string | null;
+      cfTokenSource?: string;
+      cfErrors?: number;
+      cfPending?: number;
+      cfFailed?: number;
+      cfLastError?: string | null;
+      cfLastErrorAt?: string | null;
+      cfLastOkAt?: string | null;
     };
     setPrompt(data.prompt);
     setKeyState(data.keyState);
@@ -70,6 +84,13 @@ function SettingsPage() {
     if (typeof data.cfToday === "number") setCfToday(data.cfToday);
     if (data.cfKeyState) setCfKeyState(data.cfKeyState);
     setCfKeyMask(data.cfKeyMask ?? null);
+    if (data.cfTokenSource) setCfTokenSource(data.cfTokenSource);
+    if (typeof data.cfErrors === "number") setCfErrors(data.cfErrors);
+    if (typeof data.cfPending === "number") setCfPending(data.cfPending);
+    if (typeof data.cfFailed === "number") setCfFailed(data.cfFailed);
+    setCfLastError(data.cfLastError ?? null);
+    setCfLastErrorAt(data.cfLastErrorAt ?? null);
+    setCfLastOkAt(data.cfLastOkAt ?? null);
     setCfToken("");
     setMessage(resetPrompt ? "Промпт сброшен." : "Сохранено.");
   }
@@ -127,6 +148,18 @@ function SettingsPage() {
             <label htmlFor="cf-cap">Лимит картинок в день</label>
             <input id="cf-cap" type="number" min={0} max={200} value={cfCap} onChange={(e) => setCfCap(Number(e.target.value))} />
             <p className="mt">Сегодня обработано: {cfToday}</p>
+            <div className="mt">
+              <p>Токен: {cfTokenSource}</p>
+              <p>
+                Очищено сегодня / лимит: {cfToday} / {cfCap}
+              </p>
+              <p>Ошибок сегодня: {cfErrors}</p>
+              <p>
+                Ожидают: {cfPending}. С ошибкой: {cfFailed}
+              </p>
+              <p>Последняя ошибка: {cfLastError ? `${cfLastError}${cfLastErrorAt ? ` · ${cfLastErrorAt}` : ""}` : "нет"}</p>
+              <p>Последний успех: {cfLastOkAt ?? "нет"}</p>
+            </div>
           </div>
           {message ? <p className="mt">{message}</p> : null}
         </article>

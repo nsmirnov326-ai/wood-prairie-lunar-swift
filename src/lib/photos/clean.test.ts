@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanConfigFrom, parseModelImage } from "./clean.ts";
+import { cleanConfigFrom, parseModelImage, sanitizeCleanError, tokenSource } from "./clean.ts";
 import { photoCleanEligible } from "./run.ts";
 
 test("cleaning stays off without a token and the daily cap defaults to 30", () => {
@@ -13,6 +13,16 @@ test("cleaning stays off without a token and the daily cap defaults to 30", () =
   assert.equal(on.cap, 10);
   const image = Buffer.from("abc");
   assert.equal(parseModelImage({ result: { image: image.toString("base64") } }, "application/json")?.toString(), "abc");
+});
+
+test("token source and last error stay free of the secret", () => {
+  assert.equal(tokenSource(null, {}), "не задан");
+  assert.equal(tokenSource(null, { CLOUDFLARE_API_TOKEN: "server-secret-token" }), "переменная сервера (RelaxDev)");
+  assert.equal(tokenSource("admin-secret-token", { CLOUDFLARE_API_TOKEN: "server-secret-token" }), "настройки админки");
+  const message = sanitizeCleanError(new Error("401 Unauthorized Bearer admin-secret-token"));
+  assert.match(message, /401/);
+  assert.equal(message.includes("admin-secret-token"), false);
+  assert.equal(sanitizeCleanError(new Error("timeout")), "timeout");
 });
 
 test("photo cleaning waits until the rewrite is published", () => {

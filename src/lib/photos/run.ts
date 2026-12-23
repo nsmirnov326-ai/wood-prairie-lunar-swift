@@ -1,9 +1,20 @@
 import pg from "pg";
 import { sharedStore } from "../archive/store.ts";
 import { readEnv } from "../env.server.ts";
-import { cleanConfigFrom, cleanOneImage, publicClean, type CleanConfig } from "./clean.ts";
+import { cleanConfigFrom, cleanOneImage, publicClean, sanitizeCleanError, tokenSource, type CleanConfig } from "./clean.ts";
 
-const KEYS = ["cf_account", "cf_token", "cf_enabled", "cf_cap", "cf_day", "cf_used", "cf_errors"];
+const KEYS = [
+  "cf_account",
+  "cf_token",
+  "cf_enabled",
+  "cf_cap",
+  "cf_day",
+  "cf_used",
+  "cf_errors",
+  "cf_last_error",
+  "cf_last_error_at",
+  "cf_last_ok_at",
+];
 
 function poolOf(url: string): pg.Pool {
   const host = globalThis as unknown as { __ksPhotoPool?: pg.Pool; __ksPhotoUrl?: string };
@@ -54,7 +65,35 @@ async function put(key: string, value: string, pool: pg.Pool): Promise<void> {
 }
 
 export async function imageStatus(now = Date.now()) {
-  return publicClean(await settings(now));
+  const pool = await db();
+  const config = await settings(now);
+  const view = publicClean(config);
+  let pending = 0;
+  let failed = 0;
+  let lastError: string | null = null;
+  let lastErrorAt: string | null = null;
+  let lastOkAt: string | null = null;
+  let source = tokenSource(null);
+  if (pool) {
+    const rows = await pool.query<{ key: string; value: string }>(
+      "SELECT key, value FROM admin_settings WHERE key = ANY($1::text[])",
+      [KEYS],
+    );
+    const map = new Map(rows.rows.map((row) => [row.key, row.value]));
+    source = tokenSource(map.get("cf_token"));
+    lastError = map.get("cf_last_error") || null;
+    lastErrorAt = map.get("cf_last_error_at") || null;
+    lastOkAt = map.get("cf_last_ok_at") || null;
+    const counts = await pool.query<{ pending: number; failed: number }>(
+      `SELECT
+         count(*) FILTER (WHERE image_clean_state = 'pending')::int AS pending,
+         count(*) FILTER (WHERE image_clean_state = 'failed')::int AS failed
+       FROM archive_items`,
+    );
+    pending = counts.rows[0]?.pending ?? 0;
+    failed = counts.rows[0]?.failed ?? 0;
+  }
+  return { ...view, cfTokenSource: source, cfPending: pending, cfFailed: failed, cfLastError: lastError, cfLastErrorAt: lastErrorAt, cfLastOkAt: lastOkAt };
 }
 
 export async function saveCleanSettings(input: {
@@ -134,8 +173,11 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
         [row.id, data],
       );
       used += 1;
-    } catch {
+      await put("cf_last_ok_at", new Date(now).toISOString(), pool);
+    } catch (error) {
       const attempts = row.image_clean_attempts + 1;
+      await put("cf_last_error", sanitizeCleanError(error), pool);
+      await put("cf_last_error_at", new Date(now).toISOString(), pool);
       await pool.query(
         `UPDATE archive_items
          SET image_clean_attempts = $2,
