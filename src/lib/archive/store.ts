@@ -1,6 +1,6 @@
 import pg from "pg";
 import { isCommercialAd } from "../ads.ts";
-import { digestPassed, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
+import { digestPassed, kraftyouBotPost, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
 import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
 import {
@@ -623,7 +623,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        ORDER BY published_at DESC NULLS LAST, id DESC
        LIMIT ${Math.max(1, Math.min(limit, 80))}`,
     );
-    return result.rows.map((row) => ({
+    return result.rows.filter((row) => !kraftyouBotPost(row.source, row.title, row.body)).map((row) => ({
       id: row.id,
       at: row.published_at ? new Date(row.published_at).toISOString() : new Date().toISOString(),
       text: row.body,

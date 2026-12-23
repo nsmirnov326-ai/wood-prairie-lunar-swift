@@ -1,6 +1,7 @@
 import pg from "pg";
 import { sharedStore } from "../archive/store.ts";
 import { readEnv } from "../env.server.ts";
+import { kraftyouBotPost } from "../city-feed.ts";
 import { cleanConfigFrom, cleanOneImage, publicClean, sanitizeCleanError, tokenSource, type CleanConfig } from "./clean.ts";
 
 const KEYS = [
@@ -142,8 +143,15 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   const config = await settings(now);
   if (!config.enabled || config.used >= config.cap) return;
   const room = Math.min(2, config.cap - config.used);
-  const rows = await pool.query<{ id: string; image_url: string; image_clean_attempts: number }>(
-    `SELECT id, image_url, image_clean_attempts
+  const rows = await pool.query<{
+    id: string;
+    image_url: string;
+    image_clean_attempts: number;
+    source: string;
+    title: string;
+    body: string;
+  }>(
+    `SELECT id, image_url, image_clean_attempts, source, title, body
      FROM archive_items
      WHERE image_clean_state = 'pending' AND image_clean_attempts < 3 AND image_url IS NOT NULL
        AND COALESCE(rewritten_body, '') <> ''
@@ -157,6 +165,7 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   let used = config.used;
   let errors = config.errors;
   for (const row of rows.rows) {
+    if (kraftyouBotPost(row.source, row.title, row.body)) continue;
     if (used >= config.cap) break;
     try {
       const downloaded = await fetchImpl(row.image_url);
