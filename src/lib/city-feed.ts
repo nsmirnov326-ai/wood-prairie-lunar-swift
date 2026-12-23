@@ -345,7 +345,16 @@ export function effectiveScope(scope: SourceScope, section: RawPost["section"]):
   return scope;
 }
 
+const KRAFT_BOT = /(^|[^\p{L}])бот(?:а|у|ом|е|ы|ов|ам|ами|ах)?(?=$|[^\p{L}])/iu;
+
+/** Пост Крафта, где отдельно сказано «бот». Другие источники не трогаем. */
+export function kraftyouBotPost(source: string, title: string, text: string): boolean {
+  if (source !== "kraftyou") return false;
+  return KRAFT_BOT.test(`${title}\n${text}`);
+}
+
 export function keepPost(post: RawPost, scope: SourceScope): boolean {
+  if (kraftyouBotPost(post.source, "", post.text)) return false;
   if (isHiddenPromo(post.text)) return false;
   if (post.text.replace(/\s/g, "").length < 40) return false;
   const section = placeSection(post);

@@ -1,6 +1,6 @@
 import pg from "pg";
 import { isCommercialAd } from "../ads.ts";
-import { digestPassed, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
+import { digestPassed, kraftyouBotPost, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
 import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
 import {
@@ -392,7 +392,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        ORDER BY 1 DESC`,
     );
     const cards = cardsFromRows(
-      rows.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`)),
+      rows.rows.filter(
+        (row) => !isCommercialAd(`${row.title}\n${row.body}`) && !kraftyouBotPost(row.source, row.title, row.body),
+      ),
       shot,
       now,
     );
@@ -520,7 +522,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
         found = { rows: [] };
       }
     }
-    const visible = found.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`));
+    const visible = found.rows.filter(
+      (row) => !isCommercialAd(`${row.title}\n${row.body}`) && !kraftyouBotPost(row.source, row.title, row.body),
+    );
     const cards = cardsFromRows(visible, shot, now, visible.some((row) => row.title_hl) ? "fts" : "trigram", query);
     await rememberRubrics(found.rows, cards);
     return { enabled: true, unavailable: false, query, items: cards };
@@ -538,7 +542,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       [id],
     );
     const row = result.rows[0];
-    if (!row || isCommercialAd(`${row.title}\n${row.body}`)) return null;
+    if (!row || isCommercialAd(`${row.title}\n${row.body}`) || kraftyouBotPost(row.source, row.title, row.body)) return null;
     const shot = snapshot ?? (await readSnapshot(now));
     return cardsFromRows([row], shot, now)[0] ?? null;
   }
@@ -561,7 +565,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        ORDER BY published_at DESC NULLS LAST, id DESC
        LIMIT ${Math.max(1, Math.min(limit, 500))}`,
     );
-    return result.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`));
+    return result.rows.filter(
+      (row) => !isCommercialAd(`${row.title}\n${row.body}`) && !kraftyouBotPost(row.source, row.title, row.body),
+    );
   }
 
   async function savePosterSplit(input: {
@@ -623,7 +629,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
        ORDER BY published_at DESC NULLS LAST, id DESC
        LIMIT ${Math.max(1, Math.min(limit, 80))}`,
     );
-    return result.rows.map((row) => ({
+    return result.rows.filter((row) => !kraftyouBotPost(row.source, row.title, row.body)).map((row) => ({
       id: row.id,
       at: row.published_at ? new Date(row.published_at).toISOString() : new Date().toISOString(),
       text: row.body,

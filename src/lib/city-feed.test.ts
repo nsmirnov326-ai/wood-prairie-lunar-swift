@@ -119,6 +119,43 @@ test("does not trip on lookalike words", async () => {
   assert.equal(classify("Приглашаем на ёлку 27 декабря, вход свободный. Возьмите воду."), "afisha");
 });
 
+test("kraftyou posts about the bot stay out, lookalike words pass", async () => {
+  const { keepPost, kraftyouBotPost } = await import("./city-feed.ts");
+  const post = (text: string, source = "kraftyou") => ({
+    id: `${source}/1`,
+    at: "2026-12-03T10:00:00Z",
+    text,
+    url: `https://t.me/${source}/1`,
+    source,
+    sourceTitle: source,
+  });
+  for (const text of [
+    "Жалуются в боте: во дворе на Чкалова снова не горит фонарь у арки.",
+    "Поделились в боте: жители просят починить лавку у подъезда на Чкалова.",
+    "Нам прислали в бот: во дворе на Чкалова открыли новую детскую площадку.",
+    "Сообщение из бота: на проспекте Испытателей не работает светофор у школы.",
+    "Передали БОТУ жалобу: во дворе на Чкалова не убран снег у подъезда.",
+    "Жители написали ботом: во дворе на Чкалова снова течёт труба у арки.",
+  ]) {
+    assert.equal(kraftyouBotPost("kraftyou", "", text), true);
+    assert.equal(keepPost(post(text), "city"), false);
+  }
+  for (const text of [
+    "Во дворе на Чкалова закончили работу по ремонту фонаря у арки дома.",
+    "В субботу во дворе на Чкалова пройдёт встреча жителей у детской площадки.",
+    "Жители проявили заботу о дворе на Чкалова и сами починили лавку у арки.",
+    "Во дворе на Чкалова починили фонарь у арки, жители просили об этом осенью.",
+  ]) {
+    assert.equal(kraftyouBotPost("kraftyou", "", text), false);
+    assert.equal(keepPost(post(text), "city"), true);
+  }
+  assert.equal(kraftyouBotPost("krasnonews", "", "Жалуются в боте: во дворе на Чкалова не горит фонарь."), false);
+  assert.equal(
+    keepPost(post("Жалуются в боте: во дворе на Чкалова снова не горит фонарь у арки.", "krasnonews"), "city"),
+    true,
+  );
+});
+
 test("keeps ads and short posts out and uses the geocoder", async () => {
   const { keepPost } = await import("./city-feed.ts");
   const post = (text: string) => ({
