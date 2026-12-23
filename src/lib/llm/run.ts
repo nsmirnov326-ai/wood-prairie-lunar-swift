@@ -154,7 +154,7 @@ let seenBeforeMemo: Set<string> | null = null;
 
 /** Пустое множество в тестах: там очередь как раньше. В бою первый вызов запоминает id, которые уже были. */
 export function seenBeforeIds(current: readonly { id: string }[]): Set<string> {
-  if (process.env.NODE_TEST_CONTEXT || process.env.LLM_SEEN_BEFORE === "off") return new Set();
+  if (process.env["NODE_TEST_CONTEXT"] || process.env["LLM_SEEN_BEFORE"] === "off") return new Set();
   if (seenBeforeMemo) return seenBeforeMemo;
   const file = cacheFile(SEEN_BEFORE);
   try {
@@ -482,7 +482,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     try {
       const { posterVisionEligible, posterText, splitPosterEvents, readPosterImage } = await import("../photos/vision.ts");
       if (posterVisionEligible(item)) {
-        const events = deps.readPoster || process.env.NODE_TEST_CONTEXT
+        const events = deps.readPoster || process.env["NODE_TEST_CONTEXT"]
           ? []
           : (await import("../photos/vision.ts")).takeVisionSlot(now)
             ? await readPosterImage(item.image ?? "", item.at, deps.fetchImpl as typeof fetch)
