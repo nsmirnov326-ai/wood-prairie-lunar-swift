@@ -186,6 +186,16 @@ export type ArchiveHandle = {
   count(): Promise<number>;
   publicRows(limit?: number): Promise<StoredArchiveRow[]>;
   rewriteQueue(limit?: number): Promise<import("../city-feed.ts").CityItem[]>;
+  savePosterSplit(input: {
+    parentId: string;
+    id: string;
+    date: string;
+    time: string | null;
+    venue: string | null;
+    price: string | null;
+    title: string;
+    text: string;
+  }): Promise<void>;
   queueCounts(): Promise<{ pending: number; failed: number }>;
   list(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<ListResult>;
   search(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<SearchResult>;
@@ -554,6 +564,40 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     return result.rows.filter((row) => !isCommercialAd(`${row.title}\n${row.body}`));
   }
 
+  async function savePosterSplit(input: {
+    parentId: string;
+    id: string;
+    date: string;
+    time: string | null;
+    venue: string | null;
+    price: string | null;
+    title: string;
+    text: string;
+  }): Promise<void> {
+    await ensure();
+    await pool.query(
+      `INSERT INTO archive_items (
+         id, source, source_title, url, title, lead, body, rubric, published_at,
+         event_date, event_time, venue, price, image_url, fingerprint, first_seen, last_seen, image_clean_state
+       )
+       SELECT $2, source, source_title, url, $3, lead, $4, 'afisha', published_at,
+              $5::date, $6, $7, $8, image_url, $2, first_seen, last_seen, image_clean_state
+       FROM archive_items
+       WHERE id = $1
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND id NOT IN (SELECT id FROM admin_overrides)
+         AND $2 NOT IN (SELECT id FROM admin_deleted)
+       ON CONFLICT (id) DO NOTHING`,
+      [input.parentId, input.id, input.title, input.text, input.date, input.time, input.venue, input.price],
+    );
+    await pool.query(
+      `UPDATE archive_items SET event_date = $2::date, rubric = 'afisha'
+       WHERE id = $1 AND event_date IS NULL
+         AND id NOT IN (SELECT id FROM admin_overrides)`,
+      [input.parentId, input.date],
+    );
+  }
+
   async function rewriteQueue(limit = 40): Promise<CityItem[]> {
     await ensure();
     const result = await pool.query<{
@@ -566,8 +610,9 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       body: string;
       rubric: string;
       published_at: Date | null;
+      image_url: string | null;
     }>(
-      `SELECT id, source, source_title, url, title, lead, body, rubric, published_at
+      `SELECT id, source, source_title, url, title, lead, body, rubric, published_at, image_url
        FROM archive_items
        WHERE source <> 'krasno'
          AND COALESCE(rewritten_body, '') = ''
@@ -585,7 +630,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       url: row.url,
       source: row.source,
       sourceTitle: row.source_title,
-      image: null,
+      image: row.image_url,
       forwardedFrom: null,
       kind: asKind(row.rubric),
       title: row.title,
@@ -700,6 +745,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     count,
     publicRows,
     rewriteQueue,
+    savePosterSplit,
     queueCounts,
     list,
     search,
@@ -794,6 +840,26 @@ export async function persistCityDigest(digest: CityDigest, now = Date.now()): P
     const message = error instanceof Error ? error.message : "error";
     console.error(`[archive] запись не удалась: ${message}`);
     return 0;
+  }
+}
+
+export async function savePosterSplit(input: {
+  parentId: string;
+  id: string;
+  date: string;
+  time: string | null;
+  venue: string | null;
+  price: string | null;
+  title: string;
+  text: string;
+}): Promise<void> {
+  const store = sharedStore();
+  if (!store) return;
+  try {
+    await store.savePosterSplit(input);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "error";
+    console.error(`[archive] афиша: ${message}`);
   }
 }
 
