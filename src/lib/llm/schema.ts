@@ -125,6 +125,29 @@ export function extractJsonText(raw: string): string {
   return body;
 }
 
+export type TriageResult = {
+  decision: "keep" | "discard";
+  section: LlmCategory;
+  reason: HideReason | null;
+};
+
+export function parseTriageContent(raw: string): TriageResult | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(extractJsonText(raw));
+  } catch {
+    return null;
+  }
+  const record = asRecord(value);
+  if (!record) return null;
+  const decision = record.decision === "keep" || record.decision === "discard" ? record.decision : null;
+  const section = normalizeCategory(record.section);
+  const reason = normalizeReason(record.reason);
+  if (!decision || !section || reason === undefined) return null;
+  if (decision === "discard" && !reason) return null;
+  return { decision, section, reason: decision === "keep" ? null : reason };
+}
+
 export function parseModelContent(raw: string): ParsedBatch | null {
   let value: unknown;
   try {

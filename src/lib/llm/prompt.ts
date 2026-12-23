@@ -85,6 +85,26 @@ function postsOf(item: CityItem): PromptPost[] {
   ];
 }
 
+export const TRIAGE_PROMPT = `Ты проверяешь одну публикацию для газеты «Красноармейск Сегодня». Не переписывай текст.
+
+Верни только JSON:
+{ "decision": "keep" | "discard", "section": "news" | "жкх" | "транспорт" | "афиша" | "объявления" | "other", "reason": null | "illegal" | "insults" | "unverified_accusation" | "other_town" | "spam" }
+
+discard — спам, реклама, вакансии, другой город, пустая болтовня. Иначе keep.
+section «афиша» — только анонс предстоящего события с датой. Обсуждение жителей, даже про утренник или ёлку, — news.
+Если decision keep, reason всегда null. Если discard, reason обязателен.`;
+
+export function triagePayload(item: CityItem): Record<string, string> {
+  return {
+    step: "triage",
+    id: item.id,
+    source: item.sourceTitle || item.source,
+    publishedAt: item.at,
+    sectionGuess: item.kind,
+    text: stripPromoTails(fullText(item.text)),
+  };
+}
+
 export function payloadFor(items: readonly CityItem[]): PromptPayload {
   return {
     items: items.map((item) => ({

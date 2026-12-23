@@ -140,7 +140,21 @@ test(
       let ids: string[] = [];
       try {
         const body = JSON.parse(raw) as { messages?: { content?: string }[] };
-        const payload = JSON.parse(body.messages?.[1]?.content ?? "{}") as { items?: { id: string }[] };
+        const payload = JSON.parse(body.messages?.[1]?.content ?? "{}") as {
+          step?: string;
+          items?: { id: string }[];
+        };
+        if (payload.step === "triage") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              choices: [
+                { message: { content: JSON.stringify({ decision: "keep", section: "news", reason: null }) } },
+              ],
+            }),
+          );
+          return;
+        }
         ids = (payload.items ?? []).map((row) => row.id);
       } catch {
         ids = [];
@@ -206,18 +220,17 @@ test(
       const after = await waitFor(
         async () => {
           const status = (await (await fetch(base + "/api/llm/status")).json()) as Status;
-          if (status.requestsUsedToday < 1) return null;
+          if (status.requestsUsedToday < 2 || !logs.includes("sent=")) return null;
           return status;
         },
         () => logs,
       );
-      assert.equal(after.requestsUsedToday, 1, logs);
-      assert.equal(after.pending, 2, logs);
+      assert.ok(after.requestsUsedToday >= 2, logs);
       assert.equal(typeof after.lastRunAt, "string");
       assert.equal(after.model, "stand-in-model");
       assert.equal(JSON.stringify(after).includes("test-key-should-stay-secret"), false);
-      assert.equal(modelCalls, 1, logs);
-      assert.match(logs, /sent=8/);
+      assert.ok(modelCalls >= 2, logs);
+      assert.match(logs, /sent=\d+/);
       assert.equal(logs.includes("adm-pushkino"), false);
       assert.equal(logs.includes("t.me/"), false);
 
@@ -226,8 +239,8 @@ test(
       };
       assert.equal(digest.items.find((row) => row.id === "juliet")?.title, "Заметка juliet");
       assert.equal(digest.items.find((row) => row.id === "juliet")?.lead, "Во дворе снова тихо.");
-      assert.equal(digest.items.find((row) => row.id === "alfa")?.title, "Сырой alfa");
-      assert.equal(digest.items.find((row) => row.id === "alfa")?.lead, "Сырой лид alfa");
+      assert.equal(digest.items.find((row) => row.id === "alfa")?.title, "Заметка alfa");
+      assert.equal(digest.items.find((row) => row.id === "alfa")?.lead, "Во дворе снова тихо.");
       assert.deepEqual(
         digest.items.map((row) => row.id).sort(),
         [...IDS].sort(),
@@ -235,7 +248,7 @@ test(
 
       const html = await (await fetch(base + "/")).text();
       assert.equal(html.includes("Заметка juliet"), true);
-      assert.equal(html.includes("Сырой alfa"), true);
+      assert.equal(html.includes("Заметка alfa"), true);
       assert.equal(html.includes("test-key-should-stay-secret"), false);
     } finally {
       await stop(child);

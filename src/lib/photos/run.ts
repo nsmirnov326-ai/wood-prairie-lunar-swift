@@ -86,6 +86,15 @@ export async function rerunImage(id: string): Promise<void> {
   );
 }
 
+/** Чистить можно только уже переписанный и не скрытый материал. */
+export function photoCleanEligible(row: {
+  rewrittenBody: string | null;
+  hiddenReason: string | null;
+  deleted?: boolean;
+}): boolean {
+  return Boolean(row.rewrittenBody?.trim()) && !row.hiddenReason && !row.deleted;
+}
+
 /** Только новые снимки со статусом pending. Старые строки со статусом NULL не берём. */
 export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch = fetch): Promise<void> {
   if (process.env.NODE_TEST_CONTEXT && process.env.PHOTO_CLEAN_TEST !== "1") return;
@@ -98,6 +107,9 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
     `SELECT id, image_url, image_clean_attempts
      FROM archive_items
      WHERE image_clean_state = 'pending' AND image_clean_attempts < 3 AND image_url IS NOT NULL
+       AND COALESCE(rewritten_body, '') <> ''
+       AND hidden_reason IS NULL
+       AND id NOT IN (SELECT id FROM admin_deleted)
      ORDER BY first_seen DESC
      LIMIT $1`,
     [room],

@@ -622,7 +622,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     const entries = Object.values(snapshot.items).filter(
       (item): item is StoredItem =>
         item.fallback === "ok" &&
-        Boolean(item.headline?.trim() || item.lead?.trim() || item.body?.trim()),
+        (item.verdict === "hide" || Boolean(item.headline?.trim() || item.lead?.trim() || item.body?.trim())),
     );
     const failures = Object.values(snapshot.items).filter((item) => item.fallback === "invalid");
     if (!entries.length && !failures.length) return;
