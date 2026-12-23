@@ -3,6 +3,7 @@ import type { CityDigest, CityItem, Kind } from "../city-feed.ts";
 import { isHiddenPromo, stripPromoTails } from "../ads.ts";
 import { readEnv } from "../env.server.ts";
 import { sharedStore } from "../archive/store.ts";
+import { usableImage } from "../photos.ts";
 
 export type ManualInput = {
   id?: string;
@@ -80,12 +81,14 @@ export async function saveManual(input: ManualInput): Promise<string> {
   const id = input.id?.startsWith("krasno/") ? input.id : `krasno/${crypto.randomUUID()}`;
   const at = input.at && !Number.isNaN(Date.parse(input.at)) ? new Date(input.at) : new Date();
   const text = [input.lead.trim(), input.body.trim()].filter(Boolean).join("\n\n");
+  const image = input.imageUrl?.trim() ? usableImage(input.imageUrl) : null;
+  if (input.imageUrl?.trim() && !image) throw new Error("image");
   await pool.query(
     `INSERT INTO archive_items (
        id, source, source_title, url, title, lead, body, rubric, published_at,
-       image_url, fingerprint, first_seen, last_seen
+       image_url, fingerprint, first_seen, last_seen, rewritten_title, rewritten_lead, rewritten_body, image_clean_state
      ) VALUES (
-       $1, 'krasno', 'Красноармейск Сегодня', '', $2, $3, $4, $5, $6, $7, $1, $6, $6
+       $1, 'krasno', 'Красноармейск Сегодня', '', $2, $3, $4, $5, $6, $7, $1, $6, $6, $2, $3, $4, 'none'
      )
      ON CONFLICT (id) DO UPDATE SET
        title = EXCLUDED.title,
@@ -94,9 +97,13 @@ export async function saveManual(input: ManualInput): Promise<string> {
        rubric = EXCLUDED.rubric,
        published_at = EXCLUDED.published_at,
        image_url = EXCLUDED.image_url,
+       rewritten_title = EXCLUDED.rewritten_title,
+       rewritten_lead = EXCLUDED.rewritten_lead,
+       rewritten_body = EXCLUDED.rewritten_body,
+       image_clean_state = 'none',
        last_seen = EXCLUDED.last_seen
      WHERE archive_items.source = 'krasno'`,
-    [id, input.headline.trim(), input.lead.trim(), text || input.headline.trim(), asKind(input.category), at, input.imageUrl?.trim() || null],
+    [id, input.headline.trim(), input.lead.trim(), text || input.headline.trim(), asKind(input.category), at, image],
   );
   return id;
 }
@@ -149,28 +156,55 @@ export type ItemOverride = {
   lead: string;
   body: string;
   category: string;
+  image_url?: string | null;
 };
 
 export async function saveOverride(input: ItemOverride): Promise<void> {
   const pool = await readyPool();
   if (!pool) throw new Error("архив не подключён");
+  const image = input.image_url === undefined ? undefined : input.image_url?.trim() ? usableImage(input.image_url) : "";
+  if (input.image_url?.trim() && !image) throw new Error("image");
   await pool.query(
-    `INSERT INTO admin_overrides (id, headline, lead, body, category, updated_at)
-     VALUES ($1, $2, $3, $4, $5, now())
+    `INSERT INTO admin_overrides (id, headline, lead, body, category, image_url, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, now())
      ON CONFLICT (id) DO UPDATE SET
        headline = EXCLUDED.headline,
        lead = EXCLUDED.lead,
        body = EXCLUDED.body,
        category = EXCLUDED.category,
+       image_url = COALESCE(EXCLUDED.image_url, admin_overrides.image_url),
        updated_at = now()`,
-    [input.id, input.headline.trim(), input.lead.trim(), input.body.trim(), input.category || "news"],
+    [
+      input.id,
+      input.headline.trim(),
+      input.lead.trim(),
+      input.body.trim(),
+      input.category || "news",
+      image === undefined ? null : image,
+    ],
+  );
+  const kind = asKind(input.category);
+  await pool.query(
+    `UPDATE archive_items SET
+       title = $2,
+       lead = $3,
+       body = $4,
+       rewritten_title = $2,
+       rewritten_lead = $3,
+       rewritten_body = $4,
+       rubric = $5,
+       image_url = CASE WHEN $6::text IS NULL THEN image_url WHEN $6 = '' THEN NULL ELSE $6 END,
+       image_clean_state = CASE WHEN $6::text IS NULL THEN image_clean_state ELSE 'none' END,
+       hidden_reason = CASE WHEN hidden_reason = 'failed' THEN NULL ELSE hidden_reason END
+     WHERE id = $1`,
+    [input.id, input.headline.trim(), input.lead.trim(), input.body.trim(), kind, image === undefined ? null : image],
   );
 }
 
 async function overrideMap(): Promise<Map<string, ItemOverride>> {
   const pool = await readyPool();
   if (!pool) return new Map();
-  const rows = await pool.query<ItemOverride>("SELECT id, headline, lead, body, category FROM admin_overrides");
+  const rows = await pool.query<ItemOverride>("SELECT id, headline, lead, body, category, image_url FROM admin_overrides");
   return new Map(rows.rows.map((row) => [row.id, row]));
 }
 
@@ -182,6 +216,7 @@ function paintCity(item: CityItem, row: ItemOverride): CityItem {
     text: row.body,
     rewrite: row.body,
     kind: asKind(row.category),
+    image: row.image_url == null ? item.image : row.image_url || null,
   };
 }
 
@@ -209,7 +244,18 @@ export async function paintCards<T extends { id: string; title: string; lead: st
     if (!row) return clean;
     const kind = asKind(row.category);
     const [section, kicker] = SECTION[kind];
-    return { ...clean, title: row.headline, lead: row.lead, text: row.body, rewritten: true, rubric: kind, section, kicker };
+    const image = row.image_url == null ? (card as { image?: string | null }).image : row.image_url || null;
+    return {
+      ...clean,
+      title: row.headline,
+      lead: row.lead,
+      text: row.body,
+      rewritten: true,
+      rubric: kind,
+      section,
+      kicker,
+      ...("image" in card ? { image } : {}),
+    };
   });
 }
 

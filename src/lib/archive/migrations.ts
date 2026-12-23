@@ -138,6 +138,16 @@ export const ARCHIVE_SQL_0008 = `CREATE TABLE IF NOT EXISTS bus_routes (
 );
 `;
 
+export const ARCHIVE_SQL_0009 = `CREATE TABLE IF NOT EXISTS admin_media (
+  id TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  bytes BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS image_url TEXT;
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -147,6 +157,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0006_board.sql", sql: ARCHIVE_SQL_0006 },
   { name: "0007_photo_clean.sql", sql: ARCHIVE_SQL_0007 },
   { name: "0008_bus_routes.sql", sql: ARCHIVE_SQL_0008 },
+  { name: "0009_admin_media.sql", sql: ARCHIVE_SQL_0009 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */
