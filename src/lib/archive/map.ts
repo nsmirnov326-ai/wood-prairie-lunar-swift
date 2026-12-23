@@ -174,13 +174,17 @@ function structured(
   const places = [
     ...new Set(outages.flatMap((outage) => outage.places.map((place) => place.trim()).filter(Boolean))),
   ];
-  const dates = [...outages.flatMap((outage) => outage.dates), ...afisha.map((event) => event.date)]
+  const afishaDates = afisha
+    .map((event) => event.date)
     .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
     .sort();
-  const afishaDates = afisha.map((event) => event.date).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date));
-  let eventDate = dates.at(-1) ?? null;
+  const outageDates = outages
+    .flatMap((outage) => outage.dates)
+    .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+    .sort();
+  let eventDate = (fallback ? afishaDates : [...outageDates, ...afishaDates].sort()).at(-1) ?? null;
   if (!afishaDates.length && fallback) {
-    eventDate = latestAfishaDate(fallback.text, fallback.postedAt) ?? eventDate;
+    eventDate = latestAfishaDate(fallback.text, fallback.postedAt);
   }
   const event = afisha.find((item) => item.place || item.price || item.time) ?? afisha[0];
   const timed = outages.find((outage) => outage.timeFrom || outage.timeTo);

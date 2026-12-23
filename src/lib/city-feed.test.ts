@@ -112,6 +112,11 @@ test("does not trip on lookalike words", async () => {
   );
   assert.equal(classify("Пригородные электропоезда пойдут по расписанию субботы."), "transport");
   assert.equal(classify("В Красноармейске остановлена котельная №1."), "water");
+  assert.equal(
+    classify("Жители обсуждают, можно ли приводить больных детей на утренники 27 декабря."),
+    "news",
+  );
+  assert.equal(classify("Приглашаем на ёлку 27 декабря, вход свободный. Возьмите воду."), "afisha");
 });
 
 test("keeps ads and short posts out and uses the geocoder", async () => {
