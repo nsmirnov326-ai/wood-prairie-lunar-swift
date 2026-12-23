@@ -136,7 +136,7 @@ export function photoCleanEligible(row: {
 
 /** Только новые снимки со статусом pending. Старые строки со статусом NULL не берём. */
 export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch = fetch): Promise<void> {
-  if (process.env.NODE_TEST_CONTEXT && process.env.PHOTO_CLEAN_TEST !== "1") return;
+  if (process.env["NODE_TEST_CONTEXT"] && process.env["PHOTO_CLEAN_TEST"] !== "1") return;
   const pool = await db();
   if (!pool) return;
   const config = await settings(now);
