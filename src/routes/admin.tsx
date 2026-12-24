@@ -28,6 +28,9 @@ function AdminLayout() {
             <a href="/admin/new" className={path === "/admin/new" ? "on" : undefined}>
               Новая новость
             </a>
+            <a href="/admin/classifieds" className={path === "/admin/classifieds" ? "on" : undefined}>
+              Объявления
+            </a>
             <div className="spacer" />
             <a className="admin-site" href="/" target="_blank" rel="noreferrer">
               Открыть сайт СМИ ↗

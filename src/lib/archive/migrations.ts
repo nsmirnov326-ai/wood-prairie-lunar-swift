@@ -158,6 +158,16 @@ ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS zhkh_kind TEXT;
 ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS places TEXT;
 `;
 
+export const ARCHIVE_SQL_0011 = `ALTER TABLE classifieds ADD COLUMN IF NOT EXISTS title TEXT NOT NULL DEFAULT '';
+ALTER TABLE classifieds ADD COLUMN IF NOT EXISTS price TEXT;
+ALTER TABLE classifieds ADD COLUMN IF NOT EXISTS consent BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE classifieds ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE classifieds ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+
+CREATE INDEX IF NOT EXISTS classifieds_created_at
+  ON classifieds (created_at DESC);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -169,6 +179,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0008_bus_routes.sql", sql: ARCHIVE_SQL_0008 },
   { name: "0009_admin_media.sql", sql: ARCHIVE_SQL_0009 },
   { name: "0010_admin_desk_fields.sql", sql: ARCHIVE_SQL_0010 },
+  { name: "0011_classifieds_moderation.sql", sql: ARCHIVE_SQL_0011 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

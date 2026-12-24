@@ -264,9 +264,90 @@
 .admin-note { color: #6b7280; margin-top: 12px; }
 .admin-error { color: #b91c1c; }
 
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.admin-tabs button {
+  min-height: 40px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0 14px;
+  background: #fff;
+  color: #111827;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-tabs button.on { background: #1e3a52; color: #fff; border-color: #1e3a52; }
+.admin-filters-search { grid-template-columns: 1fr; }
+
+.admin-classifieds { display: grid; gap: 12px; }
+.admin-classified {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.admin-classified-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.admin-classified h2 {
+  margin: 4px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.admin-classified-body { margin: 12px 0 0; color: #374151; }
+.admin-classified-price { margin: 8px 0 0; font-weight: 700; }
+.admin-classified-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+}
+.admin-classified-meta dt { color: #6b7280; font-size: 12px; font-weight: 600; }
+.admin-classified-meta dd { margin: 2px 0 0; }
+.admin-classified-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 16px;
+}
+.admin-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #eef3f7;
+  color: #1e3a52;
+}
+.admin-badge.hidden { background: #f3f4f6; color: #4b5563; }
+.admin-badge.expired { background: #fef2f2; color: #b91c1c; }
+.admin-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 24, 39, 0.35);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  z-index: 20;
+}
+.admin-classified-form { width: min(560px, 100%); max-height: calc(100vh - 40px); overflow: auto; }
+.admin-classified-form h2 { margin: 0 0 16px; font-size: 20px; }
+
 @media (max-width: 900px) {
   .admin-shell { grid-template-columns: 1fr; }
   .admin-nav { border-right: 0; border-bottom: 1px solid #e5e7eb; }
   .admin-split, .admin-filters { grid-template-columns: 1fr; }
   .admin-main { padding: 20px 16px; }
+  .admin-classified-meta { grid-template-columns: 1fr 1fr; }
 }

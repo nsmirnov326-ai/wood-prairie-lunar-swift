@@ -4,18 +4,18 @@ import { readEnv } from "./env.server.ts";
 import type { BusRoute } from "./bus.ts";
 import { mergeRoutes } from "./bus-defaults.ts";
 import { usableImage } from "./photos.ts";
+import {
+  classifiedsDb,
+  insertClassified,
+  listPublicClassifieds,
+  removeClassified,
+  revealPublicPhone,
+  type ContactKind,
+  type PublicClassified,
+} from "./classifieds.ts";
 
-export type ContactKind = "phone" | "email" | "social";
+export type { ContactKind, PublicClassified };
 export type AdPlace = "header" | "feed" | "side";
-
-export type PublicClassified = {
-  id: string;
-  category: string;
-  body: string;
-  contactKind: ContactKind;
-  contact: string;
-  createdAt: string;
-};
 
 export type AdCreative = {
   id: string;
@@ -24,10 +24,9 @@ export type AdCreative = {
   link: string;
 };
 
-type Row = PublicClassified & { secret: string };
 type AdRow = AdCreative & { active: boolean; startsOn: string | null; endsOn: string | null };
 
-const memory = { ads: [] as AdRow[], notes: [] as Row[], routes: [] as BusRoute[] };
+const memory = { ads: [] as AdRow[], routes: [] as BusRoute[] };
 const hits = new Map<string, number[]>();
 
 function poolOf(url: string): pg.Pool {
@@ -57,62 +56,12 @@ export function boardAllowed(ip: string, now = Date.now()): boolean {
   return true;
 }
 
-function publicNote(row: Row): PublicClassified {
-  return {
-    id: row.id,
-    category: row.category,
-    body: row.body,
-    contactKind: row.contactKind,
-    contact: row.contactKind === "phone" ? "" : row.contact,
-    createdAt: row.createdAt,
-  };
-}
-
-function fresh(row: Row, now: number): boolean {
-  return now - Date.parse(row.createdAt) < 30 * 24 * 60 * 60 * 1000;
-}
-
 export async function listClassifieds(now = Date.now()): Promise<PublicClassified[]> {
-  const pool = await db();
-  if (!pool) return memory.notes.filter((row) => fresh(row, now)).map(publicNote);
-  const rows = await pool.query<{
-    id: string;
-    category: string;
-    body: string;
-    contact_kind: ContactKind;
-    contact: string;
-    created_at: Date;
-  }>(
-    `SELECT id, category, body, contact_kind, contact, created_at
-     FROM classifieds
-     WHERE created_at > now() - interval '30 days'
-     ORDER BY created_at DESC
-     LIMIT 80`,
-  );
-  return rows.rows.map((row) =>
-    publicNote({
-      id: row.id,
-      category: row.category,
-      body: row.body,
-      contactKind: row.contact_kind,
-      contact: row.contact,
-      secret: row.contact,
-      createdAt: row.created_at.toISOString(),
-    }),
-  );
+  return listPublicClassifieds(await classifiedsDb(), now);
 }
 
 export async function revealPhone(id: string): Promise<string | null> {
-  const pool = await db();
-  if (!pool) {
-    const row = memory.notes.find((item) => item.id === id && item.contactKind === "phone");
-    return row?.secret ?? null;
-  }
-  const result = await pool.query<{ contact: string }>(
-    `SELECT contact FROM classifieds WHERE id = $1 AND contact_kind = 'phone' AND created_at > now() - interval '30 days'`,
-    [id],
-  );
-  return result.rows[0]?.contact ?? null;
+  return revealPublicPhone(await classifiedsDb(), id);
 }
 
 export async function addClassified(input: {
@@ -120,32 +69,15 @@ export async function addClassified(input: {
   body: string;
   contactKind: ContactKind;
   contact: string;
+  consent?: boolean;
+  title?: string;
+  price?: string;
 }): Promise<string> {
-  const id = `ad/${crypto.randomUUID()}`;
-  const pool = await db();
-  if (!pool) {
-    memory.notes.unshift({
-      id,
-      category: input.category,
-      body: input.body,
-      contactKind: input.contactKind,
-      contact: input.contact,
-      secret: input.contact,
-      createdAt: new Date().toISOString(),
-    });
-    return id;
-  }
-  await pool.query(
-    `INSERT INTO classifieds (id, category, body, contact_kind, contact) VALUES ($1,$2,$3,$4,$5)`,
-    [id, input.category, input.body, input.contactKind, input.contact],
-  );
-  return id;
+  return insertClassified(await classifiedsDb(), input);
 }
 
 export async function deleteClassified(id: string): Promise<void> {
-  memory.notes = memory.notes.filter((row) => row.id !== id);
-  const pool = await db();
-  if (pool) await pool.query(`DELETE FROM classifieds WHERE id = $1`, [id]);
+  await removeClassified(await classifiedsDb(), id);
 }
 
 function liveAd(row: AdRow, today: string): boolean {

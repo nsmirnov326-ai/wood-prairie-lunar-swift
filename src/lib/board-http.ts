@@ -47,7 +47,17 @@ export async function handleBoard(request: Request): Promise<Response> {
   const kind = body.contactKind === "email" || body.contactKind === "social" ? body.contactKind : "phone";
   const contact = typeof body.contact === "string" ? body.contact.trim() : "";
   if (!category || text.length < 8 || contact.length < 4) return Response.json({ error: "text" }, { status: 400 });
-  const id = await addClassified({ category, body: text, contactKind: kind as ContactKind, contact });
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const price = typeof body.price === "string" ? body.price : "";
+  const id = await addClassified({
+    category,
+    body: text,
+    contactKind: kind as ContactKind,
+    contact,
+    consent: true,
+    title,
+    price,
+  });
   return Response.json({ ok: true, id }, { headers: { "cache-control": "no-store" } });
 }
 
