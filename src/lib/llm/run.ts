@@ -71,8 +71,10 @@ export function batchOutputTokens(items: readonly CityItem[]): number {
   return items.reduce((sum, item) => sum + estimateOutputTokens(payloadChars(payloadFor([item]))), 0) + 200;
 }
 
+export const REWRITE_MIN_TOKENS = 4096;
+
 export function maxTokensForBatch(items: readonly CityItem[]): number {
-  const estimate = Math.max(2048, batchOutputTokens(items) + 256);
+  const estimate = Math.max(REWRITE_MIN_TOKENS, batchOutputTokens(items) + 256);
   return Math.min(OUTPUT_TOKEN_CAP, estimate);
 }
 

@@ -32,6 +32,9 @@ function EditPostPage() {
             organizerUrl: string;
             zhkhKind: string;
             places: string;
+            statusLabel: string;
+            statusReason: string | null;
+            photoLabel: string;
           };
         }>;
       })
@@ -53,6 +56,9 @@ function EditPostPage() {
           organizerUrl: data.item.organizerUrl,
           zhkhKind: data.item.zhkhKind,
           places: data.item.places,
+          statusLabel: data.item.statusLabel,
+          statusReason: data.item.statusReason,
+          photoLabel: data.item.photoLabel,
         }),
       )
       .catch(() => setNote("Публикация не найдена."));

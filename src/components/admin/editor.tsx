@@ -18,6 +18,9 @@ export type EditorValue = {
   organizerUrl?: string;
   zhkhKind?: string;
   places?: string;
+  statusLabel?: string;
+  statusReason?: string | null;
+  photoLabel?: string;
 };
 
 export function AdminEditor({
@@ -161,7 +164,12 @@ export function AdminEditor({
       <div className="admin-bar">
         <div>
           <a href="/admin/posts">← К списку публикаций</a>
-          <span className="admin-muted"> · {mode === "new" ? "Новая новость" : "Опубликовано"}</span>
+          <span className="admin-muted">
+            {" "}
+            · {mode === "new" ? "Новая новость" : initial.statusLabel || "Статус неизвестен"}
+            {mode === "edit" && initial.statusReason ? ` · ${initial.statusReason}` : ""}
+            {mode === "edit" && initial.photoLabel ? ` · ${initial.photoLabel}` : ""}
+          </span>
         </div>
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
           {mode === "edit" ? (

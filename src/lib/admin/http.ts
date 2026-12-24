@@ -9,7 +9,7 @@ import {
   signAdminSession,
 } from "./session.ts";
 import { loginAllowed } from "./store.ts";
-import { deleteAdminPost, listAdminPosts, publishAdminPost, readAdminPost } from "./posts.ts";
+import { deleteAdminPost, listAdminPosts, publishAdminPost, readAdminPost, retryAdminRewrite } from "./posts.ts";
 import { readMedia, saveMedia } from "./media.ts";
 import { checkPhotoFile } from "./photo.ts";
 import { SYSTEM_PROMPT } from "../llm/prompt.ts";
@@ -217,14 +217,39 @@ export async function handleAdminPosts(request: Request): Promise<Response> {
       if (!item) return Response.json({ error: "missing" }, { status: 404 });
       return Response.json({ item }, { headers: { "cache-control": "no-store" } });
     }
-    const items = await listAdminPosts({
+    const listed = await listAdminPosts({
       q: url.searchParams.get("q") ?? "",
       category: url.searchParams.get("category") ?? "",
       source: url.searchParams.get("source") ?? "",
+      tab: url.searchParams.get("tab") ?? "published",
     });
-    return Response.json({ items }, { headers: { "cache-control": "no-store" } });
+    return Response.json(listed, { headers: { "cache-control": "no-store" } });
   }
-  return Response.json({ error: "method" }, { status: 405 });
+  if (request.method === "POST") {
+    let action = "";
+    let id = "";
+    try {
+      const body = (await request.json()) as { action?: unknown; id?: unknown };
+      action = typeof body.action === "string" ? body.action : "";
+      id = typeof body.id === "string" ? body.id : "";
+    } catch {
+      return Response.json({ error: "json" }, { status: 400, headers: { "cache-control": "no-store" } });
+    }
+    if (action !== "retry_llm" || !id) {
+      return Response.json({ error: "action" }, { status: 400, headers: { "cache-control": "no-store" } });
+    }
+    try {
+      await retryAdminRewrite(id);
+      return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "store";
+      if (message === "missing" || message === "manual" || message === "status") {
+        return Response.json({ error: message }, { status: 400, headers: { "cache-control": "no-store" } });
+      }
+      return Response.json({ error: "store" }, { status: 503, headers: { "cache-control": "no-store" } });
+    }
+  }
+  return Response.json({ error: "method" }, { status: 405, headers: { "cache-control": "no-store" } });
 }
 
 export async function handleAdminPhoto(request: Request): Promise<Response> {

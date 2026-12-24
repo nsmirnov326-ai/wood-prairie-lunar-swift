@@ -5,6 +5,7 @@ export const Route = createFileRoute("/api/admin/posts")({
   server: {
     handlers: {
       GET: ({ request }) => handleAdminPosts(request),
+      POST: ({ request }) => handleAdminPosts(request),
     },
   },
 });

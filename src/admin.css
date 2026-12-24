@@ -264,6 +264,38 @@
 .admin-note { color: #6b7280; margin-top: 12px; }
 .admin-error { color: #b91c1c; }
 
+.admin-posts td { vertical-align: top; }
+.admin-post-title { font-weight: 600; }
+.admin-post-status {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+}
+.admin-post-dot { margin-right: 4px; }
+.admin-post-status.tone-live { color: #3f6b4a; }
+.admin-post-status.tone-wait { color: #8a6a2f; }
+.admin-post-status.tone-fail { color: #9a4a3c; }
+.admin-post-status.tone-hide { color: #6b7280; }
+.admin-post-reason,
+.admin-post-photo { font-weight: 500; color: #6b7280; }
+.admin-post-row.tone-live { background: #fff; }
+.admin-post-row.tone-wait { background: #fbf7ef; box-shadow: inset 3px 0 0 #c4a46a; }
+.admin-post-row.tone-fail { background: #faf4f2; box-shadow: inset 3px 0 0 #b56a5c; }
+.admin-post-row.tone-hide { background: #f7f7f8; box-shadow: inset 3px 0 0 #9ca3af; }
+.admin-post-row.tone-wait .admin-post-title,
+.admin-post-row.tone-fail .admin-post-title,
+.admin-post-row.tone-hide .admin-post-title { color: #6b7280; font-weight: 500; }
+.admin-post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 8px;
+}
+.admin-post-actions a { color: #1e3a52; font-weight: 600; text-decoration: none; }
+.admin-post-actions .admin-btn-ghost { min-height: 32px; padding: 0 10px; }
+
 .admin-tabs {
   display: flex;
   flex-wrap: wrap;

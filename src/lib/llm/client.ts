@@ -4,6 +4,9 @@ import { parseModelContent, parseTriageContent, type ParsedBatch, type TriageRes
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
+/** Триаж короткий, но reasoning-модели съедают лимит раньше JSON. */
+export const TRIAGE_MAX_TOKENS = 2048;
+
 export type ModelFailure = {
   finishReason: string | null;
   bytes: number;
@@ -123,7 +126,7 @@ export async function requestTriage(options: {
       body: JSON.stringify({
         model: options.config.model,
         temperature: 0.1,
-        max_tokens: 300,
+        max_tokens: TRIAGE_MAX_TOKENS,
         stream: false,
         response_format: { type: "json_object" },
         messages: [
@@ -146,6 +149,15 @@ export async function requestTriage(options: {
   const choice = readChoice(body);
   if (!choice.content) {
     return { kind: "invalid", finishReason: choice.finishReason, bytes: 0, detail: "empty content" };
+  }
+  const cutOff = choice.finishReason === "length" || choice.finishReason === "max_tokens";
+  if (cutOff) {
+    return {
+      kind: "truncated",
+      finishReason: choice.finishReason ?? "length",
+      bytes: choice.content.length,
+      detail: "output cut off",
+    };
   }
   const triage = parseTriageContent(choice.content);
   if (!triage) {
