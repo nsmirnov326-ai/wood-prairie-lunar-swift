@@ -5,6 +5,8 @@ export const Route = createFileRoute("/admin/posts")({
   component: PostsPage,
 });
 
+type Tab = "published" | "not_published" | "queued" | "all";
+
 type Item = {
   id: string;
   title: string;
@@ -13,7 +15,14 @@ type Item = {
   at: string | null;
   manual: boolean;
   image: string | null;
+  status: Tab | "published";
+  statusLabel: string;
+  statusReason: string | null;
+  statusTone: "live" | "wait" | "fail" | "hide";
+  photoLabel: string;
 };
+
+type Counts = { published: number; not_published: number; queued: number; all: number };
 
 const LABEL: Record<string, string> = {
   news: "Новости",
@@ -22,34 +31,59 @@ const LABEL: Record<string, string> = {
   afisha: "Афиша",
 };
 
+const TABS: { id: Tab; label: string }[] = [
+  { id: "published", label: "Опубликовано на сайте" },
+  { id: "not_published", label: "Не вышли на сайт" },
+  { id: "queued", label: "В очереди" },
+  { id: "all", label: "Все" },
+];
+
 function PostsPage() {
   const [items, setItems] = useState<Item[]>([]);
+  const [counts, setCounts] = useState<Counts>({ published: 0, not_published: 0, queued: 0, all: 0 });
   const [sources, setSources] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState("");
+  const [tab, setTab] = useState<Tab>("published");
   const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
 
-  useEffect(() => {
-    void fetch("/api/admin/posts")
-      .then((response) => response.json())
-      .then((data: { items?: Item[] }) => {
-        const names = [...new Set((data.items ?? []).map((item) => item.sourceTitle).filter(Boolean))].sort();
-        setSources(names);
-      })
-      .catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
+  async function load(nextTab = tab) {
     const params = new URLSearchParams();
+    params.set("tab", nextTab);
     if (q) params.set("q", q);
     if (category) params.set("category", category);
     if (source) params.set("source", source);
-    void fetch(`/api/admin/posts?${params}`)
-      .then((response) => response.json())
-      .then((data: { items?: Item[] }) => setItems(data.items ?? []))
-      .catch(() => setNote("Список сейчас не открывается."));
-  }, [q, category, source]);
+    const response = await fetch(`/api/admin/posts?${params}`);
+    if (!response.ok) throw new Error("load");
+    const data = (await response.json()) as { items?: Item[]; counts?: Counts; sources?: string[] };
+    setItems(data.items ?? []);
+    setCounts(data.counts ?? { published: 0, not_published: 0, queued: 0, all: 0 });
+    if (data.sources?.length) setSources(data.sources);
+  }
+
+  useEffect(() => {
+    void load().catch(() => setNote("Список сейчас не открывается."));
+  }, [q, category, source, tab]);
+
+  async function retry(id: string) {
+    setBusy(id);
+    setNote("");
+    try {
+      const response = await fetch("/api/admin/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "retry_llm", id }),
+      });
+      if (!response.ok) throw new Error("retry");
+      await load();
+    } catch {
+      setNote("Повтор редактуры сейчас не запускается.");
+    } finally {
+      setBusy("");
+    }
+  }
 
   return (
     <>
@@ -58,6 +92,20 @@ function PostsPage() {
         <a className="admin-btn" href="/admin/new" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
           Новая новость
         </a>
+      </div>
+      <div className="admin-tabs" role="tablist" aria-label="Статус публикаций">
+        {TABS.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === entry.id}
+            className={tab === entry.id ? "on" : undefined}
+            onClick={() => setTab(entry.id)}
+          >
+            {entry.label} · {counts[entry.id]}
+          </button>
+        ))}
       </div>
       <div className="admin-filters">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Поиск по тексту" />
@@ -81,28 +129,62 @@ function PostsPage() {
         </select>
       </div>
       <div className="admin-table-wrap">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th></th>
-            <th>Заголовок</th>
-            <th>Рубрика</th>
-            <th>Источник</th>
-            <th>Дата</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr key={item.id} onClick={() => (location.href = `/admin/edit/${encodeURIComponent(item.id)}`)}>
-              <td>{item.image ? <img className="admin-thumb" src={item.image} alt="" /> : <span className="admin-thumb" />}</td>
-              <td>{item.title}</td>
-              <td>{LABEL[item.category] ?? item.category}</td>
-              <td>{item.manual ? "Ручная" : item.sourceTitle}</td>
-              <td className="admin-muted">{item.at ? item.at.slice(0, 10) : ""}</td>
+        <table className="admin-table admin-posts">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Заголовок</th>
+              <th>Рубрика</th>
+              <th>Источник</th>
+              <th>Дата</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr
+                key={item.id}
+                className={`admin-post-row tone-${item.statusTone}`}
+                onClick={() => (location.href = `/admin/edit/${encodeURIComponent(item.id)}`)}
+              >
+                <td>{item.image ? <img className="admin-thumb" src={item.image} alt="" /> : <span className="admin-thumb" />}</td>
+                <td>
+                  <div className="admin-post-title">{item.title}</div>
+                  <div className={`admin-post-status tone-${item.statusTone}`}>
+                    <span className="admin-post-dot" aria-hidden="true">
+                      ●
+                    </span>
+                    {item.statusLabel}
+                    {item.statusReason ? <span className="admin-post-reason"> · {item.statusReason}</span> : null}
+                  </div>
+                  {tab === "not_published" && item.status === "not_published" ? (
+                    <div className="admin-post-actions">
+                      <button
+                        className="admin-btn-ghost"
+                        type="button"
+                        disabled={busy === item.id}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void retry(item.id);
+                        }}
+                      >
+                        Повторить редактуру
+                      </button>
+                      <a
+                        href={`/admin/edit/${encodeURIComponent(item.id)}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        Открыть в редакторе
+                      </a>
+                    </div>
+                  ) : null}
+                </td>
+                <td>{LABEL[item.category] ?? item.category}</td>
+                <td>{item.manual ? "Ручная" : item.sourceTitle}</td>
+                <td className="admin-muted">{item.at ? item.at.slice(0, 10) : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       {!items.length ? <p className="admin-note">Пока нет публикаций по этому фильтру.</p> : null}
       {note ? <p className="admin-error">{note}</p> : null}

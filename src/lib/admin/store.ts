@@ -1,9 +1,7 @@
-import pg from "pg";
 import type { CityDigest, CityItem, Kind } from "../city-feed.ts";
 import { isHiddenPromo, stripPromoTails } from "../ads.ts";
-import { readEnv } from "../env.server.ts";
-import { sharedStore } from "../archive/store.ts";
 import { usableImage } from "../photos.ts";
+import { adminSql } from "./sql.ts";
 
 export type ManualInput = {
   id?: string;
@@ -70,21 +68,8 @@ export function loginAllowed(ip: string, now = Date.now()): boolean {
   return true;
 }
 
-function poolOf(url: string): pg.Pool {
-  const host = globalThis as unknown as { __ksAdminPool?: pg.Pool; __ksAdminUrl?: string };
-  if (host.__ksAdminPool && host.__ksAdminUrl === url) return host.__ksAdminPool;
-  host.__ksAdminPool = new pg.Pool({ connectionString: url, max: 2 });
-  host.__ksAdminUrl = url;
-  return host.__ksAdminPool;
-}
-
-async function readyPool(): Promise<pg.Pool | null> {
-  const url = readEnv("DATABASE_URL");
-  if (!url) return null;
-  const store = sharedStore();
-  if (!store) return null;
-  await store.migrate();
-  return poolOf(url);
+async function readyPool() {
+  return adminSql();
 }
 
 function asKind(category: string): Kind {
@@ -150,6 +135,8 @@ export async function saveManual(input: ManualInput): Promise<string> {
        rewritten_lead = EXCLUDED.rewritten_lead,
        rewritten_body = EXCLUDED.rewritten_body,
        image_clean_state = 'none',
+       hidden_reason = NULL,
+       rewrite_attempts = 0,
        url = EXCLUDED.url,
        event_date = EXCLUDED.event_date,
        event_time = EXCLUDED.event_time,
@@ -295,7 +282,8 @@ export async function saveOverride(input: ItemOverride): Promise<void> {
        rubric = $5,
        image_url = CASE WHEN $6::text IS NULL THEN image_url WHEN $6 = '' THEN NULL ELSE $6 END,
        image_clean_state = CASE WHEN $6::text IS NULL THEN image_clean_state ELSE 'none' END,
-       hidden_reason = CASE WHEN hidden_reason = 'failed' THEN NULL ELSE hidden_reason END,
+       hidden_reason = NULL,
+       rewrite_attempts = 0,
        event_date = CASE WHEN $7::text IS NULL OR $7 = '' THEN event_date ELSE $7::date END,
        event_time = COALESCE($8, event_time),
        venue = COALESCE($9, venue),
