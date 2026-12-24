@@ -43,6 +43,8 @@ export function parseModelImage(body: unknown, contentType: string | null): Buff
   return Buffer.from(data, "base64");
 }
 
+export const CLEAN_TIMEOUT_MS = 45_000;
+
 export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImpl: typeof fetch): Promise<Buffer> {
   if (!config.token) throw new Error("token");
   const pad = await padToSquare(input);
@@ -53,7 +55,12 @@ export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImp
   form.append("input_image_0", new Blob([new Uint8Array(pad.jpeg)], { type: "image/jpeg" }), "photo.jpg");
   const response = await fetchImpl(
     `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-9b`,
-    { method: "POST", headers: { authorization: `Bearer ${config.token}` }, body: form },
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${config.token}` },
+      body: form,
+      signal: AbortSignal.timeout(CLEAN_TIMEOUT_MS),
+    },
   );
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 80);
@@ -83,6 +90,36 @@ export function sanitizeCleanError(error: unknown): string {
     .slice(0, 120);
   if (/timeout|aborted|AbortError/i.test(raw)) return "timeout";
   return cleaned || "ошибка";
+}
+
+/** Человеческая причина для редактора. Сырой JSON и секреты сюда не попадают. */
+export function humanCleanError(raw: string | null | undefined): string {
+  const text = (raw ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return "Не удалось очистить фото";
+  if (/flagged|safety|nsfw|moderation|фильтр безопасности/i.test(text)) {
+    return "Фильтр безопасности Cloudflare отклонил фото (часто на постерах и крупных лицах)";
+  }
+  if (/timeout|aborted|AbortError|время ожидания/i.test(text)) {
+    return "Превышено время ожидания Cloudflare";
+  }
+  if (/\b429\b|rate.?limit|too many|quota|дневной лимит|частот/i.test(text)) {
+    return "Превышен дневной лимит или частота запросов Cloudflare";
+  }
+  if (/\bfetch\b|network|econn|enotfound|socket|сетев/i.test(text)) {
+    return "Сетевая ошибка при обращении к Cloudflare";
+  }
+  if (/\b401\b|\b403\b|unauthorized|forbidden|\btoken\b|ключ/i.test(text)) {
+    return "Cloudflare отклонил ключ доступа";
+  }
+  if (/\bempty\b|пустой ответ/i.test(text)) {
+    return "Cloudflare вернул пустой ответ";
+  }
+  if (/^[А-Яа-яЁё]/.test(text) && !/[{[]/.test(text)) return text.slice(0, 180);
+  return "Не удалось очистить фото";
+}
+
+export function storedCleanError(error: unknown): string {
+  return humanCleanError(sanitizeCleanError(error));
 }
 
 export function publicClean(config: CleanConfig): {

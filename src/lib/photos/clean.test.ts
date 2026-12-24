@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanConfigFrom, parseModelImage, sanitizeCleanError, tokenSource } from "./clean.ts";
+import { cleanConfigFrom, humanCleanError, parseModelImage, sanitizeCleanError, storedCleanError, tokenSource } from "./clean.ts";
 import { photoCleanEligible } from "./run.ts";
 
 test("cleaning stays off without a token and the daily cap defaults to 30", () => {
@@ -23,6 +23,18 @@ test("token source and last error stay free of the secret", () => {
   assert.match(message, /401/);
   assert.equal(message.includes("admin-secret-token"), false);
   assert.equal(sanitizeCleanError(new Error("timeout")), "timeout");
+});
+
+test("cloudflare failures become short Russian reasons", () => {
+  assert.equal(
+    humanCleanError("400 Your output has been flagged"),
+    "Фильтр безопасности Cloudflare отклонил фото (часто на постерах и крупных лицах)",
+  );
+  assert.equal(humanCleanError("timeout"), "Превышено время ожидания Cloudflare");
+  assert.equal(humanCleanError("429 Too Many Requests"), "Превышен дневной лимит или частота запросов Cloudflare");
+  assert.equal(humanCleanError("fetch"), "Сетевая ошибка при обращении к Cloudflare");
+  assert.equal(humanCleanError('{"errors":[{"message":"nope"}]}'), "Не удалось очистить фото");
+  assert.equal(storedCleanError(new Error("Your output has been flagged")).includes("{"), false);
 });
 
 test("photo cleaning waits until the rewrite is published", () => {
