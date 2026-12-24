@@ -164,6 +164,7 @@ test(
             "0009_admin_media.sql",
             "0010_admin_desk_fields.sql",
             "0011_classifieds_moderation.sql",
+            "0012_admin_ads.sql",
           ],
         );
       } finally {

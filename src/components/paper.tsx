@@ -3,6 +3,7 @@ import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-v
 import { eventMeta } from "@/lib/digest-view";
 import { GATE_SVG, MARK_PATH, iconPath, type PaperIcon } from "@/components/paper-mark";
 import { intervalLine, type BusRoute } from "@/lib/bus";
+import { publicSlotView } from "@/lib/ad-slots-view";
 
 const SECTIONS = ["home", "news", "zhkh", "transport", "afisha", "ads", "info"] as const;
 type Section = (typeof SECTIONS)[number];
@@ -113,19 +114,22 @@ function outbound(href: string | null, external: boolean) {
 }
 
 const AdminOn = createContext(false);
-type Creative = { id: string; imageUrl: string; link: string };
+type Creative = { id: string; imageUrl: string; link: string; headline?: string; mark?: string };
 const BoardAds = createContext<Partial<Record<"header" | "feed" | "side", Creative>>>({});
 
 function AdMark({ creative }: { creative: Creative | undefined }) {
-  if (!creative) return null;
+  const shown = publicSlotView(creative);
+  if (!shown) return null;
+  const mark = shown.mark?.trim() || "Реклама";
+  const headline = shown.headline?.trim() || "";
   const body = (
     <span className="promo">
-      <img src={creative.imageUrl} alt="" />
-      <small>Реклама</small>
+      <img src={shown.imageUrl} alt={headline} />
+      <small>{mark}</small>
     </span>
   );
-  return creative.link ? (
-    <a className="promo-link" href={creative.link} target="_blank" rel="noreferrer">
+  return shown.link ? (
+    <a className="promo-link" href={shown.link} target="_blank" rel="noreferrer">
       {body}
     </a>
   ) : (
