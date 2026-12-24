@@ -17,6 +17,14 @@ export type AdminPost = {
   image: string | null;
   at: string | null;
   manual: boolean;
+  eventDate: string;
+  eventTime: string;
+  venue: string;
+  address: string;
+  price: string;
+  organizerUrl: string;
+  zhkhKind: string;
+  places: string;
 };
 
 export type AdminPostListItem = {
@@ -81,6 +89,20 @@ type Row = {
   override_body: string | null;
   override_category: string | null;
   override_image: string | null;
+  event_date: string | null;
+  event_time: string | null;
+  venue: string | null;
+  address: string | null;
+  price: string | null;
+  outages: unknown;
+  override_event_date: string | null;
+  override_event_time: string | null;
+  override_venue: string | null;
+  override_address: string | null;
+  override_price: string | null;
+  override_organizer: string | null;
+  override_zhkh_kind: string | null;
+  override_places: string | null;
 };
 
 function shown(row: Row): AdminPost {
@@ -100,6 +122,18 @@ function shown(row: Row): AdminPost {
     image: usableImage(image),
     at: row.published_at ? new Date(row.published_at).toISOString() : null,
     manual: row.source === "krasno",
+    eventDate: row.override_event_date || row.event_date || "",
+    eventTime: row.override_event_time || row.event_time || "",
+    venue: row.override_venue || row.venue || "",
+    address: row.override_address || row.address || "",
+    price: row.override_price || row.price || "",
+    organizerUrl:
+      row.override_organizer ||
+      (categoryOf(row.override_category || row.rubric) === "afisha" && /^https?:\/\//i.test(row.url) && !row.url.includes("krasno.local")
+        ? row.url
+        : ""),
+    zhkhKind: row.override_zhkh_kind || (row.rubric === "power" ? "power" : categoryOf(row.rubric) === "zhkh" ? "water" : ""),
+    places: row.override_places || row.address || "",
   };
 }
 
@@ -107,7 +141,11 @@ const SELECT = `
   SELECT a.id, a.title, a.lead, a.body, a.rewritten_title, a.rewritten_lead, a.rewritten_body,
          a.rubric, a.source, a.source_title, a.url, a.image_url, a.published_at,
          o.headline AS override_headline, o.lead AS override_lead, o.body AS override_body,
-         o.category AS override_category, o.image_url AS override_image
+         o.category AS override_category, o.image_url AS override_image,
+         to_char(a.event_date, 'YYYY-MM-DD') AS event_date, a.event_time, a.venue, a.address, a.price, a.outages,
+         o.event_date AS override_event_date, o.event_time AS override_event_time, o.venue AS override_venue,
+         o.address AS override_address, o.price AS override_price, o.organizer_url AS override_organizer,
+         o.zhkh_kind AS override_zhkh_kind, o.places AS override_places
   FROM archive_items a
   LEFT JOIN admin_overrides o ON o.id = a.id
 `;
@@ -180,10 +218,30 @@ export async function publishAdminPost(input: {
   category: string;
   imageUrl?: string;
   at?: string;
+  eventDate?: string;
+  eventTime?: string;
+  venue?: string;
+  address?: string;
+  price?: string;
+  organizerUrl?: string;
+  zhkhKind?: string;
+  places?: string;
 }): Promise<string> {
   const headline = input.headline.trim();
   const body = input.body.trim();
   if (!headline || !body) throw new Error("text");
+  if (input.category === "afisha" && !/^\d{4}-\d{2}-\d{2}$/.test(input.eventDate ?? "")) throw new Error("date");
+  if (input.organizerUrl?.trim() && !/^https?:\/\//i.test(input.organizerUrl.trim())) throw new Error("link");
+  const desk = {
+    eventDate: input.eventDate,
+    eventTime: input.eventTime,
+    venue: input.venue,
+    address: input.address,
+    price: input.price,
+    organizerUrl: input.organizerUrl,
+    zhkhKind: input.zhkhKind,
+    places: input.places,
+  };
   if (input.id) {
     const current = await readAdminPost(input.id);
     if (!current) throw new Error("missing");
@@ -197,6 +255,7 @@ export async function publishAdminPost(input: {
         category: input.category,
         imageUrl: image ?? "",
         at: input.at ?? current.at ?? undefined,
+        ...desk,
       });
     }
     await saveOverride({
@@ -206,6 +265,14 @@ export async function publishAdminPost(input: {
       body,
       category: input.category,
       image_url: image ?? "",
+      event_date: desk.eventDate,
+      event_time: desk.eventTime,
+      venue: desk.venue,
+      address: desk.address,
+      price: desk.price,
+      organizer_url: desk.organizerUrl,
+      zhkh_kind: desk.zhkhKind,
+      places: desk.places,
     });
     return current.id;
   }
@@ -217,6 +284,7 @@ export async function publishAdminPost(input: {
     category: input.category,
     imageUrl: image ?? "",
     at: input.at,
+    ...desk,
   });
 }
 

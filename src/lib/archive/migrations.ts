@@ -148,6 +148,16 @@ export const ARCHIVE_SQL_0009 = `CREATE TABLE IF NOT EXISTS admin_media (
 ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS image_url TEXT;
 `;
 
+export const ARCHIVE_SQL_0010 = `ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS event_date TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS event_time TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS venue TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS address TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS price TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS organizer_url TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS zhkh_kind TEXT;
+ALTER TABLE admin_overrides ADD COLUMN IF NOT EXISTS places TEXT;
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -158,6 +168,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0007_photo_clean.sql", sql: ARCHIVE_SQL_0007 },
   { name: "0008_bus_routes.sql", sql: ARCHIVE_SQL_0008 },
   { name: "0009_admin_media.sql", sql: ARCHIVE_SQL_0009 },
+  { name: "0010_admin_desk_fields.sql", sql: ARCHIVE_SQL_0010 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

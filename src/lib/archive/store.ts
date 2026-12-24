@@ -109,7 +109,10 @@ INSERT INTO archive_items (
 ON CONFLICT (id) DO UPDATE SET
   source = EXCLUDED.source,
   source_title = EXCLUDED.source_title,
-  url = EXCLUDED.url,
+  url = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.url
+    ELSE EXCLUDED.url
+  END,
   title = CASE
     WHEN archive_items.source = 'krasno' OR archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.title
     ELSE EXCLUDED.title
@@ -136,11 +139,26 @@ ON CONFLICT (id) DO UPDATE SET
   END,
   rubric = archive_items.rubric,
   published_at = COALESCE(EXCLUDED.published_at, archive_items.published_at),
-  event_date = COALESCE(archive_items.event_date, EXCLUDED.event_date),
-  event_time = COALESCE(EXCLUDED.event_time, archive_items.event_time),
-  venue = COALESCE(EXCLUDED.venue, archive_items.venue),
-  price = COALESCE(EXCLUDED.price, archive_items.price),
-  address = COALESCE(EXCLUDED.address, archive_items.address),
+  event_date = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.event_date
+    ELSE COALESCE(archive_items.event_date, EXCLUDED.event_date)
+  END,
+  event_time = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.event_time
+    ELSE COALESCE(EXCLUDED.event_time, archive_items.event_time)
+  END,
+  venue = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.venue
+    ELSE COALESCE(EXCLUDED.venue, archive_items.venue)
+  END,
+  price = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.price
+    ELSE COALESCE(EXCLUDED.price, archive_items.price)
+  END,
+  address = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.address
+    ELSE COALESCE(EXCLUDED.address, archive_items.address)
+  END,
   image_url = CASE
     WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.image_url
     ELSE COALESCE(EXCLUDED.image_url, archive_items.image_url)
@@ -150,7 +168,11 @@ ON CONFLICT (id) DO UPDATE SET
   dedup_score = EXCLUDED.dedup_score,
   dedup_borderline = EXCLUDED.dedup_borderline,
   also_reported = EXCLUDED.also_reported,
-  outages = CASE WHEN EXCLUDED.outages = '[]'::jsonb THEN archive_items.outages ELSE EXCLUDED.outages END,
+  outages = CASE
+    WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.outages
+    WHEN EXCLUDED.outages = '[]'::jsonb THEN archive_items.outages
+    ELSE EXCLUDED.outages
+  END,
   afisha = CASE WHEN EXCLUDED.afisha = '[]'::jsonb THEN archive_items.afisha ELSE EXCLUDED.afisha END,
   members = CASE WHEN EXCLUDED.members = '[]'::jsonb THEN archive_items.members ELSE EXCLUDED.members END,
   fingerprint = EXCLUDED.fingerprint,

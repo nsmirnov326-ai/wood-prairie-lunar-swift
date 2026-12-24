@@ -149,6 +149,30 @@
   background: #fff;
 }
 
+.admin-switch {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 16px;
+  padding: 4px;
+  background: #f6f7f9;
+  border-radius: 10px;
+}
+.admin-switch button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-switch button.on { background: #1e3a52; color: #fff; }
+.admin-desk-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
 .admin-field textarea { min-height: 84px; resize: vertical; }
 .admin-field textarea.body { min-height: 220px; }
 .admin-title-input { font-size: 18px; font-weight: 600; }
