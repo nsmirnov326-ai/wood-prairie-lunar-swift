@@ -163,6 +163,7 @@ test(
             "0008_bus_routes.sql",
             "0009_admin_media.sql",
             "0010_admin_desk_fields.sql",
+            "0011_classifieds_moderation.sql",
           ],
         );
       } finally {

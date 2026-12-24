@@ -22,6 +22,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminClassifiedsRouteImport } from './routes/admin.classifieds'
 import { Route as AdminNewRouteImport } from './routes/admin.new'
 import { Route as AdminPostsRouteImport } from './routes/admin.posts'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
@@ -31,6 +32,7 @@ import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as TransportIdRouteImport } from './routes/transport.$id'
 import { Route as AdminEditIdRouteImport } from './routes/admin.edit.$id'
+import { Route as ApiAdminClassifiedsRouteImport } from './routes/api/admin/classifieds'
 import { Route as ApiAdminDeleteRouteImport } from './routes/api/admin/delete'
 import { Route as ApiAdminDeskRouteImport } from './routes/api/admin/desk'
 import { Route as ApiAdminEditRouteImport } from './routes/api/admin/edit'
@@ -109,6 +111,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminClassifiedsRoute = AdminClassifiedsRouteImport.update({
+  id: '/classifieds',
+  path: '/classifieds',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminNewRoute = AdminNewRouteImport.update({
   id: '/new',
   path: '/new',
@@ -153,6 +160,11 @@ const AdminEditIdRoute = AdminEditIdRouteImport.update({
   id: '/edit/$id',
   path: '/edit/$id',
   getParentRoute: () => AdminRoute,
+} as any)
+const ApiAdminClassifiedsRoute = ApiAdminClassifiedsRouteImport.update({
+  id: '/api/admin/classifieds',
+  path: '/api/admin/classifieds',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAdminDeleteRoute = ApiAdminDeleteRouteImport.update({
   id: '/api/admin/delete',
@@ -228,6 +240,7 @@ export interface FileRoutesByFullPath {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/classifieds': typeof AdminClassifiedsRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -238,6 +251,7 @@ export interface FileRoutesByFullPath {
   '/transport/$id': typeof TransportIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/edit/$id': typeof AdminEditIdRoute
+  '/api/admin/classifieds': typeof ApiAdminClassifiedsRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -263,6 +277,7 @@ export interface FileRoutesByTo {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/classifieds': typeof AdminClassifiedsRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -273,6 +288,7 @@ export interface FileRoutesByTo {
   '/transport/$id': typeof TransportIdRoute
   '/admin': typeof AdminIndexRoute
   '/admin/edit/$id': typeof AdminEditIdRoute
+  '/api/admin/classifieds': typeof ApiAdminClassifiedsRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -300,6 +316,7 @@ export interface FileRoutesById {
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
+  '/admin/classifieds': typeof AdminClassifiedsRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
@@ -310,6 +327,7 @@ export interface FileRoutesById {
   '/transport/$id': typeof TransportIdRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/edit/$id': typeof AdminEditIdRoute
+  '/api/admin/classifieds': typeof ApiAdminClassifiedsRoute
   '/api/admin/delete': typeof ApiAdminDeleteRoute
   '/api/admin/desk': typeof ApiAdminDeskRoute
   '/api/admin/edit': typeof ApiAdminEditRoute
@@ -338,6 +356,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/classifieds'
     | '/admin/new'
     | '/admin/posts'
     | '/admin/settings'
@@ -348,6 +367,7 @@ export interface FileRouteTypes {
     | '/transport/$id'
     | '/admin/'
     | '/admin/edit/$id'
+    | '/api/admin/classifieds'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -373,6 +393,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/classifieds'
     | '/admin/new'
     | '/admin/posts'
     | '/admin/settings'
@@ -383,6 +404,7 @@ export interface FileRouteTypes {
     | '/transport/$id'
     | '/admin'
     | '/admin/edit/$id'
+    | '/api/admin/classifieds'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -409,6 +431,7 @@ export interface FileRouteTypes {
     | '/terms'
     | '/transport'
     | '/zhkh'
+    | '/admin/classifieds'
     | '/admin/new'
     | '/admin/posts'
     | '/admin/settings'
@@ -419,6 +442,7 @@ export interface FileRouteTypes {
     | '/transport/$id'
     | '/admin/'
     | '/admin/edit/$id'
+    | '/api/admin/classifieds'
     | '/api/admin/delete'
     | '/api/admin/desk'
     | '/api/admin/edit'
@@ -450,6 +474,7 @@ export interface RootRouteChildren {
   ApiDigestRoute: typeof ApiDigestRoute
   ArchiveIdRoute: typeof ArchiveIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
+  ApiAdminClassifiedsRoute: typeof ApiAdminClassifiedsRoute
   ApiAdminDeleteRoute: typeof ApiAdminDeleteRoute
   ApiAdminDeskRoute: typeof ApiAdminDeskRoute
   ApiAdminEditRoute: typeof ApiAdminEditRoute
@@ -557,6 +582,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/classifieds': {
+      id: '/admin/classifieds'
+      path: '/classifieds'
+      fullPath: '/admin/classifieds'
+      preLoaderRoute: typeof AdminClassifiedsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/new': {
       id: '/admin/new'
       path: '/new'
@@ -619,6 +651,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/edit/$id'
       preLoaderRoute: typeof AdminEditIdRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/api/admin/classifieds': {
+      id: '/api/admin/classifieds'
+      path: '/api/admin/classifieds'
+      fullPath: '/api/admin/classifieds'
+      preLoaderRoute: typeof ApiAdminClassifiedsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/admin/delete': {
       id: '/api/admin/delete'
@@ -708,6 +747,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminClassifiedsRoute: typeof AdminClassifiedsRoute
   AdminNewRoute: typeof AdminNewRoute
   AdminPostsRoute: typeof AdminPostsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
@@ -716,6 +756,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminClassifiedsRoute: AdminClassifiedsRoute,
   AdminNewRoute: AdminNewRoute,
   AdminPostsRoute: AdminPostsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
@@ -754,6 +795,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDigestRoute: ApiDigestRoute,
   ArchiveIdRoute: ArchiveIdRoute,
   NewsSlugRoute: NewsSlugRoute,
+  ApiAdminClassifiedsRoute: ApiAdminClassifiedsRoute,
   ApiAdminDeleteRoute: ApiAdminDeleteRoute,
   ApiAdminDeskRoute: ApiAdminDeskRoute,
   ApiAdminEditRoute: ApiAdminEditRoute,
