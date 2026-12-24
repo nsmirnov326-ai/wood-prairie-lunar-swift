@@ -114,6 +114,8 @@ export async function handleDesk(request: Request): Promise<Response> {
         slot: slot as AdPlace,
         imageUrl: typeof body.image === "string" ? body.image : "",
         link: typeof body.link === "string" ? body.link : "",
+        headline: typeof body.headline === "string" ? body.headline : "",
+        mark: typeof body.mark === "string" ? body.mark : "",
         active: body.active !== false,
         startsOn: typeof body.startsOn === "string" && body.startsOn ? body.startsOn : null,
         endsOn: typeof body.endsOn === "string" && body.endsOn ? body.endsOn : null,

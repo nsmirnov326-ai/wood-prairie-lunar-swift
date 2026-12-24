@@ -168,6 +168,25 @@ CREATE INDEX IF NOT EXISTS classifieds_created_at
   ON classifieds (created_at DESC);
 `;
 
+export const ARCHIVE_SQL_0012 = `CREATE TABLE IF NOT EXISTS ad_slots (
+  id TEXT PRIMARY KEY,
+  slot TEXT NOT NULL,
+  image_url TEXT NOT NULL,
+  link TEXT NOT NULL DEFAULT '',
+  starts_on DATE,
+  ends_on DATE,
+  active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS headline TEXT NOT NULL DEFAULT '';
+ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS mark TEXT NOT NULL DEFAULT '';
+ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT now();
+ALTER TABLE ad_slots ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+
+CREATE INDEX IF NOT EXISTS ad_slots_slot_updated
+  ON ad_slots (slot, updated_at DESC);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -180,6 +199,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0009_admin_media.sql", sql: ARCHIVE_SQL_0009 },
   { name: "0010_admin_desk_fields.sql", sql: ARCHIVE_SQL_0010 },
   { name: "0011_classifieds_moderation.sql", sql: ARCHIVE_SQL_0011 },
+  { name: "0012_admin_ads.sql", sql: ARCHIVE_SQL_0012 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

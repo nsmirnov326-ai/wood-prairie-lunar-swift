@@ -13,20 +13,19 @@ import {
   type ContactKind,
   type PublicClassified,
 } from "./classifieds.ts";
+import {
+  adsDb,
+  listLiveAds,
+  saveAdRecord,
+  type AdCreative,
+  type AdPlace,
+  type AdRecord,
+} from "./ad-slots.ts";
 
 export type { ContactKind, PublicClassified };
-export type AdPlace = "header" | "feed" | "side";
+export type { AdCreative, AdPlace };
 
-export type AdCreative = {
-  id: string;
-  slot: AdPlace;
-  imageUrl: string;
-  link: string;
-};
-
-type AdRow = AdCreative & { active: boolean; startsOn: string | null; endsOn: string | null };
-
-const memory = { ads: [] as AdRow[], routes: [] as BusRoute[] };
+const memory = { routes: [] as BusRoute[] };
 const hits = new Map<string, number[]>();
 
 function poolOf(url: string): pg.Pool {
@@ -80,61 +79,12 @@ export async function deleteClassified(id: string): Promise<void> {
   await removeClassified(await classifiedsDb(), id);
 }
 
-function liveAd(row: AdRow, today: string): boolean {
-  if (!row.active) return false;
-  if (row.startsOn && today < row.startsOn) return false;
-  if (row.endsOn && today > row.endsOn) return false;
-  return Boolean(usableImage(row.imageUrl));
-}
-
 export async function liveAds(now = Date.now()): Promise<Partial<Record<AdPlace, AdCreative>>> {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow" }).format(new Date(now));
-  const pool = await db();
-  const rows = pool
-    ? (
-        await pool.query<{
-          id: string;
-          slot: AdPlace;
-          image_url: string;
-          link: string;
-          starts_on: string | null;
-          ends_on: string | null;
-          active: boolean;
-        }>(`SELECT id, slot, image_url, link, starts_on::text, ends_on::text, active FROM ad_slots`)
-      ).rows.map((row) => ({
-        id: row.id,
-        slot: row.slot,
-        imageUrl: row.image_url,
-        link: row.link,
-        active: row.active,
-        startsOn: row.starts_on,
-        endsOn: row.ends_on,
-      }))
-    : memory.ads;
-  const out: Partial<Record<AdPlace, AdCreative>> = {};
-  for (const row of rows) {
-    if (!liveAd(row, today) || out[row.slot]) continue;
-    out[row.slot] = { id: row.id, slot: row.slot, imageUrl: row.imageUrl, link: row.link };
-  }
-  return out;
+  return listLiveAds(await adsDb(), now);
 }
 
-export async function saveAd(input: AdRow): Promise<void> {
-  const image = usableImage(input.imageUrl);
-  if (!image) throw new Error("image");
-  const next = { ...input, imageUrl: image };
-  memory.ads = memory.ads.filter((row) => row.id !== next.id);
-  memory.ads.push(next);
-  const pool = await db();
-  if (!pool) return;
-  await pool.query(
-    `INSERT INTO ad_slots (id, slot, image_url, link, starts_on, ends_on, active)
-     VALUES ($1,$2,$3,$4,$5,$6,$7)
-     ON CONFLICT (id) DO UPDATE SET
-       slot = EXCLUDED.slot, image_url = EXCLUDED.image_url, link = EXCLUDED.link,
-       starts_on = EXCLUDED.starts_on, ends_on = EXCLUDED.ends_on, active = EXCLUDED.active`,
-    [next.id, next.slot, next.imageUrl, next.link, next.startsOn, next.endsOn, next.active],
-  );
+export async function saveAd(input: AdRecord): Promise<void> {
+  await saveAdRecord(await adsDb(), input);
 }
 
 export async function setPhoto(id: string, image: string): Promise<void> {
