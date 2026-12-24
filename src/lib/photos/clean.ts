@@ -3,7 +3,7 @@ import { maskKey } from "../llm/settings.ts";
 import { cropSquare, padToSquare } from "./square.ts";
 
 export const CLEAN_PROMPT =
-  "Using image 0, remove all overlaid text, captions, logos and watermarks. Keep the photo otherwise unchanged, same composition, do not add objects.";
+  "Using image 0, clean the image by removing only extraneous overlays added on top of the original content: semi-transparent or corner watermarks, channel or media logos, @handles and website stamps, colored headline bars and banners, added frames or borders, stickers, emoji, and UI/social icons (share, like, arrows, play buttons, screenshot controls). Do NOT remove anything that is part of the original scene or artwork itself: keep all people, faces, objects, street signs, building signs, posters, movie or event titles, and native graphic design intact. Seamlessly reconstruct only the pixels underneath the removed overlays to match the surrounding texture, lighting, and perspective. Keep the original composition and colors unchanged, and do not invent or add new objects.";
 
 export const DEFAULT_CF_ACCOUNT = "ae30efe1cbde5fa4009b0c602e0c14e9";
 
