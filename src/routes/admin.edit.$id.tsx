@@ -24,6 +24,14 @@ function EditPostPage() {
             image: string | null;
             sourceTitle: string;
             manual: boolean;
+            eventDate: string;
+            eventTime: string;
+            venue: string;
+            address: string;
+            price: string;
+            organizerUrl: string;
+            zhkhKind: string;
+            places: string;
           };
         }>;
       })
@@ -37,6 +45,14 @@ function EditPostPage() {
           image: data.item.image,
           sourceTitle: data.item.sourceTitle,
           manual: data.item.manual,
+          eventDate: data.item.eventDate,
+          eventTime: data.item.eventTime,
+          venue: data.item.venue,
+          address: data.item.address,
+          price: data.item.price,
+          organizerUrl: data.item.organizerUrl,
+          zhkhKind: data.item.zhkhKind,
+          places: data.item.places,
         }),
       )
       .catch(() => setNote("Публикация не найдена."));

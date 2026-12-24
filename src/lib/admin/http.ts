@@ -122,6 +122,14 @@ export async function handleAdminPost(request: Request): Promise<Response> {
     category: string;
     imageUrl?: string;
     at?: string;
+    eventDate?: string;
+    eventTime?: string;
+    venue?: string;
+    address?: string;
+    price?: string;
+    organizerUrl?: string;
+    zhkhKind?: string;
+    places?: string;
   };
   try {
     input = (await request.json()) as typeof input;
@@ -136,7 +144,7 @@ export async function handleAdminPost(request: Request): Promise<Response> {
     return Response.json({ ok: true, id }, { headers: { "cache-control": "no-store" } });
   } catch (error) {
     const message = error instanceof Error ? error.message : "store";
-    if (message === "text" || message === "image" || message === "missing") {
+    if (message === "text" || message === "image" || message === "missing" || message === "date" || message === "link") {
       return Response.json({ error: message }, { status: 400 });
     }
     return Response.json({ error: "store" }, { status: 503 });
@@ -153,6 +161,14 @@ export async function handleAdminEdit(request: Request): Promise<Response> {
     body?: string;
     category?: string;
     imageUrl?: string;
+    eventDate?: string;
+    eventTime?: string;
+    venue?: string;
+    address?: string;
+    price?: string;
+    organizerUrl?: string;
+    zhkhKind?: string;
+    places?: string;
   };
   try {
     payload = (await request.json()) as typeof payload;
@@ -171,10 +187,18 @@ export async function handleAdminEdit(request: Request): Promise<Response> {
       body,
       category: typeof payload.category === "string" ? payload.category : "news",
       imageUrl: typeof payload.imageUrl === "string" ? payload.imageUrl : undefined,
+      eventDate: typeof payload.eventDate === "string" ? payload.eventDate : "",
+      eventTime: typeof payload.eventTime === "string" ? payload.eventTime : "",
+      venue: typeof payload.venue === "string" ? payload.venue : "",
+      address: typeof payload.address === "string" ? payload.address : "",
+      price: typeof payload.price === "string" ? payload.price : "",
+      organizerUrl: typeof payload.organizerUrl === "string" ? payload.organizerUrl : "",
+      zhkhKind: typeof payload.zhkhKind === "string" ? payload.zhkhKind : "",
+      places: typeof payload.places === "string" ? payload.places : "",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "store";
-    if (message === "text" || message === "image" || message === "missing") {
+    if (message === "text" || message === "image" || message === "missing" || message === "date" || message === "link") {
       return Response.json({ error: message }, { status: 400 });
     }
     return Response.json({ error: "store" }, { status: 503 });

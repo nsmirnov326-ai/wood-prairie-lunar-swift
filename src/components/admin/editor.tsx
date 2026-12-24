@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { previewDocument } from "./preview";
+import { previewDocument } from "./preview.ts";
 
 export type EditorValue = {
   id?: string;
@@ -10,6 +10,14 @@ export type EditorValue = {
   image: string | null;
   sourceTitle: string;
   manual: boolean;
+  eventDate?: string;
+  eventTime?: string;
+  venue?: string;
+  address?: string;
+  price?: string;
+  organizerUrl?: string;
+  zhkhKind?: string;
+  places?: string;
 };
 
 export function AdminEditor({
@@ -22,7 +30,17 @@ export function AdminEditor({
   const [title, setTitle] = useState(initial.title);
   const [lead, setLead] = useState(initial.lead);
   const [body, setBody] = useState(initial.body);
-  const [category, setCategory] = useState(initial.category || "news");
+  const [category, setCategory] = useState(
+    initial.category === "afisha" || initial.category === "zhkh" ? initial.category : "news",
+  );
+  const [eventDate, setEventDate] = useState(initial.eventDate ?? "");
+  const [eventTime, setEventTime] = useState(initial.eventTime ?? "");
+  const [venue, setVenue] = useState(initial.venue ?? "");
+  const [address, setAddress] = useState(initial.address ?? "");
+  const [price, setPrice] = useState(initial.price ?? "");
+  const [organizerUrl, setOrganizerUrl] = useState(initial.organizerUrl ?? "");
+  const [zhkhKind, setZhkhKind] = useState(initial.zhkhKind || "water");
+  const [places, setPlaces] = useState(initial.places ?? "");
   const [image, setImage] = useState<string | null>(initial.image);
   const [file, setFile] = useState<File | null>(null);
   const [localUrl, setLocalUrl] = useState<string | null>(null);
@@ -47,8 +65,16 @@ export function AdminEditor({
         image: previewImage,
         sourceTitle: initial.sourceTitle,
         manual: initial.manual || mode === "new",
+        eventDate,
+        eventTime,
+        venue,
+        address,
+        price,
+        organizerUrl,
+        zhkhKind,
+        places,
       }),
-    [title, lead, body, category, previewImage, initial.sourceTitle, initial.manual, mode],
+    [title, lead, body, category, previewImage, initial.sourceTitle, initial.manual, mode, eventDate, eventTime, venue, address, price, organizerUrl, zhkhKind, places],
   );
 
   function takeFile(next: File | undefined) {
@@ -88,10 +114,28 @@ export function AdminEditor({
           body,
           category,
           imageUrl: imageUrl ?? "",
+          eventDate,
+          eventTime,
+          venue,
+          address,
+          price,
+          organizerUrl,
+          zhkhKind,
+          places,
         }),
       });
       const data = (await response.json()) as { id?: string; error?: string };
-      if (!response.ok) throw new Error(data.error === "store" ? "Нужна база архива." : "Не сохранилось.");
+      if (!response.ok) {
+        throw new Error(
+          data.error === "store"
+            ? "Нужна база архива."
+            : data.error === "date"
+              ? "Для афиши нужна дата события."
+              : data.error === "link"
+                ? "Ссылка на организатора должна начинаться с http."
+                : "Не сохранилось.",
+        );
+      }
       location.href = "/admin/posts";
     } catch (error) {
       setNote(error instanceof Error ? error.message : "Не сохранилось.");
@@ -141,15 +185,69 @@ export function AdminEditor({
               <span>Подпись / лид</span>
               <textarea value={lead} onChange={(e) => setLead(e.target.value)} rows={3} />
             </label>
-            <label className="admin-field">
-              <span>Рубрика</span>
-              <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="news">Новости</option>
-                <option value="zhkh">ЖКХ</option>
-                <option value="transport">Транспорт</option>
-                <option value="afisha">Афиша</option>
-              </select>
-            </label>
+            <div className="admin-switch" role="tablist" aria-label="Тип материала">
+              {[
+                ["news", "Новость"],
+                ["afisha", "Афиша"],
+                ["zhkh", "ЖКХ"],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === id}
+                  className={category === id ? "on" : ""}
+                  onClick={() => setCategory(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {category === "afisha" ? (
+              <div className="admin-desk-grid">
+                <label className="admin-field">
+                  <span>Дата события</span>
+                  <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
+                </label>
+                <label className="admin-field">
+                  <span>Время</span>
+                  <input type="time" value={eventTime} onChange={(e) => setEventTime(e.target.value)} />
+                </label>
+                <label className="admin-field">
+                  <span>Площадка</span>
+                  <input value={venue} onChange={(e) => setVenue(e.target.value)} />
+                </label>
+                <label className="admin-field">
+                  <span>Адрес</span>
+                  <input value={address} onChange={(e) => setAddress(e.target.value)} />
+                </label>
+                <label className="admin-field">
+                  <span>Цена</span>
+                  <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Бесплатно или 500 ₽" />
+                </label>
+                <label className="admin-field">
+                  <span>Ссылка на организатора</span>
+                  <input value={organizerUrl} onChange={(e) => setOrganizerUrl(e.target.value)} placeholder="https://" />
+                </label>
+              </div>
+            ) : null}
+            {category === "zhkh" ? (
+              <div className="admin-desk-grid">
+                <label className="admin-field">
+                  <span>Улицы и адреса</span>
+                  <input value={places} onChange={(e) => setPlaces(e.target.value)} />
+                </label>
+                <label className="admin-field">
+                  <span>Тип события</span>
+                  <select value={zhkhKind} onChange={(e) => setZhkhKind(e.target.value)}>
+                    <option value="water">Вода</option>
+                    <option value="heat">Тепло</option>
+                    <option value="power">Свет</option>
+                    <option value="clean">Уборка</option>
+                  </select>
+                </label>
+              </div>
+            ) : null}
             <div className="admin-field">
               <span>Фотография</span>
               {previewImage ? (
