@@ -187,6 +187,21 @@ CREATE INDEX IF NOT EXISTS ad_slots_slot_updated
   ON ad_slots (slot, updated_at DESC);
 `;
 
+export const ARCHIVE_SQL_0013 = `ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS image_clean_error TEXT;
+
+CREATE INDEX IF NOT EXISTS archive_items_photo_ledger
+  ON archive_items (published_at DESC NULLS LAST, id DESC)
+  WHERE image_url IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS archive_items_photo_state
+  ON archive_items (image_clean_state)
+  WHERE image_url IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS archive_items_photo_show
+  ON archive_items (image_show)
+  WHERE image_url IS NOT NULL;
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -200,6 +215,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0010_admin_desk_fields.sql", sql: ARCHIVE_SQL_0010 },
   { name: "0011_classifieds_moderation.sql", sql: ARCHIVE_SQL_0011 },
   { name: "0012_admin_ads.sql", sql: ARCHIVE_SQL_0012 },
+  { name: "0013_photo_ledger.sql", sql: ARCHIVE_SQL_0013 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

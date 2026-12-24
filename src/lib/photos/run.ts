@@ -2,7 +2,16 @@ import pg from "pg";
 import { sharedStore } from "../archive/store.ts";
 import { readEnv } from "../env.server.ts";
 import { kraftyouBotPost } from "../city-feed.ts";
-import { cleanConfigFrom, cleanOneImage, publicClean, sanitizeCleanError, tokenSource, type CleanConfig } from "./clean.ts";
+import {
+  CLEAN_TIMEOUT_MS,
+  cleanConfigFrom,
+  cleanOneImage,
+  publicClean,
+  sanitizeCleanError,
+  storedCleanError,
+  tokenSource,
+  type CleanConfig,
+} from "./clean.ts";
 
 const KEYS = [
   "cf_account",
@@ -121,7 +130,11 @@ export async function rerunImage(id: string): Promise<void> {
   const pool = await db();
   if (!pool) throw new Error("store");
   await pool.query(
-    `UPDATE archive_items SET image_clean_state = 'pending', image_clean_attempts = 0 WHERE id = $1 AND image_url IS NOT NULL`,
+    `UPDATE archive_items
+     SET image_clean_state = 'pending',
+         image_clean_attempts = 0,
+         image_clean_error = NULL
+     WHERE id = $1 AND image_url IS NOT NULL`,
     [id],
   );
 }
@@ -135,22 +148,107 @@ export function photoCleanEligible(row: {
   return Boolean(row.rewrittenBody?.trim()) && !row.hiddenReason && !row.deleted;
 }
 
+type CleanRow = {
+  id: string;
+  image_url: string;
+  image_clean_attempts: number;
+  source: string;
+  title: string;
+  body: string;
+};
+
+async function downloadPhoto(url: string, fetchImpl: typeof fetch): Promise<Buffer> {
+  if (url.startsWith("data:image/")) {
+    const comma = url.indexOf(",");
+    if (comma < 0) throw new Error("fetch");
+    return Buffer.from(url.slice(comma + 1), "base64");
+  }
+  const downloaded = await fetchImpl(url, { signal: AbortSignal.timeout(CLEAN_TIMEOUT_MS) });
+  if (!downloaded.ok) throw new Error("fetch");
+  return Buffer.from(await downloaded.arrayBuffer());
+}
+
+async function markCleanOk(pool: pg.Pool, id: string, data: string, now: number): Promise<void> {
+  await pool.query(
+    `UPDATE archive_items
+     SET image_original = COALESCE(image_original, image_url),
+         image_clean = $2,
+         image_clean_state = 'ok',
+         image_clean_attempts = image_clean_attempts + 1,
+         image_clean_error = NULL
+     WHERE id = $1`,
+    [id, data],
+  );
+  await put("cf_last_ok_at", new Date(now).toISOString(), pool);
+}
+
+async function markCleanFail(pool: pg.Pool, row: CleanRow, error: unknown, now: number): Promise<void> {
+  const attempts = row.image_clean_attempts + 1;
+  const reason = storedCleanError(error);
+  await put("cf_last_error", sanitizeCleanError(error), pool);
+  await put("cf_last_error_at", new Date(now).toISOString(), pool);
+  await pool.query(
+    `UPDATE archive_items
+     SET image_clean_attempts = $2,
+         image_clean_state = CASE WHEN $2 >= 3 THEN 'failed' ELSE 'pending' END,
+         image_clean_error = $3
+     WHERE id = $1`,
+    [row.id, attempts, reason],
+  );
+}
+
+async function failStuck(pool: pg.Pool): Promise<void> {
+  await pool.query(
+    `UPDATE archive_items
+     SET image_clean_state = 'failed',
+         image_clean_error = COALESCE(NULLIF(image_clean_error, ''), 'Не удалось очистить фото')
+     WHERE image_url IS NOT NULL
+       AND image_clean_attempts >= 3
+       AND COALESCE(image_clean_state, '') NOT IN ('ok', 'failed')`,
+  );
+}
+
+async function cleanRow(
+  pool: pg.Pool,
+  row: CleanRow,
+  config: CleanConfig,
+  fetchImpl: typeof fetch,
+  now: number,
+): Promise<"ok" | "fail" | "skip"> {
+  if (kraftyouBotPost(row.source, row.title, row.body)) return "skip";
+  if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) return "skip";
+  try {
+    const input = await downloadPhoto(row.image_url, fetchImpl);
+    const cleaned = await cleanOneImage(input, config, fetchImpl);
+    const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
+    await markCleanOk(pool, row.id, data, now);
+    return "ok";
+  } catch (error) {
+    try {
+      await markCleanFail(pool, row, error, now);
+    } catch {
+      await pool.query(
+        `UPDATE archive_items
+         SET image_clean_state = 'failed',
+             image_clean_error = $2
+         WHERE id = $1 AND COALESCE(image_clean_state, '') <> 'ok'`,
+        [row.id, storedCleanError(error)],
+      ).catch(() => undefined);
+    }
+    return "fail";
+  }
+}
+
 /** Только новые снимки со статусом pending. Старые строки со статусом NULL не берём. */
 export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch = fetch): Promise<void> {
   if (process.env["NODE_TEST_CONTEXT"] && process.env["PHOTO_CLEAN_TEST"] !== "1") return;
   const pool = await db();
   if (!pool) return;
+  await failStuck(pool);
   const config = await settings(now);
   if (!config.enabled || config.used >= config.cap) return;
   const room = Math.min(2, config.cap - config.used);
-  const rows = await pool.query<{
-    id: string;
-    image_url: string;
-    image_clean_attempts: number;
-    source: string;
-    title: string;
-    body: string;
-  }>(
+  const rows = await pool.query<CleanRow>(
     `SELECT id, image_url, image_clean_attempts, source, title, body
      FROM archive_items
      WHERE image_clean_state = 'pending' AND image_clean_attempts < 3 AND image_url IS NOT NULL
@@ -165,40 +263,62 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   let used = config.used;
   let errors = config.errors;
   for (const row of rows.rows) {
-    if (kraftyouBotPost(row.source, row.title, row.body)) continue;
-    if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) continue;
     if (used >= config.cap) break;
-    try {
-      const downloaded = await fetchImpl(row.image_url);
-      if (!downloaded.ok) throw new Error("fetch");
-      const cleaned = await cleanOneImage(Buffer.from(await downloaded.arrayBuffer()), config, fetchImpl);
-      const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
-      await pool.query(
-        `UPDATE archive_items
-         SET image_original = COALESCE(image_original, image_url),
-             image_clean = $2,
-             image_clean_state = 'ok',
-             image_clean_attempts = image_clean_attempts + 1
-         WHERE id = $1`,
-        [row.id, data],
-      );
-      used += 1;
-      await put("cf_last_ok_at", new Date(now).toISOString(), pool);
-    } catch (error) {
-      const attempts = row.image_clean_attempts + 1;
-      await put("cf_last_error", sanitizeCleanError(error), pool);
-      await put("cf_last_error_at", new Date(now).toISOString(), pool);
-      await pool.query(
-        `UPDATE archive_items
-         SET image_clean_attempts = $2,
-             image_clean_state = CASE WHEN $2 >= 3 THEN 'failed' ELSE 'pending' END
-         WHERE id = $1`,
-        [row.id, attempts],
-      );
-      errors += 1;
-    }
+    const result = await cleanRow(pool, row, config, fetchImpl, now);
+    if (result === "ok") used += 1;
+    if (result === "fail") errors += 1;
   }
   await put("cf_day", day, pool);
   await put("cf_used", String(used), pool);
   await put("cf_errors", String(errors), pool);
+}
+
+/** Одна строка после «Повторить». Ошибка пишется в базу, статус не зависает. */
+export async function cleanOnePhoto(id: string, now = Date.now(), fetchImpl: typeof fetch = fetch): Promise<void> {
+  const pool = await db();
+  if (!pool) return;
+  await failStuck(pool);
+  const config = await settings(now);
+  const rows = await pool.query<CleanRow>(
+    `SELECT id, image_url, image_clean_attempts, source, title, body
+     FROM archive_items
+     WHERE id = $1 AND image_url IS NOT NULL`,
+    [id],
+  );
+  const row = rows.rows[0];
+  if (!row) return;
+  if (!config.enabled || !config.token) {
+    await pool.query(
+      `UPDATE archive_items
+       SET image_clean_state = 'failed',
+           image_clean_error = $2
+       WHERE id = $1 AND image_clean_state = 'pending'`,
+      [id, storedCleanError(new Error("token"))],
+    );
+    return;
+  }
+  const result = await cleanRow(pool, row, config, fetchImpl, now);
+  if (result === "skip") {
+    await pool.query(
+      `UPDATE archive_items
+       SET image_clean_state = CASE WHEN image_clean_attempts >= 3 THEN 'failed' ELSE 'pending' END,
+           image_clean_error = COALESCE(image_clean_error, 'Не удалось очистить фото')
+       WHERE id = $1 AND image_clean_state = 'pending'`,
+      [id],
+    );
+  }
+}
+
+export function kickPhotoClean(id: string): void {
+  void cleanOnePhoto(id).catch(async () => {
+    const pool = await db().catch(() => null);
+    if (!pool) return;
+    await pool.query(
+      `UPDATE archive_items
+       SET image_clean_state = 'failed',
+           image_clean_error = COALESCE(NULLIF(image_clean_error, ''), 'Не удалось очистить фото')
+       WHERE id = $1 AND image_clean_state = 'pending'`,
+      [id],
+    ).catch(() => undefined);
+  });
 }

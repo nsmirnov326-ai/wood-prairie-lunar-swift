@@ -417,6 +417,90 @@
 }
 .admin-ad-empty { margin: 10px 0; color: #6b7280; }
 
+.admin-photos-lead { margin: -8px 0 16px; }
+.admin-photos { display: grid; gap: 12px; }
+.admin-photo-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+.admin-photo-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.admin-photo-card h2 { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+.admin-photo-card h2 a { color: inherit; text-decoration: none; }
+.admin-photo-card h2 a:hover { text-decoration: underline; }
+.admin-photo-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+.admin-photo-shot {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.admin-photo-shot span,
+.admin-photo-pair figcaption {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b7280;
+}
+.admin-photo-shot img,
+.admin-photo-pair img {
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #e5e7eb;
+}
+.admin-photo-shot em {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  border-radius: 8px;
+  background: #f3f4f6;
+  color: #6b7280;
+  font-style: normal;
+}
+.admin-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+}
+.admin-photo-toggle {
+  grid-template-columns: 1fr 1fr;
+  margin: 0;
+  min-width: 220px;
+}
+.admin-photo-compare {
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+}
+.admin-photo-compare h2 { margin: 0; font-size: 20px; }
+.admin-photo-pair.large { margin-top: 8px; }
+.admin-photo-pair.large figure { margin: 0; }
+.admin-photo-pair.large img {
+  height: auto;
+  max-height: min(72vh, 720px);
+  object-fit: contain;
+  background: #111827;
+}
+
 @media (max-width: 900px) {
   .admin-shell { grid-template-columns: 1fr; }
   .admin-nav { border-right: 0; border-bottom: 1px solid #e5e7eb; }
@@ -424,4 +508,5 @@
   .admin-main { padding: 20px 16px; }
   .admin-classified-meta { grid-template-columns: 1fr 1fr; }
   .admin-ad-top, .admin-ad-paper-grid { grid-template-columns: 1fr; }
+  .admin-photo-pair { grid-template-columns: 1fr; }
 }
