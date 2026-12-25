@@ -1,6 +1,6 @@
 {
   "generated": "2026-12-08",
-  "note": "Очередь на подключение. type: telegram (превью t.me/s) или html. adapter выбирает разбор. За один обход не больше двух страниц на источник. VK, чаты и adm-pushkino.ru не запрашиваем. scope: city — источник только про Красноармейск, пост проходит, пока это не чужой город; district — Пушкинский округ или его лента, голого «Красноармейск» достаточно; region — прежний строгий геокодер. Чужой Красноармейск (ДНР, Пушилин, Покровск, шоссе и улица в другом городе, прилагательное «красноармейский») не проходит ни на одном scope.",
+  "note": "Очередь на подключение. type: telegram (превью t.me/s), html или vk (официальный wall.get). adapter выбирает разбор. За один обход не больше двух страниц на источник. Новое сообщество VK добавляется одной записью: handle, type=vk, domain, url, title, scope. Страницы vk.com/vk.ru и adm-pushkino.ru по-прежнему не открываем, чаты тоже. scope: city — источник только про Красноармейск, пост проходит, пока это не чужой город; district — Пушкинский округ или его лента, голого «Красноармейск» достаточно; region — прежний строгий геокодер. Чужой Красноармейск (ДНР, Пушилин, Покровск, шоссе и улица в другом городе, прилагательное «красноармейский») не проходит ни на одном scope.",
   "pipeline": [
     {
       "handle": "kraftyou",
@@ -75,6 +75,50 @@
       "scope": "district",
       "pages": 1,
       "role": "раздел Пушкино, не вся область (адреса статей /pushkino/…). Голого «Красноармейск» достаточно"
+    },
+    {
+      "handle": "krasnoarmru",
+      "type": "vk",
+      "adapter": "vk",
+      "domain": "krasnoarmru",
+      "url": "https://vk.ru/krasnoarmru",
+      "title": "Красноармейск.ру (ВК)",
+      "scope": "city",
+      "pages": 1,
+      "role": "открытое сообщество Красноармейск.ру, стена через wall.get"
+    },
+    {
+      "handle": "gorodkrasnoarmeysk",
+      "type": "vk",
+      "adapter": "vk",
+      "domain": "gorodkrasnoarmeysk",
+      "url": "https://vk.ru/gorodkrasnoarmeysk",
+      "title": "Город Красноармейск (ВК)",
+      "scope": "city",
+      "pages": 1,
+      "role": "народный портал города, стена через wall.get"
+    },
+    {
+      "handle": "library_krasno",
+      "type": "vk",
+      "adapter": "vk",
+      "domain": "library_krasno",
+      "url": "https://vk.ru/library_krasno",
+      "title": "Библиотеки Красноармейска (ВК)",
+      "scope": "city",
+      "pages": 1,
+      "role": "афиша и новости библиотек, стена через wall.get"
+    },
+    {
+      "handle": "moykrasnoarmeysk",
+      "type": "vk",
+      "adapter": "vk",
+      "domain": "moykrasnoarmeysk",
+      "url": "https://vk.ru/moykrasnoarmeysk",
+      "title": "Красноармейск — мой родной и любимый! (ВК)",
+      "scope": "city",
+      "pages": 1,
+      "role": "городское сообщество жителей, стена через wall.get"
     }
   ],
   "reserve": [
@@ -88,7 +132,7 @@
     "krasnonews — мёртв с 2023",
     "mbyghKrasnosrmeisk — мёртв с 2023",
     "pushkino_tower / pushkinobezb — политика, мало по городу",
-    "все VK — антибот, зеркала в TG достаточно",
+    "VK без ключа VK_SERVICE_TOKEN не собираем; HTML vk.com/vk.ru по-прежнему не открываем",
     "чаты (kraftyouchat и др.) — нет t.me/s превью",
     "adm-pushkino.ru — не запрашиваем"
   ]

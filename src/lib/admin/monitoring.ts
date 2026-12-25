@@ -225,6 +225,7 @@ export function humanSourceError(raw: string | null | undefined): string {
   if (/timeout|timed out|aborted|время ожидания/i.test(text)) return "Источник не ответил вовремя";
   if (/пустой ответ|empty/i.test(text)) return "Источник вернул пустую страницу";
   if (/нет адреса/i.test(text)) return "У источника не указан адрес";
+  if (/ключ VK не задан/i.test(text)) return "Ключ VK не задан";
   if (/HTTP\s*40[13]|unauthorized|forbidden/i.test(text)) return "Источник закрыл доступ";
   if (/HTTP\s*\d+/i.test(text)) return "Источник ответил ошибкой";
   if (/network|econn|enotfound|socket|fetch|сеть|unreachable/i.test(text)) return "Нет связи с источником";

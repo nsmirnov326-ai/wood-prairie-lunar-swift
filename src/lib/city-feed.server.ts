@@ -15,7 +15,7 @@ import { enrichHtmlArticles } from "./sources/enrich.ts";
 import { persistCityDigest } from "./archive/store.ts";
 import { loadSources } from "./sources/load.server.ts";
 
-export type SourceType = "telegram" | "html";
+export type SourceType = "telegram" | "html" | "vk";
 
 export type DigestSource = {
   source: string;
@@ -25,6 +25,7 @@ export type DigestSource = {
   type: SourceType;
   adapter: string;
   url?: string;
+  domain?: string;
 };
 
 type PipelineEntry = {
@@ -35,6 +36,7 @@ type PipelineEntry = {
   type?: string;
   adapter?: string;
   url?: string;
+  domain?: string;
 };
 
 type PipelineFile = { pipeline: PipelineEntry[] };
@@ -50,9 +52,10 @@ export function pipelineSources(file: PipelineFile = pipelineFile): DigestSource
     title: entry.title,
     scope: asScope(entry.scope),
     pages: entry.pages,
-    type: entry.type === "html" ? "html" : "telegram",
-    adapter: entry.adapter ?? "telegram",
+    type: entry.type === "html" ? "html" : entry.type === "vk" ? "vk" : "telegram",
+    adapter: entry.adapter ?? (entry.type === "vk" ? "vk" : "telegram"),
     url: entry.url,
+    domain: entry.domain,
   }));
 }
 

@@ -1,14 +1,16 @@
 import { parseTelegram, type FeedBatch, type RawPost, type SourceScope } from "../city-feed.ts";
 import { parseRegionsPage, parseRiamoPage, type ParsedPost } from "./html.ts";
+import { loadVkWall } from "./vk.ts";
 
 export type LoadableSource = {
   source: string;
   title: string;
   scope: SourceScope;
   pages: number;
-  type: "telegram" | "html";
+  type: "telegram" | "html" | "vk";
   adapter: string;
   url?: string;
+  domain?: string;
 };
 
 /** Не больше двух страниц на источник: так просили для вежливого обхода. */
@@ -141,6 +143,7 @@ export async function loadSource(
 ): Promise<FeedBatch> {
   try {
     if (source.type === "html") return await pullHtml(source, fetchImpl);
+    if (source.type === "vk") return await loadVkWall(source, fetchImpl);
     return await pullTelegram(source, fetchImpl);
   } catch (error) {
     return {
