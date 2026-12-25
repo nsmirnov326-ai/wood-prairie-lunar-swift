@@ -104,6 +104,7 @@ test("human rewrite and source errors stay in plain Russian", () => {
   assert.equal(humanRewriteError("network"), "Нет связи с DeepSeek");
   assert.equal(humanSourceError("HTTP 503"), "Источник ответил ошибкой");
   assert.equal(humanSourceError("пустой ответ"), "Источник вернул пустую страницу");
+  assert.equal(humanSourceError("Ключ VK не задан"), "Ключ VK не задан");
   const now = Date.parse("2026-12-25T10:00:00+03:00");
   assert.equal(relativeAgo(now, now - 12 * 60_000), "12 минут назад");
   assert.equal(relativeAgo(now, now - 2 * 60 * 60_000), "2 часа назад");

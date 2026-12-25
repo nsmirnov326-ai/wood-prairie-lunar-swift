@@ -217,6 +217,10 @@ test("digest sources are the pipeline.json queue", async () => {
       "tvsmoru",
       "riamo",
       "regions",
+      "krasnoarmru",
+      "gorodkrasnoarmeysk",
+      "library_krasno",
+      "moykrasnoarmeysk",
     ],
   );
   assert.equal(sources.find((source) => source.source === "kraftyou")?.scope, "city");
@@ -238,6 +242,15 @@ test("digest sources are the pipeline.json queue", async () => {
   assert.equal(sources.find((source) => source.source === "regions")?.adapter, "regions");
   assert.equal(sources.find((source) => source.source === "regions")?.url, "https://regions.ru/pushkino");
   assert.equal(sources.find((source) => source.source === "regions")?.pages, 1);
+  assert.equal(sources.find((source) => source.source === "krasnoarmru")?.type, "vk");
+  assert.equal(sources.find((source) => source.source === "krasnoarmru")?.domain, "krasnoarmru");
+  assert.equal(sources.find((source) => source.source === "krasnoarmru")?.title, "Красноармейск.ру (ВК)");
+  assert.equal(sources.find((source) => source.source === "gorodkrasnoarmeysk")?.url, "https://vk.ru/gorodkrasnoarmeysk");
+  assert.equal(sources.find((source) => source.source === "library_krasno")?.title, "Библиотеки Красноармейска (ВК)");
+  assert.equal(
+    sources.find((source) => source.source === "moykrasnoarmeysk")?.title,
+    "Красноармейск — мой родной и любимый! (ВК)",
+  );
   assert.ok(!sources.some((source) => source.source === "krasnoarm_in"));
 });
 
