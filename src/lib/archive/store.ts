@@ -2,6 +2,7 @@ import pg from "pg";
 import { isCommercialAd } from "../ads.ts";
 import { digestPassed, kraftyouBotPost, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
+import { rewriteCutoffIso, type ArchiveRewriteState } from "../llm/freshness.ts";
 import { emptySnapshot, resultsStore, type LlmSnapshot, type StoredItem } from "../llm/results.ts";
 import {
   asKind,
@@ -228,7 +229,9 @@ export type ArchiveHandle = {
   importIfEmpty(digest: CityDigest | null, now?: number): Promise<number>;
   count(): Promise<number>;
   publicRows(limit?: number): Promise<StoredArchiveRow[]>;
-  rewriteQueue(limit?: number): Promise<import("../city-feed.ts").CityItem[]>;
+  rewriteQueue(limit?: number, now?: number): Promise<import("../city-feed.ts").CityItem[]>;
+  rewriteItem(id: string): Promise<import("../city-feed.ts").CityItem | null>;
+  rewriteStates(ids: readonly string[]): Promise<ArchiveRewriteState[]>;
   savePosterSplit(input: {
     parentId: string;
     id: string;
@@ -649,34 +652,29 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     );
   }
 
-  async function rewriteQueue(limit = 40): Promise<CityItem[]> {
-    await ensure();
-    const result = await pool.query<{
-      id: string;
-      source: string;
-      source_title: string;
-      url: string;
-      title: string;
-      lead: string;
-      body: string;
-      rubric: string;
-      published_at: Date | null;
-      image_url: string | null;
-    }>(
-      `SELECT id, source, source_title, url, title, lead, body, rubric, published_at, image_url
-       FROM archive_items
-       WHERE source <> 'krasno'
-         AND COALESCE(rewritten_body, '') = ''
-         AND COALESCE(hidden_reason, '') = ''
-         AND rewrite_attempts < 3
-         AND id NOT IN (SELECT id FROM admin_deleted)
-         AND id NOT IN (SELECT id FROM admin_overrides)
-       ORDER BY published_at DESC NULLS LAST, id DESC
-       LIMIT ${Math.max(1, Math.min(limit, 80))}`,
-    );
-    return result.rows.filter((row) => !kraftyouBotPost(row.source, row.title, row.body)).map((row) => ({
+  type RewriteRow = {
+    id: string;
+    source: string;
+    source_title: string;
+    url: string;
+    title: string;
+    lead: string;
+    body: string;
+    rubric: string;
+    published_at: Date | null;
+    first_seen: Date | null;
+    image_url: string | null;
+  };
+
+  function rewriteCityItem(row: RewriteRow): CityItem {
+    const at = row.published_at
+      ? new Date(row.published_at).toISOString()
+      : row.first_seen
+        ? new Date(row.first_seen).toISOString()
+        : new Date().toISOString();
+    return {
       id: row.id,
-      at: row.published_at ? new Date(row.published_at).toISOString() : new Date().toISOString(),
+      at,
       text: row.body,
       url: row.url,
       source: row.source,
@@ -689,7 +687,51 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
       fingerprint: row.id,
       alsoReported: [],
       dedup: { clusterId: row.id, stage: "none" as const, score: 1, borderline: false },
-    }));
+    };
+  }
+
+  async function rewriteQueue(limit = 40, now = Date.now()): Promise<CityItem[]> {
+    await ensure();
+    const cutoff = rewriteCutoffIso(now);
+    const result = await pool.query<RewriteRow>(
+      `${REWRITE_QUEUE_SELECT}
+       WHERE ${REWRITE_QUEUE_BASE}
+         AND (
+           first_seen >= $1::timestamptz
+           OR COALESCE(published_at, first_seen) >= $1::timestamptz
+         )
+       ORDER BY published_at DESC NULLS LAST, id DESC
+       LIMIT ${Math.max(1, Math.min(limit, 80))}`,
+      [cutoff],
+    );
+    return result.rows.filter((row) => !kraftyouBotPost(row.source, row.title, row.body)).map(rewriteCityItem);
+  }
+
+  async function rewriteItem(id: string): Promise<CityItem | null> {
+    await ensure();
+    const result = await pool.query<RewriteRow>(
+      `${REWRITE_QUEUE_SELECT}
+       WHERE id = $1
+         AND source <> 'krasno'
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND id NOT IN (SELECT id FROM admin_overrides)`,
+      [id],
+    );
+    const row = result.rows[0];
+    if (!row || kraftyouBotPost(row.source, row.title, row.body)) return null;
+    return rewriteCityItem(row);
+  }
+
+  async function rewriteStates(ids: readonly string[]): Promise<ArchiveRewriteState[]> {
+    if (!ids.length) return [];
+    await ensure();
+    const result = await pool.query<ArchiveRewriteState>(
+      `SELECT id, rewritten_title, rewritten_lead, rewritten_body, hidden_reason, rewrite_attempts
+       FROM archive_items
+       WHERE id = ANY($1::text[])`,
+      [ids],
+    );
+    return result.rows;
   }
 
   async function queueCounts(): Promise<{ pending: number; failed: number }> {
@@ -800,6 +842,8 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     count,
     publicRows,
     rewriteQueue,
+    rewriteItem,
+    rewriteStates,
     savePosterSplit,
     queueCounts,
     list,
@@ -918,13 +962,50 @@ export async function savePosterSplit(input: {
   }
 }
 
-export async function listRewriteQueue(limit = 40): Promise<CityItem[]> {
+export const REWRITE_QUEUE_SELECT = `SELECT id, source, source_title, url, title, lead, body, rubric, published_at, first_seen, image_url
+       FROM archive_items`;
+
+export const REWRITE_QUEUE_BASE = `source <> 'krasno'
+         AND COALESCE(rewritten_body, '') = ''
+         AND COALESCE(hidden_reason, '') = ''
+         AND rewrite_attempts < 3
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND id NOT IN (SELECT id FROM admin_overrides)`;
+
+export const REWRITE_QUEUE_FRESH = `(
+           first_seen >= $1::timestamptz
+           OR COALESCE(published_at, first_seen) >= $1::timestamptz
+         )`;
+
+export async function listRewriteQueue(limit = 40, now = Date.now()): Promise<CityItem[]> {
   const store = sharedStore();
   if (!store) return [];
   try {
-    return await store.rewriteQueue(limit);
+    return await store.rewriteQueue(limit, now);
   } catch (error) {
     console.error(`[archive] очередь: ${archiveError(error)}`);
+    return [];
+  }
+}
+
+export async function readRewriteItem(id: string): Promise<CityItem | null> {
+  const store = sharedStore();
+  if (!store) return null;
+  try {
+    return await store.rewriteItem(id);
+  } catch (error) {
+    console.error(`[archive] материал очереди: ${archiveError(error)}`);
+    return null;
+  }
+}
+
+export async function readRewriteStates(ids: readonly string[]): Promise<ArchiveRewriteState[]> {
+  const store = sharedStore();
+  if (!store) return [];
+  try {
+    return await store.rewriteStates(ids);
+  } catch (error) {
+    console.error(`[archive] статусы редактуры: ${archiveError(error)}`);
     return [];
   }
 }

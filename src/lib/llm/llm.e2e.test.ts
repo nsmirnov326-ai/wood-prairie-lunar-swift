@@ -24,7 +24,7 @@ const IDS = [
 function digestFile(at: number) {
   const items = IDS.map((id, index) => ({
     id,
-    at: new Date(Date.parse("2026-12-07T06:00:00.000Z") + index * 60_000).toISOString(),
+    at: new Date(at - (IDS.length - index) * 60_000).toISOString(),
     text: "Во дворе на Чкалова починили фонарь у арки.",
     url: `https://t.me/kraftyou/${id}`,
     source: "kraftyou",
@@ -187,7 +187,6 @@ test(
     env.DEEPSEEK_BASE_URL = `http://127.0.0.1:${mockPort}`;
     env.DEEPSEEK_MODEL = "stand-in-model";
     env.LLM_SCHEDULER = "on";
-    env.LLM_SEEN_BEFORE = "off";
     env.LLM_INTERVAL_MS = "60000";
     env.LLM_CACHE_DIR = cacheDir;
     env.CITY_DIGEST_CACHE = digestPath;

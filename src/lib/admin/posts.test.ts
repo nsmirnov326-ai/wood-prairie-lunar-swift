@@ -3,7 +3,9 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { ARCHIVE_MIGRATIONS } from "../archive/migrations.ts";
 import { bindAdminSql, type SqlClient } from "./sql.ts";
-import { listAdminPosts, publishAdminPost, readAdminPost, retryAdminRewrite } from "./posts.ts";
+import { handleAdminPosts } from "./http.ts";
+import { signAdminSession } from "./session.ts";
+import { listAdminPosts, publishAdminPost, readAdminPost, retryAdminRewrite, runNowAdminRewrite } from "./posts.ts";
 
 async function db() {
   const pg = new PGlite();
@@ -29,13 +31,14 @@ async function insert(
     hidden?: string | null;
     attempts?: number;
     imageState?: string | null;
+    at?: string;
   },
 ) {
   await sql.query(
     `INSERT INTO archive_items (
        id, source, source_title, url, title, lead, body, rubric, published_at,
        fingerprint, first_seen, last_seen, rewritten_body, hidden_reason, rewrite_attempts, image_clean_state
-     ) VALUES ($1, $2, $3, $4, $5, '', $6, 'news', now(), $1, now(), now(), $7, $8, $9, $10)`,
+     ) VALUES ($1, $2, $3, $4, $5, '', $6, 'news', COALESCE($11::timestamptz, now()), $1, COALESCE($11::timestamptz, now()), COALESCE($11::timestamptz, now()), $7, $8, $9, $10)`,
     [
       row.id,
       row.source ?? "kraftyou",
@@ -47,6 +50,7 @@ async function insert(
       row.hidden ?? null,
       row.attempts ?? 0,
       row.imageState ?? "none",
+      row.at ?? null,
     ],
   );
 }
@@ -168,6 +172,59 @@ test("manual publish clears hidden_reason so the post is public", async () => {
     assert.equal(live.rows[0]?.id, "fail/3");
   } finally {
     bindAdminSql(null);
+    await pg.close();
+  }
+});
+
+test("run_now clears a queued post older than a day and starts DeepSeek", async () => {
+  const { pg, sql } = await db();
+  const previous = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_PASSWORD = "desk-secret";
+  try {
+    await insert(sql, {
+      id: "queue/old",
+      title: "Старая очередь",
+      body: "Текст городской новости, которая застряла в очереди после редеплоя.",
+      at: "2026-12-20T10:00:00Z",
+    });
+    const queued = await listAdminPosts({ tab: "queued" });
+    assert.equal(queued.items[0]?.id, "queue/old");
+    await runNowAdminRewrite("queue/old");
+    const reset = await sql.query<{ hidden_reason: string | null; rewrite_attempts: number }>(
+      `SELECT hidden_reason, rewrite_attempts FROM archive_items WHERE id = 'queue/old'`,
+    );
+    assert.equal(reset.rows[0]?.hidden_reason, null);
+    assert.equal(Number(reset.rows[0]?.rewrite_attempts), 0);
+
+    await sql.query(`UPDATE archive_items SET rewrite_attempts = 2 WHERE id = 'queue/old'`);
+    const cookie = `ks_admin=${encodeURIComponent(signAdminSession("desk-secret"))}`;
+    const started = Date.now();
+    const response = await handleAdminPosts(
+      new Request("http://local/api/admin/posts", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ action: "run_now", id: "queue/old" }),
+      }),
+    );
+    assert.equal(response.status, 200);
+    assert.ok(Date.now() - started < 5000);
+    const after = await sql.query<{ hidden_reason: string | null; rewrite_attempts: number }>(
+      `SELECT hidden_reason, rewrite_attempts FROM archive_items WHERE id = 'queue/old'`,
+    );
+    assert.equal(after.rows[0]?.hidden_reason, null);
+    assert.equal(Number(after.rows[0]?.rewrite_attempts), 0);
+    const denied = await handleAdminPosts(
+      new Request("http://local/api/admin/posts", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ action: "run_now", id: "missing/1" }),
+      }),
+    );
+    assert.equal(denied.status, 400);
+  } finally {
+    bindAdminSql(null);
+    if (previous === undefined) delete process.env.ADMIN_PASSWORD;
+    else process.env.ADMIN_PASSWORD = previous;
     await pg.close();
   }
 });

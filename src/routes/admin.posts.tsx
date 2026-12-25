@@ -56,6 +56,7 @@ function PostsPage() {
   const tab = tabFromSearch(Route.useSearch().tab ?? null);
   const navigate = Route.useNavigate();
   const [note, setNote] = useState("");
+  const [noteError, setNoteError] = useState(false);
   const [busy, setBusy] = useState("");
 
   async function load(nextTab = tab) {
@@ -73,12 +74,16 @@ function PostsPage() {
   }
 
   useEffect(() => {
-    void load().catch(() => setNote("Список сейчас не открывается."));
+    void load().catch(() => {
+      setNoteError(true);
+      setNote("Список сейчас не открывается.");
+    });
   }, [q, category, source, tab]);
 
   async function retry(id: string) {
     setBusy(id);
     setNote("");
+    setNoteError(false);
     try {
       const response = await fetch("/api/admin/posts", {
         method: "POST",
@@ -88,7 +93,29 @@ function PostsPage() {
       if (!response.ok) throw new Error("retry");
       await load();
     } catch {
+      setNoteError(true);
       setNote("Повтор редактуры сейчас не запускается.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function runNow(id: string) {
+    setBusy(id);
+    setNote("");
+    setNoteError(false);
+    try {
+      const response = await fetch("/api/admin/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "run_now", id }),
+      });
+      if (!response.ok) throw new Error("run_now");
+      setNote("Запись отправлена в DeepSeek.");
+      await load();
+    } catch {
+      setNoteError(true);
+      setNote("Отправка в DeepSeek сейчас не запускается.");
     } finally {
       setBusy("");
     }
@@ -167,6 +194,27 @@ function PostsPage() {
                     {item.statusLabel}
                     {item.statusReason ? <span className="admin-post-reason"> · {item.statusReason}</span> : null}
                   </div>
+                  {item.status === "queued" ? (
+                    <div className="admin-post-actions">
+                      <button
+                        className="admin-btn-ghost"
+                        type="button"
+                        disabled={busy === item.id}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void runNow(item.id);
+                        }}
+                      >
+                        Отправить в DeepSeek
+                      </button>
+                      <a
+                        href={`/admin/edit/${encodeURIComponent(item.id)}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        Открыть
+                      </a>
+                    </div>
+                  ) : null}
                   {tab === "not_published" && item.status === "not_published" ? (
                     <div className="admin-post-actions">
                       <button
@@ -198,7 +246,7 @@ function PostsPage() {
         </table>
       </div>
       {!items.length ? <p className="admin-note">Пока нет публикаций по этому фильтру.</p> : null}
-      {note ? <p className="admin-error">{note}</p> : null}
+      {note ? <p className={noteError ? "admin-error" : "admin-note"}>{note}</p> : null}
     </>
   );
 }
