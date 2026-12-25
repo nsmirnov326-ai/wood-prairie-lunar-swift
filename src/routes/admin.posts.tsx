@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/admin/posts")({
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({
+    tab: typeof search.tab === "string" ? tabFromSearch(search.tab) : undefined,
+  }),
   component: PostsPage,
 });
 
@@ -38,6 +41,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "Все" },
 ];
 
+function tabFromSearch(value: string | null): Tab {
+  if (value === "not_published" || value === "queued" || value === "all") return value;
+  return "published";
+}
+
 function PostsPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [counts, setCounts] = useState<Counts>({ published: 0, not_published: 0, queued: 0, all: 0 });
@@ -45,7 +53,8 @@ function PostsPage() {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState("");
-  const [tab, setTab] = useState<Tab>("published");
+  const tab = tabFromSearch(Route.useSearch().tab ?? null);
+  const navigate = Route.useNavigate();
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -101,7 +110,9 @@ function PostsPage() {
             role="tab"
             aria-selected={tab === entry.id}
             className={tab === entry.id ? "on" : undefined}
-            onClick={() => setTab(entry.id)}
+            onClick={() => {
+              void navigate({ search: { tab: entry.id } });
+            }}
           >
             {entry.label} · {counts[entry.id]}
           </button>

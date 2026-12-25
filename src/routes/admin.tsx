@@ -22,7 +22,10 @@ function AdminLayout() {
         <div className="admin-shell">
           <nav className="admin-nav">
             <p className="admin-brand">Редакция</p>
-            <a href="/admin/posts" className={path === "/admin/posts" || path === "/admin" ? "on" : undefined}>
+            <a href="/admin" className={path === "/admin" ? "on" : undefined}>
+              Сводка
+            </a>
+            <a href="/admin/posts" className={path === "/admin/posts" ? "on" : undefined}>
               Публикации
             </a>
             <a href="/admin/new" className={path === "/admin/new" ? "on" : undefined}>

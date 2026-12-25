@@ -2,6 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 export const Route = createFileRoute("/admin/photos")({
+  validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({
+    tab: typeof search.tab === "string" ? tabFromSearch(search.tab) : undefined,
+  }),
   component: PhotosPage,
 });
 
@@ -47,10 +50,16 @@ function formatDate(value: string | null): string {
   return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
 }
 
+function tabFromSearch(value: string | null): Tab {
+  if (value === "pending" || value === "ok" || value === "failed" || value === "original") return value;
+  return "all";
+}
+
 function PhotosPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [counts, setCounts] = useState<Counts>({ all: 0, pending: 0, ok: 0, failed: 0, original: 0 });
-  const [tab, setTab] = useState<Tab>("all");
+  const tab = tabFromSearch(Route.useSearch().tab ?? null);
+  const navigate = Route.useNavigate();
   const [q, setQ] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
@@ -111,7 +120,9 @@ function PhotosPage() {
             role="tab"
             aria-selected={tab === item.id}
             className={tab === item.id ? "on" : undefined}
-            onClick={() => setTab(item.id)}
+            onClick={() => {
+              void navigate({ search: { tab: item.id } });
+            }}
           >
             {item.label} · {counts[item.id]}
           </button>
