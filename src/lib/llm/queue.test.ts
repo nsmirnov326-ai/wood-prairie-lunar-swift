@@ -19,7 +19,10 @@ import {
 } from "./freshness.ts";
 import { createMemoryLock } from "./lock.ts";
 import { createMemoryResults, emptySnapshot } from "./results.ts";
-import { needsRewrite, runLlmCycle, runLlmForPost } from "./run.ts";
+import { classifyPublication } from "../admin/status.ts";
+import { GUARD_VERSION } from "./guard.ts";
+import { closeIds, needsRewrite, runLlmCycle, runLlmForPost } from "./run.ts";
+import type { LlmSnapshot } from "./results.ts";
 
 const NOW = Date.parse("2026-12-25T12:00:00.000Z");
 const FRESH_AT = "2026-12-25T11:40:00.000Z";
@@ -271,4 +274,327 @@ test("manual run rewrites a queued post older than a day", async () => {
   );
   assert.equal(results.read(NOW).items["old/manual"]?.fallback, "ok");
   assert.equal(results.read(NOW).items["other/manual"], undefined);
+});
+
+const DISCO_TEXT = `🪩 «Зимнее диско» — новогодний концерт в ДК им. В. И. Ленина
+
+19 декабря в 17:00 приглашаем вас на новогодний отчётный концерт творческих коллективов Дома культуры!
+
+На одной сцене встретятся самые юные артисты и взрослые коллективы. Будут песни, танцы и, конечно, поздравление от Деда Мороза и Снегурочки. Приходите всей семьёй.`;
+
+const DISCO_BODY =
+  "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт новогодний отчётный концерт «Зимнее диско». На сцене выступят юные артисты и взрослые коллективы Дома культуры, зрителей поздравят Дед Мороз и Снегурочка.";
+
+function discoItem(id: string, at: string): CityItem {
+  return {
+    ...item(id, at),
+    text: DISCO_TEXT,
+    title: "«Зимнее диско» — новогодний концерт в ДК им. В. И. Ленина",
+    lead: DISCO_TEXT,
+  };
+}
+
+type ArchiveRow = {
+  rewritten_body: string | null;
+  hidden_reason: string | null;
+  rewrite_attempts: number;
+};
+
+function memoryArchive(rows: Record<string, ArchiveRow>) {
+  return {
+    rows,
+    sync: async (snapshot: LlmSnapshot) => {
+      for (const stored of Object.values(snapshot.items)) {
+        const row = rows[stored.id];
+        if (!row) continue;
+        if (stored.fallback === "ok" && (stored.verdict === "hide" || stored.body?.trim())) {
+          row.rewritten_body = stored.body?.trim() || row.rewritten_body;
+          row.hidden_reason = stored.verdict === "hide" ? stored.reason ?? "moderation" : null;
+          row.rewrite_attempts = 0;
+          continue;
+        }
+        if (stored.fallback === "invalid") {
+          row.rewrite_attempts = Math.max(row.rewrite_attempts, stored.attempts ?? 0);
+          if (row.rewrite_attempts >= 3 && !(row.rewritten_body ?? "").trim()) row.hidden_reason = "failed";
+        }
+      }
+    },
+    reset: async (id: string) => {
+      const row = rows[id];
+      if (!row) return;
+      row.rewrite_attempts = 0;
+      if (row.hidden_reason === "failed") row.hidden_reason = null;
+    },
+  };
+}
+
+function publicationOf(row: ArchiveRow) {
+  return classifyPublication({
+    source: "kraftyou",
+    title: "Зимнее диско",
+    body: DISCO_TEXT,
+    hiddenReason: row.hidden_reason,
+    rewrittenBody: row.rewritten_body,
+    rewriteAttempts: row.rewrite_attempts,
+    hasOverride: false,
+  });
+}
+
+test("closeIds accepts a culture paraphrase and still catches a copied body", () => {
+  const post = discoItem("disco/1", FRESH_AT);
+  const paraphrase = closeIds([post], {
+    items: [
+      {
+        id: post.id,
+        headline: "Новогодний концерт Зимнее диско пройдёт в ДК Ленина",
+        lead: "19 декабря в ДК Ленина пройдёт концерт.",
+        body: DISCO_BODY,
+        category: "афиша",
+        verdict: "publish",
+        reason: null,
+      },
+    ],
+    clusters: [],
+    rejectedIds: [],
+  });
+  assert.equal(paraphrase.size, 0);
+
+  const copied = closeIds([post], {
+    items: [
+      {
+        id: post.id,
+        headline: "Короткий заголовок про концерт коллективов",
+        lead: "Лид редакции.",
+        body: DISCO_TEXT,
+        category: "афиша",
+        verdict: "publish",
+        reason: null,
+      },
+    ],
+    clusters: [],
+    rejectedIds: [],
+  });
+  assert.equal(copied.has(post.id), true);
+});
+
+test("verbatim, invalid and truncated failures sync rewrite_attempts out of the queue", async () => {
+  const cases: { id: string; kind: "verbatim" | "invalid" | "truncated" }[] = [
+    { id: "fail/verbatim", kind: "verbatim" },
+    { id: "fail/invalid", kind: "invalid" },
+    { id: "fail/truncated", kind: "truncated" },
+  ];
+  for (const entry of cases) {
+    const post = discoItem(entry.id, FRESH_AT);
+    const archive = memoryArchive({
+      [entry.id]: { rewritten_body: null, hidden_reason: null, rewrite_attempts: 0 },
+    });
+    const results = createMemoryResults();
+    const fetchImpl: FetchLike = async (_url, init) => {
+      const body = JSON.parse(String(init?.body ?? "")) as { messages?: { content?: string }[] };
+      const payload = JSON.parse(body.messages?.[1]?.content ?? "{}") as { step?: string };
+      if (payload.step === "triage") return chat({ decision: "keep", section: "news", reason: null });
+      if (entry.kind === "truncated") {
+        return new Response(
+          JSON.stringify({ choices: [{ finish_reason: "length", message: { content: "{" } }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (entry.kind === "invalid") return chat("это не json");
+      return chat({
+        items: [
+          {
+            id: entry.id,
+            headline: "Короткий заголовок про концерт коллективов",
+            lead: "Лид редакции про вечер.",
+            body: DISCO_TEXT,
+            category: "news",
+            verdict: "publish",
+            reason: null,
+          },
+        ],
+        clusters: [],
+      });
+    };
+    for (let n = 0; n < 3; n++) {
+      await runLlmCycle({
+        now: NOW,
+        config: config(),
+        fetchImpl,
+        budget: createMemoryBudget({ day: "2026-12-25", used: 0, lastRunAt: null }),
+        results,
+        lock: createMemoryLock(),
+        digest: digest([post]),
+        usePeek: false,
+        peek: () => null,
+        load: async () => null,
+        log: () => {},
+        applyFreshness: true,
+        syncRewrites: archive.sync,
+        resetRewriteAttempts: archive.reset,
+      });
+    }
+    const row = archive.rows[entry.id]!;
+    assert.equal(row.rewrite_attempts, 3, entry.kind);
+    assert.equal(row.hidden_reason, "failed", entry.kind);
+    const view = publicationOf(row);
+    assert.equal(view.status, "not_published", entry.kind);
+    assert.equal(view.tone, "fail", entry.kind);
+    const queued = publicationOf({ rewritten_body: null, hidden_reason: null, rewrite_attempts: 0 });
+    assert.equal(queued.status, "queued");
+  }
+});
+
+test("manual onlyId retry resets exhausted attempts and calls DeepSeek again", async () => {
+  const post = discoItem("retry/exhausted", FRESH_AT);
+  const seen: string[] = [];
+  const archive = memoryArchive({
+    "retry/exhausted": { rewritten_body: null, hidden_reason: "failed", rewrite_attempts: 3 },
+  });
+  const results = createMemoryResults({
+    items: {
+      "retry/exhausted": {
+        id: "retry/exhausted",
+        savedAt: NOW,
+        headline: null,
+        lead: null,
+        body: null,
+        category: null,
+        verdict: "publish",
+        reason: null,
+        fallback: "invalid",
+        guardVersion: GUARD_VERSION,
+        sourceChars: post.text.length,
+        attempts: 3,
+        lastError: "invalid",
+        triage: "keep",
+      },
+    },
+    clusters: {},
+    lastError: "invalid",
+  });
+  const report = await runLlmForPost("retry/exhausted", {
+    now: NOW,
+    config: config(),
+    fetchImpl: rewriteFetch(seen),
+    budget: createMemoryBudget({ day: "2026-12-25", used: 0, lastRunAt: null }),
+    results,
+    lock: createMemoryLock(),
+    digest: digest([post]),
+    usePeek: false,
+    peek: () => null,
+    load: async () => null,
+    log: () => {},
+    syncRewrites: archive.sync,
+    resetRewriteAttempts: archive.reset,
+  });
+  assert.equal(report.sent, 1);
+  assert.deepEqual(
+    seen.filter((id) => !id.startsWith("triage:")),
+    ["retry/exhausted"],
+  );
+  assert.equal(results.read(NOW).items["retry/exhausted"]?.fallback, "ok");
+  assert.equal(archive.rows["retry/exhausted"]?.rewrite_attempts, 0);
+});
+
+test("already published posts stay off the rewrite queue", async () => {
+  const published = discoItem("live/1", FRESH_AT);
+  const waiting = discoItem("wait/1", FRESH_AT);
+  const seen: string[] = [];
+  const results = createMemoryResults({
+    items: {
+      "live/1": {
+        id: "live/1",
+        savedAt: NOW,
+        headline: "Новогодний концерт Зимнее диско пройдёт в ДК Ленина",
+        lead: "19 декабря в ДК Ленина пройдёт концерт.",
+        body: DISCO_BODY,
+        category: "афиша",
+        verdict: "publish",
+        reason: null,
+        fallback: "ok",
+        guardVersion: GUARD_VERSION,
+        sourceChars: published.text.length,
+        attempts: 0,
+        lastError: null,
+        triage: "keep",
+      },
+    },
+    clusters: {},
+  });
+  assert.equal(needsRewrite(published, results.read(NOW).items["live/1"]), false);
+  const report = await runLlmCycle({
+    now: NOW,
+    config: config(),
+    fetchImpl: rewriteFetch(seen),
+    budget: createMemoryBudget({ day: "2026-12-25", used: 0, lastRunAt: null }),
+    results,
+    lock: createMemoryLock(),
+    digest: digest([published, waiting]),
+    usePeek: false,
+    peek: () => null,
+    load: async () => null,
+    log: () => {},
+    applyFreshness: true,
+  });
+  assert.equal(report.sent, 1);
+  assert.deepEqual(
+    seen.filter((id) => !id.startsWith("triage:")),
+    ["wait/1"],
+  );
+  assert.equal(results.read(NOW).items["live/1"]?.body, DISCO_BODY);
+});
+
+test("postgres failure sync moves an exhausted post out of the queued tab", async () => {
+  const pg = await archive();
+  try {
+    await insert(pg, { id: "stuck/1", at: FRESH_AT, firstSeen: FRESH_AT });
+    const before = await pg.query<{ rewrite_attempts: number; hidden_reason: string | null; rewritten_body: string | null }>(
+      `SELECT rewrite_attempts, hidden_reason, rewritten_body FROM archive_items WHERE id = 'stuck/1'`,
+    );
+    assert.equal(
+      classifyPublication({
+        source: "kraftyou",
+        title: "Сырой фонарь",
+        body: "Во дворе на Чкалова починили фонарь у арки дома.",
+        hiddenReason: before.rows[0]?.hidden_reason ?? null,
+        rewrittenBody: before.rows[0]?.rewritten_body ?? null,
+        rewriteAttempts: Number(before.rows[0]?.rewrite_attempts ?? 0),
+        hasOverride: false,
+      }).status,
+      "queued",
+    );
+    await pg.query(
+      `UPDATE archive_items
+       SET rewrite_attempts = GREATEST(rewrite_attempts, $2),
+           hidden_reason = CASE
+             WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN 'failed'
+             ELSE hidden_reason
+           END
+       WHERE id = $1`,
+      ["stuck/1", 3],
+    );
+    const after = await pg.query<{ rewrite_attempts: number; hidden_reason: string | null; rewritten_body: string | null }>(
+      `SELECT rewrite_attempts, hidden_reason, rewritten_body FROM archive_items WHERE id = 'stuck/1'`,
+    );
+    const view = classifyPublication({
+      source: "kraftyou",
+      title: "Сырой фонарь",
+      body: "Во дворе на Чкалова починили фонарь у арки дома.",
+      hiddenReason: after.rows[0]?.hidden_reason ?? null,
+      rewrittenBody: after.rows[0]?.rewritten_body ?? null,
+      rewriteAttempts: Number(after.rows[0]?.rewrite_attempts ?? 0),
+      hasOverride: false,
+    });
+    assert.equal(Number(after.rows[0]?.rewrite_attempts), 3);
+    assert.equal(after.rows[0]?.hidden_reason, "failed");
+    assert.equal(view.status, "not_published");
+    const queued = await pg.query<{ id: string }>(
+      `${REWRITE_QUEUE_SELECT}
+       WHERE id = 'stuck/1'
+         AND ${REWRITE_QUEUE_BASE}`,
+    );
+    assert.equal(queued.rows.length, 0);
+  } finally {
+    await pg.close();
+  }
 });

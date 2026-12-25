@@ -33,11 +33,13 @@ import {
   type StoredItem,
 } from "./results.ts";
 import {
+  closeIds,
   requestsForFullCoverage,
   runLlmCycle,
   type CycleDeps,
   type CycleReport,
 } from "./run.ts";
+import { tooSimilar } from "./overlap.ts";
 import { parseModelContent } from "./schema.ts";
 import { moscowDay } from "./time.ts";
 
@@ -1627,4 +1629,47 @@ test("status counts the catalog, retryable failures, and the last error", async 
   assert.equal(status.failed, 1);
   assert.equal(status.lastError, reason);
   assert.equal(JSON.stringify(status).includes("test-key"), false);
+});
+
+test("closeIds lets a factual headline through and still rejects a copied body", () => {
+  const post = item({
+    id: "disco",
+    at: "2026-12-07T08:00:00.000Z",
+    title: "«Зимнее диско» — новогодний концерт в ДК им. В. И. Ленина",
+    text: DISCO,
+  });
+  const headline = "Новогодний концерт Зимнее диско пройдёт в ДК Ленина";
+  assert.equal(tooSimilar(DISCO, headline), false);
+  const open = closeIds([post], {
+    items: [
+      {
+        id: "disco",
+        headline,
+        lead: "19 декабря в ДК Ленина пройдёт концерт.",
+        body: "19 декабря в 17:00 в ДК им. В. И. Ленина пройдёт новогодний отчётный концерт «Зимнее диско». На сцене выступят юные артисты и взрослые коллективы, зрителей поздравят Дед Мороз и Снегурочка.",
+        category: "афиша",
+        verdict: "publish",
+        reason: null,
+      },
+    ],
+    clusters: [],
+    rejectedIds: [],
+  });
+  assert.equal(open.size, 0);
+  const copied = closeIds([post], {
+    items: [
+      {
+        id: "disco",
+        headline: "Редакция коротко о вечере в доме культуры",
+        lead: "Лид редакции.",
+        body: DISCO,
+        category: "афиша",
+        verdict: "publish",
+        reason: null,
+      },
+    ],
+    clusters: [],
+    rejectedIds: [],
+  });
+  assert.equal(copied.has("disco"), true);
 });
