@@ -24,6 +24,7 @@ import { Route as ZhkhRouteImport } from './routes/zhkh'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminAdsRouteImport } from './routes/admin.ads'
 import { Route as AdminClassifiedsRouteImport } from './routes/admin.classifieds'
+import { Route as AdminMonitoringRouteImport } from './routes/admin.monitoring'
 import { Route as AdminNewRouteImport } from './routes/admin.new'
 import { Route as AdminPhotosRouteImport } from './routes/admin.photos'
 import { Route as AdminPostsRouteImport } from './routes/admin.posts'
@@ -41,6 +42,7 @@ import { Route as ApiAdminDeskRouteImport } from './routes/api/admin/desk'
 import { Route as ApiAdminEditRouteImport } from './routes/api/admin/edit'
 import { Route as ApiAdminLoginRouteImport } from './routes/api/admin/login'
 import { Route as ApiAdminLogoutRouteImport } from './routes/api/admin/logout'
+import { Route as ApiAdminMonitoringRouteImport } from './routes/api/admin/monitoring'
 import { Route as ApiAdminPhotoRouteImport } from './routes/api/admin/photo'
 import { Route as ApiAdminPhotosRouteImport } from './routes/api/admin/photos'
 import { Route as ApiAdminPostRouteImport } from './routes/api/admin/post'
@@ -125,6 +127,11 @@ const AdminAdsRoute = AdminAdsRouteImport.update({
 const AdminClassifiedsRoute = AdminClassifiedsRouteImport.update({
   id: '/classifieds',
   path: '/classifieds',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMonitoringRoute = AdminMonitoringRouteImport.update({
+  id: '/monitoring',
+  path: '/monitoring',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminNewRoute = AdminNewRouteImport.update({
@@ -212,6 +219,11 @@ const ApiAdminLogoutRoute = ApiAdminLogoutRouteImport.update({
   path: '/api/admin/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminMonitoringRoute = ApiAdminMonitoringRouteImport.update({
+  id: '/api/admin/monitoring',
+  path: '/api/admin/monitoring',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminPhotoRoute = ApiAdminPhotoRouteImport.update({
   id: '/api/admin/photo',
   path: '/api/admin/photo',
@@ -278,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/zhkh': typeof ZhkhRoute
   '/admin/ads': typeof AdminAdsRoute
   '/admin/classifieds': typeof AdminClassifiedsRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
@@ -296,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/monitoring': typeof ApiAdminMonitoringRoute
   '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/photos': typeof ApiAdminPhotosRouteWithChildren
   '/api/admin/post': typeof ApiAdminPostRoute
@@ -321,6 +335,7 @@ export interface FileRoutesByTo {
   '/zhkh': typeof ZhkhRoute
   '/admin/ads': typeof AdminAdsRoute
   '/admin/classifieds': typeof AdminClassifiedsRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
@@ -339,6 +354,7 @@ export interface FileRoutesByTo {
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/monitoring': typeof ApiAdminMonitoringRoute
   '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/photos': typeof ApiAdminPhotosRouteWithChildren
   '/api/admin/post': typeof ApiAdminPostRoute
@@ -366,6 +382,7 @@ export interface FileRoutesById {
   '/zhkh': typeof ZhkhRoute
   '/admin/ads': typeof AdminAdsRoute
   '/admin/classifieds': typeof AdminClassifiedsRoute
+  '/admin/monitoring': typeof AdminMonitoringRoute
   '/admin/new': typeof AdminNewRoute
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
@@ -384,6 +401,7 @@ export interface FileRoutesById {
   '/api/admin/edit': typeof ApiAdminEditRoute
   '/api/admin/login': typeof ApiAdminLoginRoute
   '/api/admin/logout': typeof ApiAdminLogoutRoute
+  '/api/admin/monitoring': typeof ApiAdminMonitoringRoute
   '/api/admin/photo': typeof ApiAdminPhotoRoute
   '/api/admin/photos': typeof ApiAdminPhotosRouteWithChildren
   '/api/admin/post': typeof ApiAdminPostRoute
@@ -412,6 +430,7 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/admin/ads'
     | '/admin/classifieds'
+    | '/admin/monitoring'
     | '/admin/new'
     | '/admin/photos'
     | '/admin/posts'
@@ -430,6 +449,7 @@ export interface FileRouteTypes {
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/monitoring'
     | '/api/admin/photo'
     | '/api/admin/photos'
     | '/api/admin/post'
@@ -455,6 +475,7 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/admin/ads'
     | '/admin/classifieds'
+    | '/admin/monitoring'
     | '/admin/new'
     | '/admin/photos'
     | '/admin/posts'
@@ -473,6 +494,7 @@ export interface FileRouteTypes {
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/monitoring'
     | '/api/admin/photo'
     | '/api/admin/photos'
     | '/api/admin/post'
@@ -499,6 +521,7 @@ export interface FileRouteTypes {
     | '/zhkh'
     | '/admin/ads'
     | '/admin/classifieds'
+    | '/admin/monitoring'
     | '/admin/new'
     | '/admin/photos'
     | '/admin/posts'
@@ -517,6 +540,7 @@ export interface FileRouteTypes {
     | '/api/admin/edit'
     | '/api/admin/login'
     | '/api/admin/logout'
+    | '/api/admin/monitoring'
     | '/api/admin/photo'
     | '/api/admin/photos'
     | '/api/admin/post'
@@ -553,6 +577,7 @@ export interface RootRouteChildren {
   ApiAdminEditRoute: typeof ApiAdminEditRoute
   ApiAdminLoginRoute: typeof ApiAdminLoginRoute
   ApiAdminLogoutRoute: typeof ApiAdminLogoutRoute
+  ApiAdminMonitoringRoute: typeof ApiAdminMonitoringRoute
   ApiAdminPhotoRoute: typeof ApiAdminPhotoRoute
   ApiAdminPhotosRoute: typeof ApiAdminPhotosRouteWithChildren
   ApiAdminPostRoute: typeof ApiAdminPostRoute
@@ -669,6 +694,13 @@ declare module '@tanstack/react-router' {
       path: '/classifieds'
       fullPath: '/admin/classifieds'
       preLoaderRoute: typeof AdminClassifiedsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/monitoring': {
+      id: '/admin/monitoring'
+      path: '/monitoring'
+      fullPath: '/admin/monitoring'
+      preLoaderRoute: typeof AdminMonitoringRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/new': {
@@ -790,6 +822,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminLogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/monitoring': {
+      id: '/api/admin/monitoring'
+      path: '/api/admin/monitoring'
+      fullPath: '/api/admin/monitoring'
+      preLoaderRoute: typeof ApiAdminMonitoringRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/photo': {
       id: '/api/admin/photo'
       path: '/api/admin/photo'
@@ -866,6 +905,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminAdsRoute: typeof AdminAdsRoute
   AdminClassifiedsRoute: typeof AdminClassifiedsRoute
+  AdminMonitoringRoute: typeof AdminMonitoringRoute
   AdminNewRoute: typeof AdminNewRoute
   AdminPhotosRoute: typeof AdminPhotosRoute
   AdminPostsRoute: typeof AdminPostsRoute
@@ -877,6 +917,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAdsRoute: AdminAdsRoute,
   AdminClassifiedsRoute: AdminClassifiedsRoute,
+  AdminMonitoringRoute: AdminMonitoringRoute,
   AdminNewRoute: AdminNewRoute,
   AdminPhotosRoute: AdminPhotosRoute,
   AdminPostsRoute: AdminPostsRoute,
@@ -935,6 +976,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminEditRoute: ApiAdminEditRoute,
   ApiAdminLoginRoute: ApiAdminLoginRoute,
   ApiAdminLogoutRoute: ApiAdminLogoutRoute,
+  ApiAdminMonitoringRoute: ApiAdminMonitoringRoute,
   ApiAdminPhotoRoute: ApiAdminPhotoRoute,
   ApiAdminPhotosRoute: ApiAdminPhotosRouteWithChildren,
   ApiAdminPostRoute: ApiAdminPostRoute,

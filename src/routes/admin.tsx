@@ -25,6 +25,9 @@ function AdminLayout() {
             <a href="/admin" className={path === "/admin" ? "on" : undefined}>
               Сводка
             </a>
+            <a href="/admin/monitoring" className={path === "/admin/monitoring" ? "on" : undefined}>
+              Мониторинг
+            </a>
             <a href="/admin/posts" className={path === "/admin/posts" ? "on" : undefined}>
               Публикации
             </a>
