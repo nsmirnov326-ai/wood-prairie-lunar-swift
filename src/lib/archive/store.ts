@@ -232,6 +232,7 @@ export type ArchiveHandle = {
   rewriteQueue(limit?: number, now?: number): Promise<import("../city-feed.ts").CityItem[]>;
   rewriteItem(id: string): Promise<import("../city-feed.ts").CityItem | null>;
   rewriteStates(ids: readonly string[]): Promise<ArchiveRewriteState[]>;
+  resetRewriteAttempts(id: string): Promise<void>;
   savePosterSplit(input: {
     parentId: string;
     id: string;
@@ -722,6 +723,20 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     return rewriteCityItem(row);
   }
 
+  async function resetRewriteAttempts(id: string): Promise<void> {
+    await ensure();
+    await pool.query(
+      `UPDATE archive_items
+       SET rewrite_attempts = 0,
+           hidden_reason = CASE WHEN hidden_reason = 'failed' THEN NULL ELSE hidden_reason END
+       WHERE id = $1
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND id NOT IN (SELECT id FROM admin_overrides)
+         AND source <> 'krasno'`,
+      [id],
+    );
+  }
+
   async function rewriteStates(ids: readonly string[]): Promise<ArchiveRewriteState[]> {
     if (!ids.length) return [];
     await ensure();
@@ -844,6 +859,7 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     rewriteQueue,
     rewriteItem,
     rewriteStates,
+    resetRewriteAttempts,
     savePosterSplit,
     queueCounts,
     list,
@@ -996,6 +1012,16 @@ export async function readRewriteItem(id: string): Promise<CityItem | null> {
   } catch (error) {
     console.error(`[archive] материал очереди: ${archiveError(error)}`);
     return null;
+  }
+}
+
+export async function resetStoredRewriteAttempts(id: string): Promise<void> {
+  const store = sharedStore();
+  if (!store) return;
+  try {
+    await store.resetRewriteAttempts(id);
+  } catch (error) {
+    console.error(`[archive] сброс попыток: ${archiveError(error)}`);
   }
 }
 

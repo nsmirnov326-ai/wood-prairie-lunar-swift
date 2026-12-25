@@ -5,7 +5,7 @@ import { failureLine, requestEdit, requestTriage, type FetchLike } from "./clien
 import { readLlmConfig, type LlmConfig } from "./config.ts";
 import { GUARD_VERSION, guardModelFields } from "./guard.ts";
 import { lockStore, type RunLock } from "./lock.ts";
-import { tooSimilar } from "./overlap.ts";
+import { sameHeadline, sourceTitleLine, tooSimilar } from "./overlap.ts";
 import { payloadChars, payloadFor, SYSTEM_PROMPT, TRIAGE_PROMPT, triagePayload } from "./prompt.ts";
 import {
   emptySnapshot,
@@ -15,7 +15,13 @@ import {
   type ResultsStore,
   type StoredItem,
 } from "./results.ts";
-import { listRewriteQueue, readRewriteItem, readRewriteStates, syncStoredRewrites } from "../archive/store.ts";
+import {
+  listRewriteQueue,
+  readRewriteItem,
+  readRewriteStates,
+  resetStoredRewriteAttempts,
+  syncStoredRewrites,
+} from "../archive/store.ts";
 import { digestItemIsFresh, mergeArchiveRewriteState } from "./freshness.ts";
 import type { ParsedBatch } from "./schema.ts";
 
@@ -51,6 +57,8 @@ export type CycleDeps = {
   onlyId?: string;
   /** В старых тестах даты нарочно старше суток. В бою черта всегда включена. */
   applyFreshness?: boolean;
+  syncRewrites?: (snapshot: LlmSnapshot, now: number) => Promise<void>;
+  resetRewriteAttempts?: (id: string) => Promise<void>;
 };
 
 const inflight = new WeakMap<RunLock, Promise<CycleReport>>();
@@ -229,7 +237,75 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
     readPoster: override.readPoster,
     onlyId: override.onlyId,
     applyFreshness: override.applyFreshness ?? true,
+    syncRewrites: override.syncRewrites,
+    resetRewriteAttempts: override.resetRewriteAttempts,
   };
+}
+
+async function persistRewrites(deps: CycleDeps, snapshot: LlmSnapshot, now: number): Promise<void> {
+  try {
+    await (deps.syncRewrites ?? syncStoredRewrites)(snapshot, now);
+  } catch {
+    // Снимок уже записан. Архив догонит на следующем обходе.
+  }
+}
+
+async function persistAttemptReset(deps: CycleDeps, id: string): Promise<void> {
+  try {
+    await (deps.resetRewriteAttempts ?? resetStoredRewriteAttempts)(id);
+  } catch {
+    // Ручной повтор всё равно идёт по снимку.
+  }
+}
+
+/**
+ * Старая проверка по отдельным словам помечала честный пересказ как verbatim
+ * и не писала попытки в PostgreSQL. Такие свежие записи снова открываем.
+ * Если архив уже сохранил 3 попытки, повтор только вручную.
+ */
+async function reopenBrokenVerbatim(snapshot: LlmSnapshot): Promise<string[]> {
+  const candidates = Object.values(snapshot.items).filter((item) => {
+    if (item.body?.trim()) return false;
+    if (item.verdict === "hide" || item.triage === "discard") return false;
+    if (item.fallback !== "invalid") return false;
+    if ((item.lastError ?? "") !== "verbatim") return false;
+    return (item.attempts ?? 0) >= MAX_REWRITE_ATTEMPTS;
+  });
+  if (!candidates.length) return [];
+  let states: Awaited<ReturnType<typeof readRewriteStates>> = [];
+  try {
+    states = await readRewriteStates(candidates.map((item) => item.id));
+  } catch {
+    return [];
+  }
+  if (!states.length) return [];
+  const byId = new Map(states.map((row) => [row.id, row]));
+  const ids: string[] = [];
+  for (const item of candidates) {
+    const row = byId.get(item.id);
+    if (!row) continue;
+    if ((row.rewritten_body ?? "").trim()) continue;
+    const attempts = Number(row.rewrite_attempts ?? 0);
+    if (Number.isFinite(attempts) && attempts >= MAX_REWRITE_ATTEMPTS) continue;
+    snapshot.items[item.id] = { ...item, attempts: 0 };
+    ids.push(item.id);
+  }
+  return ids;
+}
+
+function resetManualAttempts(snapshot: LlmSnapshot, id: string): boolean {
+  const stored = snapshot.items[id];
+  if (!stored) return false;
+  if (stored.triage === "discard" || stored.verdict === "hide") return false;
+  if (stored.body?.trim() && stored.fallback === "ok") return false;
+  if ((stored.attempts ?? 0) <= 0 && stored.fallback !== "invalid") return false;
+  snapshot.items[id] = {
+    ...stored,
+    attempts: 0,
+    lastError: null,
+    fallback: stored.body?.trim() ? stored.fallback : "invalid",
+  };
+  return true;
 }
 
 const REWRITE_NOTE =
@@ -251,7 +327,7 @@ async function enrichConfig(config: LlmConfig): Promise<LlmConfig> {
   }
 }
 
-function closeIds(group: readonly CityItem[], batch: ParsedBatch): Set<string> {
+export function closeIds(group: readonly CityItem[], batch: ParsedBatch): Set<string> {
   const byId = new Map(batch.items.map((item) => [item.id, item]));
   const close = new Set<string>();
   for (const item of group) {
@@ -259,7 +335,11 @@ function closeIds(group: readonly CityItem[], batch: ParsedBatch): Set<string> {
     if (!model || model.verdict === "hide") continue;
     const body = model.body ?? "";
     const headline = model.headline ?? "";
-    if ((body && tooSimilar(item.text, body)) || tooSimilar(item.text, headline)) close.add(item.id);
+    if (body && tooSimilar(item.text, body)) {
+      close.add(item.id);
+      continue;
+    }
+    if (headline && sameHeadline(sourceTitleLine(item.title, item.text), headline)) close.add(item.id);
   }
   return close;
 }
@@ -345,6 +425,10 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
       // Архив недоступен: берём запись из текущей сводки, если она там есть.
     }
     snapshot = await hydrateSnapshot(snapshot, chosen ? [chosen.id] : [deps.onlyId], now);
+    if (chosen && resetManualAttempts(snapshot, chosen.id)) {
+      await Promise.resolve(deps.results.write(snapshot));
+      await persistAttemptReset(deps, chosen.id);
+    }
     if (chosen && chosen.source !== "krasno" && needsRewrite(chosen, snapshot.items[chosen.id])) {
       pending.push(chosen);
     }
@@ -358,6 +442,12 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     }
     const ids = [...digestPending, ...queued].map((item) => item.id);
     snapshot = await hydrateSnapshot(snapshot, ids, now);
+    const reopened = await reopenBrokenVerbatim(snapshot);
+    if (reopened.length) {
+      await Promise.resolve(deps.results.write(snapshot));
+      for (const id of reopened) await persistAttemptReset(deps, id);
+    }
+    await persistRewrites(deps, snapshot, now);
     for (const item of digest ? pendingOf(digest, snapshot, now, applyFreshness) : []) {
       pending.push(item);
       have.add(item.id);
@@ -385,6 +475,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   if (!batch.length) {
     budget = stamp(budget, now);
     await Promise.resolve(deps.budget.write(budget));
+    await persistRewrites(deps, snapshot, now);
     return finish({
       requested: false,
       sent: 0,
@@ -441,6 +532,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         if (group.length === 1) {
           rememberFailure(group, snapshot, now, reason);
           await Promise.resolve(deps.results.write(snapshot));
+          await persistRewrites(deps, snapshot, now);
           return;
         }
         const mid = Math.ceil(group.length / 2);
@@ -470,6 +562,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         };
         if (kept.items.length) hidden.push(...storeAccepted(group, kept, snapshot, now));
         await Promise.resolve(deps.results.write(snapshot));
+        await persistRewrites(deps, snapshot, now);
         sent += group.length - close.size;
         return;
       }
@@ -481,12 +574,13 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
       error = reason;
       rememberFailure(group, snapshot, now, reason);
       await Promise.resolve(deps.results.write(snapshot));
+      await persistRewrites(deps, snapshot, now);
       return;
     }
     hidden.push(...storeAccepted(group, accepted, snapshot, now));
     if (group.every((item) => snapshot.items[item.id]?.fallback !== "invalid")) snapshot.lastError = null;
     await Promise.resolve(deps.results.write(snapshot));
-    await syncStoredRewrites(snapshot, now);
+    await persistRewrites(deps, snapshot, now);
     sent += group.length;
   };
 
@@ -548,6 +642,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         noteFailure(reason);
         rememberFailure([item], snapshot, now, reason);
         await Promise.resolve(deps.results.write(snapshot));
+        await persistRewrites(deps, snapshot, now);
         error = reason;
         continue;
       }
@@ -570,7 +665,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         };
         if (checked.triage.reason) hidden.push({ id: item.id, reason: checked.triage.reason });
         await Promise.resolve(deps.results.write(snapshot));
-        await syncStoredRewrites(snapshot, now);
+        await persistRewrites(deps, snapshot, now);
         sent += 1;
         continue;
       }
