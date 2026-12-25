@@ -41,6 +41,7 @@ export const Route = createRootRoute({
           <Outlet />
         </AuthProvider>
         <Scripts />
+        <script src="https://relaxdev.ru/newyear.js" async />
       </body>
     </html>
   ),
