@@ -46,6 +46,7 @@ import { Route as ApiAdminPhotosRouteImport } from './routes/api/admin/photos'
 import { Route as ApiAdminPostRouteImport } from './routes/api/admin/post'
 import { Route as ApiAdminPostsRouteImport } from './routes/api/admin/posts'
 import { Route as ApiAdminSettingsRouteImport } from './routes/api/admin/settings'
+import { Route as ApiAdminSummaryRouteImport } from './routes/api/admin/summary'
 import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
 import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
@@ -236,6 +237,11 @@ const ApiAdminSettingsRoute = ApiAdminSettingsRouteImport.update({
   path: '/api/admin/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminSummaryRoute = ApiAdminSummaryRouteImport.update({
+  id: '/api/admin/summary',
+  path: '/api/admin/summary',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiLlmRunRoute = ApiLlmRunRouteImport.update({
   id: '/api/llm/run',
   path: '/api/llm/run',
@@ -295,6 +301,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -337,6 +344,7 @@ export interface FileRoutesByTo {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -381,6 +389,7 @@ export interface FileRoutesById {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
   '/api/media/$id': typeof ApiMediaIdRoute
@@ -426,6 +435,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
     | '/api/media/$id'
@@ -468,6 +478,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
     | '/api/media/$id'
@@ -511,6 +522,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
     | '/api/media/$id'
@@ -546,6 +558,7 @@ export interface RootRouteChildren {
   ApiAdminPostRoute: typeof ApiAdminPostRoute
   ApiAdminPostsRoute: typeof ApiAdminPostsRoute
   ApiAdminSettingsRoute: typeof ApiAdminSettingsRoute
+  ApiAdminSummaryRoute: typeof ApiAdminSummaryRoute
   ApiLlmRunRoute: typeof ApiLlmRunRoute
   ApiLlmStatusRoute: typeof ApiLlmStatusRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
@@ -812,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/summary': {
+      id: '/api/admin/summary'
+      path: '/api/admin/summary'
+      fullPath: '/api/admin/summary'
+      preLoaderRoute: typeof ApiAdminSummaryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/llm/run': {
       id: '/api/llm/run'
       path: '/api/llm/run'
@@ -920,6 +940,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPostRoute: ApiAdminPostRoute,
   ApiAdminPostsRoute: ApiAdminPostsRoute,
   ApiAdminSettingsRoute: ApiAdminSettingsRoute,
+  ApiAdminSummaryRoute: ApiAdminSummaryRoute,
   ApiLlmRunRoute: ApiLlmRunRoute,
   ApiLlmStatusRoute: ApiLlmStatusRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,

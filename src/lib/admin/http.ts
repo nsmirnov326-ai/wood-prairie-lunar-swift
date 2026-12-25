@@ -10,6 +10,7 @@ import {
 } from "./session.ts";
 import { loginAllowed } from "./store.ts";
 import { deleteAdminPost, listAdminPosts, publishAdminPost, readAdminPost, retryAdminRewrite } from "./posts.ts";
+import { readAdminSummary } from "./summary.ts";
 import { readMedia, saveMedia } from "./media.ts";
 import { checkPhotoFile } from "./photo.ts";
 import { SYSTEM_PROMPT } from "../llm/prompt.ts";
@@ -204,6 +205,20 @@ export async function handleAdminEdit(request: Request): Promise<Response> {
     return Response.json({ error: "store" }, { status: 503 });
   }
   return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+}
+
+export async function handleAdminSummary(request: Request): Promise<Response> {
+  const denied = await guard(request);
+  if (denied) return denied;
+  if (request.method !== "GET") {
+    return Response.json({ error: "method" }, { status: 405, headers: { "cache-control": "no-store" } });
+  }
+  try {
+    const summary = await readAdminSummary();
+    return Response.json(summary, { headers: { "cache-control": "no-store" } });
+  } catch {
+    return Response.json({ error: "store" }, { status: 503, headers: { "cache-control": "no-store" } });
+  }
 }
 
 export async function handleAdminPosts(request: Request): Promise<Response> {
