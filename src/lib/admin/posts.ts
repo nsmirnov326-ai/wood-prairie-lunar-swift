@@ -317,6 +317,32 @@ export async function retryAdminRewrite(id: string): Promise<void> {
   await forgetRewrite(id);
 }
 
+/** Ручной запуск из очереди: сбрасывает попытки и сразу отдаёт запись в DeepSeek. */
+export async function runNowAdminRewrite(id: string): Promise<void> {
+  const current = await readAdminPost(id);
+  if (!current) throw new Error("missing");
+  if (current.manual) throw new Error("manual");
+  if (current.status !== "queued") throw new Error("status");
+  const pool = await readyPool();
+  if (!pool) throw new Error("store");
+  await pool.query(
+    `UPDATE archive_items
+     SET hidden_reason = NULL,
+         rewrite_attempts = 0
+     WHERE id = $1
+       AND id NOT IN (SELECT id FROM admin_deleted)
+       AND id NOT IN (SELECT id FROM admin_overrides)
+       AND source <> 'krasno'`,
+    [id],
+  );
+  await forgetRewrite(id);
+}
+
+export async function kickAdminRewrite(id: string): Promise<void> {
+  const { runLlmForPost } = await import("../llm/run.ts");
+  await runLlmForPost(id);
+}
+
 async function clearHidden(id: string): Promise<void> {
   const pool = await readyPool();
   if (!pool) return;

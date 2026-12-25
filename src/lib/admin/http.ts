@@ -9,7 +9,15 @@ import {
   signAdminSession,
 } from "./session.ts";
 import { loginAllowed } from "./store.ts";
-import { deleteAdminPost, listAdminPosts, publishAdminPost, readAdminPost, retryAdminRewrite } from "./posts.ts";
+import {
+  deleteAdminPost,
+  kickAdminRewrite,
+  listAdminPosts,
+  publishAdminPost,
+  readAdminPost,
+  retryAdminRewrite,
+  runNowAdminRewrite,
+} from "./posts.ts";
 import { readAdminSummary } from "./summary.ts";
 import { readAdminMonitoring } from "./monitoring.ts";
 import { readMedia, saveMedia } from "./media.ts";
@@ -265,11 +273,17 @@ export async function handleAdminPosts(request: Request): Promise<Response> {
     } catch {
       return Response.json({ error: "json" }, { status: 400, headers: { "cache-control": "no-store" } });
     }
-    if (action !== "retry_llm" || !id) {
+    if ((action !== "retry_llm" && action !== "run_now" && action !== "retry") || !id) {
       return Response.json({ error: "action" }, { status: 400, headers: { "cache-control": "no-store" } });
     }
     try {
-      await retryAdminRewrite(id);
+      if (action === "retry_llm") await retryAdminRewrite(id);
+      else await runNowAdminRewrite(id);
+      const kick = kickAdminRewrite(id).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "error";
+        console.error(`[llm] ручной запуск: ${message}`);
+      });
+      if (process.env["NODE_TEST_CONTEXT"]) await kick;
       return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
     } catch (error) {
       const message = error instanceof Error ? error.message : "store";

@@ -33,7 +33,6 @@ import {
   type StoredItem,
 } from "./results.ts";
 import {
-  passesRewriteCutoff,
   requestsForFullCoverage,
   runLlmCycle,
   type CycleDeps,
@@ -187,6 +186,7 @@ function deps(partial: Partial<CycleDeps> & Pick<CycleDeps, "digest" | "fetchImp
     peek: () => null,
     load: async () => null,
     log: () => {},
+    applyFreshness: false,
     ...partial,
   };
 }
@@ -1475,9 +1475,6 @@ test("a full rewrite is stored and a new number in the body is dropped", async (
   assert.equal(saved.items.lamp?.sourceChars, text.length);
   assert.match(SYSTEM_PROMPT, /полный пересказ/);
   assert.match(SYSTEM_PROMPT, /третье лицо/);
-  assert.equal(passesRewriteCutoff({ id: "old" }, new Set(["old"])), false);
-  assert.equal(passesRewriteCutoff({ id: "new" }, new Set(["old"])), true);
-
   const poisoned = applyLlmEdits(
     digest([post]),
     {

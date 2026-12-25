@@ -1,8 +1,5 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
 import type { CityDigest, CityItem } from "../city-feed.ts";
 import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
-import { cacheFile } from "./disk.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
 import { failureLine, requestEdit, requestTriage, type FetchLike } from "./client.ts";
 import { readLlmConfig, type LlmConfig } from "./config.ts";
@@ -18,7 +15,8 @@ import {
   type ResultsStore,
   type StoredItem,
 } from "./results.ts";
-import { syncStoredRewrites } from "../archive/store.ts";
+import { listRewriteQueue, readRewriteItem, readRewriteStates, syncStoredRewrites } from "../archive/store.ts";
+import { digestItemIsFresh, mergeArchiveRewriteState } from "./freshness.ts";
 import type { ParsedBatch } from "./schema.ts";
 
 export type CycleSkip = "disabled" | "budget" | "idle" | "locked" | null;
@@ -49,6 +47,10 @@ export type CycleDeps = {
   load: () => Promise<CityDigest | null>;
   log: (report: CycleReport) => void;
   readPoster?: (item: CityItem) => Promise<string>;
+  /** Ручной запуск одной записи: без суточной черты и без остальных из очереди. */
+  onlyId?: string;
+  /** В старых тестах даты нарочно старше суток. В бою черта всегда включена. */
+  applyFreshness?: boolean;
 };
 
 const inflight = new WeakMap<RunLock, Promise<CycleReport>>();
@@ -151,47 +153,23 @@ export function needsRewrite(item: CityItem, stored: StoredItem | undefined): bo
   return known > 0 && item.text.length - known > 400 && item.text.length > known * 1.35;
 }
 
-const SEEN_BEFORE = "llm-seen-before.json";
-let seenBeforeMemo: Set<string> | null = null;
-
-/** Пустое множество в тестах: там очередь как раньше. В бою первый вызов запоминает id, которые уже были. */
-export function seenBeforeIds(current: readonly { id: string }[]): Set<string> {
-  if (process.env["NODE_TEST_CONTEXT"] || process.env["LLM_SEEN_BEFORE"] === "off") return new Set();
-  if (seenBeforeMemo) return seenBeforeMemo;
-  const file = cacheFile(SEEN_BEFORE);
-  try {
-    const parsed = JSON.parse(readFileSync(file, "utf8")) as unknown;
-    if (Array.isArray(parsed) && parsed.every((id) => typeof id === "string")) {
-      seenBeforeMemo = new Set(parsed);
-      return seenBeforeMemo;
-    }
-  } catch {
-    // Файла ещё нет: снимок текущего каталога и есть черта деплоя.
-  }
-  const ids = current.map((item) => item.id);
-  seenBeforeMemo = new Set(ids);
-  try {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(ids));
-  } catch {
-    // Память процесса всё равно держит черту до рестарта.
-  }
-  return seenBeforeMemo;
-}
-
-export function passesRewriteCutoff(item: { id: string }, seenBefore: ReadonlySet<string>): boolean {
-  return !seenBefore.has(item.id);
-}
-
-function pendingOf(digest: CityDigest, snapshot: LlmSnapshot): CityItem[] {
-  return storyList(digest).filter(
-    (item) => item.source !== "krasno" && needsRewrite(item, snapshot.items[item.id]),
-  );
+function pendingOf(
+  digest: CityDigest,
+  snapshot: LlmSnapshot,
+  now: number,
+  applyFreshness: boolean,
+): CityItem[] {
+  return storyList(digest).filter((item) => {
+    if (item.source === "krasno" || !needsRewrite(item, snapshot.items[item.id])) return false;
+    return !applyFreshness || digestItemIsFresh(item, now);
+  });
 }
 
 export function queueStats(
   digest: CityDigest | null,
   snapshot: LlmSnapshot,
+  now = Date.now(),
+  applyFreshness = true,
 ): { pending: number; failed: number; lastError: string | null } {
   const lastError = snapshot.lastError ?? null;
   if (!digest) return { pending: 0, failed: 0, lastError };
@@ -201,10 +179,20 @@ export function queueStats(
   for (const item of items) {
     const stored = snapshot.items[item.id];
     if (item.source === "krasno") continue;
+    if (applyFreshness && !digestItemIsFresh(item, now)) continue;
     if (needsRewrite(item, stored)) pending += 1;
     if (stored?.fallback === "invalid") failed += 1;
   }
   return { pending, failed, lastError };
+}
+
+async function hydrateSnapshot(snapshot: LlmSnapshot, ids: readonly string[], now: number): Promise<LlmSnapshot> {
+  if (!ids.length) return snapshot;
+  try {
+    return mergeArchiveRewriteState(snapshot, await readRewriteStates(ids), now);
+  } catch {
+    return snapshot;
+  }
 }
 
 function defaultLog(report: CycleReport) {
@@ -239,6 +227,8 @@ function resolveDeps(override: Partial<CycleDeps>): CycleDeps {
     load: override.load ?? ensureCachedDigest,
     log: override.log ?? defaultLog,
     readPoster: override.readPoster,
+    onlyId: override.onlyId,
+    applyFreshness: override.applyFreshness ?? true,
   };
 }
 
@@ -341,19 +331,42 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
   };
 
   const digest = await readDigest(deps);
-  const snapshot = await Promise.resolve(deps.results.read(now));
-  const pending = digest ? pendingOf(digest, snapshot) : [];
-  try {
-    const { listRewriteQueue } = await import("../archive/store.ts");
-    const queued = await listRewriteQueue(40);
-    const have = new Set(pending.map((item) => item.id));
+  let snapshot = await Promise.resolve(deps.results.read(now));
+  const applyFreshness = deps.applyFreshness !== false && !deps.onlyId;
+  const pending: CityItem[] = [];
+  const have = new Set<string>();
+
+  if (deps.onlyId) {
+    const fromDigest = digest ? storyList(digest).find((item) => item.id === deps.onlyId) : undefined;
+    let chosen = fromDigest ?? null;
+    try {
+      chosen = (await readRewriteItem(deps.onlyId)) ?? chosen;
+    } catch {
+      // Архив недоступен: берём запись из текущей сводки, если она там есть.
+    }
+    snapshot = await hydrateSnapshot(snapshot, chosen ? [chosen.id] : [deps.onlyId], now);
+    if (chosen && chosen.source !== "krasno" && needsRewrite(chosen, snapshot.items[chosen.id])) {
+      pending.push(chosen);
+    }
+  } else {
+    const digestPending = digest ? pendingOf(digest, snapshot, now, applyFreshness) : [];
+    let queued: CityItem[] = [];
+    try {
+      queued = await listRewriteQueue(40, now);
+    } catch {
+      // Очередь архива необязательна: текущая сводка всё равно уходит в модель.
+    }
+    const ids = [...digestPending, ...queued].map((item) => item.id);
+    snapshot = await hydrateSnapshot(snapshot, ids, now);
+    for (const item of digest ? pendingOf(digest, snapshot, now, applyFreshness) : []) {
+      pending.push(item);
+      have.add(item.id);
+    }
     for (const item of queued) {
       if (have.has(item.id) || !needsRewrite(item, snapshot.items[item.id])) continue;
       pending.push(item);
       have.add(item.id);
     }
-  } catch {
-    // Очередь архива необязательна: текущая сводка всё равно уходит в модель.
   }
 
   if (budget.used >= config.dailyBudget) {
@@ -587,7 +600,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     requested: spent > 0,
     sent,
     attempts,
-    pending: digest ? pendingOf(digest, snapshot).length : 0,
+    pending: digest ? pendingOf(digest, snapshot, now, applyFreshness).length : pending.length,
     skipped: null,
     hidden,
     error: sent > 0 ? null : error,
@@ -690,6 +703,13 @@ function storeAccepted(
     };
   }
   return hidden;
+}
+
+export async function runLlmForPost(id: string, override: Partial<CycleDeps> = {}): Promise<CycleReport> {
+  const lock = override.lock ?? lockStore();
+  const existing = inflight.get(lock);
+  if (existing) await existing.catch(() => undefined);
+  return runLlmCycle({ ...override, lock, onlyId: id, applyFreshness: false });
 }
 
 export async function readLlmSnapshot(now = Date.now()): Promise<LlmSnapshot> {

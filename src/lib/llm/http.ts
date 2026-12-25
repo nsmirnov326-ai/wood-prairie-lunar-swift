@@ -37,7 +37,7 @@ export async function readStatus(
   let lastError: string | null = snapshot.lastError ?? null;
   try {
     const digest = (deps?.peek ?? peekCachedDigest)();
-    const queue = queueStats(digest, snapshot);
+    const queue = queueStats(digest, snapshot, now);
     pending = queue.pending;
     failed = queue.failed;
     lastError = queue.lastError;
