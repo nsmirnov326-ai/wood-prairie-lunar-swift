@@ -49,11 +49,11 @@ export function tooSimilar(source: string, rewrite: string): boolean {
 
   const overlap4 = ngramOverlap(left, right, 4);
   const overlap5 = ngramOverlap(left, right, 5);
-  if (overlap4 >= 0.45 || overlap5 >= 0.4) return true;
+  if (overlap4 >= 0.55 || overlap5 >= 0.5) return true;
 
   const run = longestRun(left, right);
-  if (run >= 10) return true;
-  if (run >= 8 && run / right.length >= 0.45) return true;
+  if (run >= 18) return true;
+  if (run >= 12 && run / right.length >= 0.55) return true;
   return false;
 }
 

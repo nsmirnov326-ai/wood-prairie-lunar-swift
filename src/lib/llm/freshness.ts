@@ -72,8 +72,8 @@ export function mergeArchiveRewriteState(
     const hidden = (row.hidden_reason ?? "").trim();
     const attempts = attemptsOf(row.rewrite_attempts);
     if (!body && !hidden && attempts <= 0) continue;
-    const failed = hidden === "failed" || (attempts >= 3 && !body);
     const concealed = Boolean(hidden && hidden !== "failed");
+    const failed = hidden === "failed" || (!body && !concealed && attempts > 0);
     const next: StoredItem = {
       id: row.id,
       savedAt: prev?.savedAt ?? now,

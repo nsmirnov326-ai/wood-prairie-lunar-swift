@@ -155,6 +155,7 @@ export function needsRewrite(item: CityItem, stored: StoredItem | undefined): bo
   if (stored.triage === "discard" || stored.verdict === "hide") return false;
   if (stored.fallback === "invalid" && (stored.attempts ?? 0) >= MAX_REWRITE_ATTEMPTS) return false;
   if (stored.triage === "keep" && !stored.body?.trim()) return true;
+  if (!stored.body?.trim() && !stored.headline?.trim() && !stored.lead?.trim() && (stored.attempts ?? 0) < MAX_REWRITE_ATTEMPTS) return true;
   if ((stored.guardVersion ?? 0) < GUARD_VERSION) return true;
   if (stored.fallback === "invalid" && (stored.attempts ?? 0) < MAX_REWRITE_ATTEMPTS) return true;
   const known = stored.sourceChars ?? 0;
@@ -553,6 +554,7 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
         continue;
       }
       if (close.size) {
+        noteFailure("verbatim");
         for (const item of group) {
           if (close.has(item.id)) rememberFailure([item], snapshot, now, "verbatim");
         }
@@ -748,6 +750,7 @@ function rememberFailure(
       sourceChars: item.text.length,
       attempts: (prev?.attempts ?? 0) + 1,
       lastError: reason,
+      triage: prev?.triage ?? null,
     };
   }
 }
