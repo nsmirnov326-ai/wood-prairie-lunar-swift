@@ -151,13 +151,100 @@ function TearOff({ label }: { label: string }) {
   );
 }
 
+type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "storm";
+
 type WeatherBadgeData = {
   ok?: boolean;
   temp?: string;
   label?: string;
+  kind?: WeatherKind;
   min?: string | null;
   max?: string | null;
 };
+
+function WeatherIcon({ kind }: { kind: WeatherKind }) {
+  const cloud = (
+    <path
+      d="M11 26h17a6 6 0 0 0 .8-11.9A8.5 8.5 0 0 0 12.6 12 6.5 6.5 0 0 0 11 26Z"
+      fill="#7C8EA3"
+      stroke="#1A2330"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  );
+  const softCloud = (
+    <path
+      d="M10 25h17a5.5 5.5 0 0 0 .7-11A8 8 0 0 0 12.4 12a6 6 0 0 0-2.4 13Z"
+      fill="#DCE4EE"
+      stroke="#1A2330"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+  );
+  return (
+    <svg className="w-ico" viewBox="0 0 36 36" aria-hidden="true">
+      {kind === "clear" ? (
+        <g>
+          <circle cx="18" cy="18" r="7.5" fill="#F2B830" stroke="#1A2330" strokeWidth="1.6" />
+          <g stroke="#D99B16" strokeWidth="2" strokeLinecap="round">
+            <line x1="18" y1="4" x2="18" y2="7.5" />
+            <line x1="18" y1="28.5" x2="18" y2="32" />
+            <line x1="4" y1="18" x2="7.5" y2="18" />
+            <line x1="28.5" y1="18" x2="32" y2="18" />
+            <line x1="8.1" y1="8.1" x2="10.6" y2="10.6" />
+            <line x1="25.4" y1="25.4" x2="27.9" y2="27.9" />
+            <line x1="27.9" y1="8.1" x2="25.4" y2="10.6" />
+            <line x1="10.6" y1="25.4" x2="8.1" y2="27.9" />
+          </g>
+        </g>
+      ) : kind === "partly" ? (
+        <g>
+          <circle cx="24" cy="12" r="5.5" fill="#F2B830" stroke="#1A2330" strokeWidth="1.5" />
+          <g stroke="#D99B16" strokeWidth="1.7" strokeLinecap="round">
+            <line x1="24" y1="3.5" x2="24" y2="5.2" />
+            <line x1="32.5" y1="12" x2="30.8" y2="12" />
+            <line x1="30" y1="6" x2="28.8" y2="7.2" />
+            <line x1="18" y1="6" x2="19.2" y2="7.2" />
+          </g>
+          {softCloud}
+        </g>
+      ) : kind === "cloudy" ? (
+        cloud
+      ) : kind === "snow" ? (
+        <g>
+          {softCloud}
+          <g fill="#2B6CB0">
+            <circle cx="13" cy="29.5" r="1.7" />
+            <circle cx="19" cy="31.5" r="1.7" />
+            <circle cx="25" cy="29.5" r="1.7" />
+          </g>
+        </g>
+      ) : kind === "rain" ? (
+        <g>
+          {cloud}
+          <g stroke="#2563EB" strokeWidth="2" strokeLinecap="round">
+            <line x1="13" y1="29" x2="11.5" y2="33" />
+            <line x1="19" y1="29" x2="17.5" y2="33" />
+            <line x1="25" y1="29" x2="23.5" y2="33" />
+          </g>
+        </g>
+      ) : kind === "storm" ? (
+        <g>
+          {cloud}
+          <polygon points="19,25 14.5,31 18.5,31 16.5,35.5 23,29 19,29" fill="#F2B830" stroke="#1A2330" strokeWidth="1" strokeLinejoin="round" />
+        </g>
+      ) : (
+        <g>
+          {softCloud}
+          <g stroke="#64748B" strokeWidth="2" strokeLinecap="round">
+            <line x1="9" y1="29.5" x2="27" y2="29.5" />
+            <line x1="12" y1="33" x2="24" y2="33" />
+          </g>
+        </g>
+      )}
+    </svg>
+  );
+}
 
 function WeatherBadge() {
   const [weather, setWeather] = useState<WeatherBadgeData | null>(null);
@@ -178,9 +265,11 @@ function WeatherBadge() {
   const title = `Погода сегодня: ${weather.temp}, ${weather.label ?? ""}${range}`;
   return (
     <span className="tear tear-w" title={title} aria-label={title}>
-      <small>Погода</small>
-      <b>{weather.temp}</b>
-      <small>{weather.label}</small>
+      <WeatherIcon kind={weather.kind ?? "cloudy"} />
+      <span className="w-meta">
+        <b>{weather.temp}</b>
+        <small>{weather.label}</small>
+      </span>
     </span>
   );
 }

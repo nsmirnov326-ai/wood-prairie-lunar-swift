@@ -1,8 +1,11 @@
 // Open-Meteo cached weather loader for city masthead badge
+export type WeatherKind = "clear" | "partly" | "cloudy" | "fog" | "rain" | "snow" | "storm";
+
 export type WeatherView = {
   ok: true;
   temp: string;
   label: string;
+  kind: WeatherKind;
   min: string | null;
   max: string | null;
   updatedAt: string;
@@ -24,6 +27,17 @@ export function formatTemp(value: number): string {
   const rounded = Math.round(value);
   if (rounded === 0) return "0°";
   return rounded > 0 ? `+${rounded}°` : `−${Math.abs(rounded)}°`;
+}
+
+export function weatherKind(code: number): WeatherKind {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  return "cloudy";
 }
 
 export function weatherLabel(code: number): string {
@@ -79,6 +93,7 @@ export async function loadCityWeather(
       ok: true,
       temp: formatTemp(currentTemp),
       label: typeof code === "number" ? weatherLabel(code) : "Погода",
+      kind: typeof code === "number" ? weatherKind(code) : "cloudy",
       min: typeof minVal === "number" && Number.isFinite(minVal) ? formatTemp(minVal) : null,
       max: typeof maxVal === "number" && Number.isFinite(maxVal) ? formatTemp(maxVal) : null,
       updatedAt: new Date(now).toISOString(),

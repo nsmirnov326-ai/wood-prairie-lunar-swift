@@ -85,7 +85,7 @@ td{padding:14px 0;border-bottom:1px solid var(--l);vertical-align:top;line-heigh
 .cover{position:relative;color:#fff;font:800 .72rem Manrope,system-ui,sans-serif;padding:6px}
 .tear{display:inline-grid;justify-items:center;min-width:72px;padding:6px 10px 8px;background:#fff;border:2px solid var(--i);animation:tear .7s ease}
 .dr-badges{display:inline-flex;align-items:stretch;gap:8px;flex-wrap:nowrap}
-.tear-w{min-width:96px;padding:6px 12px 8px}
+.tear-w{display:inline-flex;align-items:center;gap:8px;min-width:118px;padding:6px 12px 6px 10px}.w-ico{width:38px;height:38px;flex:none;display:block}.w-meta{display:grid;justify-items:start;line-height:1.1}.tear-w b{font:900 1.25rem/1.05 var(--s)}.tear-w small{font:700 .72rem/1.2 Manrope,system-ui,sans-serif;color:var(--g);text-transform:capitalize}
 .tear b{font:900 1.8rem/1 var(--s)}
 .tear small{font:700 .72rem Manrope,system-ui,sans-serif;text-transform:capitalize}
 @keyframes tear{from{transform:rotateX(-80deg);opacity:.2}to{transform:none;opacity:1}}
