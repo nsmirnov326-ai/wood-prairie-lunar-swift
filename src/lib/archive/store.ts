@@ -250,6 +250,7 @@ export type ArchiveHandle = {
   list(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<ListResult>;
   search(input?: unknown, now?: number, snapshot?: LlmSnapshot): Promise<SearchResult>;
   get(id: string, now?: number, snapshot?: LlmSnapshot): Promise<ArchiveCard | null>;
+  isHidden(id: string): Promise<boolean>;
   syncRewrites(snapshot: LlmSnapshot, now?: number): Promise<void>;
   setTrgm(on: boolean): Promise<void>;
   dropSchema(): Promise<void>;
@@ -422,9 +423,9 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
           if (alsoUrls.length) {
             const selfState = await client.query<{ published: boolean }>(
               `SELECT (
-                 source = krasno
+                 source = 'krasno'
                  OR id IN (SELECT id FROM admin_overrides)
-                 OR COALESCE(rewritten_body, ) <> 
+                 OR COALESCE(rewritten_body, '') <> ''
                ) AS published
                FROM archive_items WHERE id = $1`,
               [row.id],
@@ -436,11 +437,11 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
                  WHERE url = ANY($1::text[])
                    AND id <> $2
                    AND id NOT IN (SELECT id FROM admin_deleted)
-                   AND COALESCE(hidden_reason, ) = 
+                   AND COALESCE(hidden_reason, '') = ''
                    AND (
-                     source = krasno
+                     source = 'krasno'
                      OR id IN (SELECT id FROM admin_overrides)
-                     OR COALESCE(rewritten_body, ) <> 
+                     OR COALESCE(rewritten_body, '') <> ''
                    )
                  ORDER BY published_at ASC NULLS LAST, id ASC
                  LIMIT 1`,
@@ -465,12 +466,13 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
                 await client.query(ARCHIVE_UPSERT_SQL, valuesOf(row));
                 await client.query(
                   `UPDATE archive_items
-                   SET hidden_reason = duplicate,
-                       image_clean_state = CASE WHEN image_clean_state = pending THEN none ELSE image_clean_state END
+                   SET hidden_reason = 'duplicate',
+                       image_clean_state = CASE WHEN image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END
                    WHERE id = $1
-                     AND source <> krasno
+                     AND source <> 'krasno'
                      AND id NOT IN (SELECT id FROM admin_overrides)
-                     AND COALESCE(rewritten_body, ) = `,
+                     AND COALESCE(rewritten_body, '') = ''
+                     AND COALESCE(hidden_reason, '') <> 'admin'`,
                   [row.id],
                 );
                 continue;
@@ -481,13 +483,13 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
           if (alsoUrls.length) {
             await client.query(
               `UPDATE archive_items
-               SET hidden_reason = duplicate,
-                   image_clean_state = CASE WHEN image_clean_state = pending THEN none ELSE image_clean_state END
+               SET hidden_reason = 'duplicate',
+                   image_clean_state = CASE WHEN image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END
                WHERE url = ANY($1::text[])
                  AND id <> $2
-                 AND source <> krasno
+                 AND source <> 'krasno'
                  AND id NOT IN (SELECT id FROM admin_overrides)
-                 AND COALESCE(hidden_reason, ) = `,
+                 AND COALESCE(hidden_reason, '') = ''`,
               [alsoUrls, row.id],
             );
           }
@@ -532,6 +534,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
           OR to_char(published_at AT TIME ZONE 'Europe/Moscow', 'YYYY-MM') = $2
         )
         AND id NOT IN (SELECT id FROM admin_deleted)
+        AND COALESCE(hidden_reason, '') = ''
     `;
     const params = [kinds, query.month || null];
     const totalResult = await pool.query<{ n: number }>(
@@ -651,6 +654,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
          )
          ${stemGuard}
          AND id NOT IN (SELECT id FROM admin_deleted)
+         AND COALESCE(hidden_reason, '') = ''
          ORDER BY score DESC, published_at DESC NULLS LAST, id DESC
          LIMIT 20`,
         [plan.prefix, plan.likes, plan.stems, headlineOptions()],
@@ -679,6 +683,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
              ) > 0.6
            ${stemGuard}
            AND id NOT IN (SELECT id FROM admin_deleted)
+           AND COALESCE(hidden_reason, '') = ''
            ORDER BY sim DESC, published_at DESC NULLS LAST, id DESC
            LIMIT 20`,
           [plan.prefix, plan.likes, plan.stems, query],
@@ -702,7 +707,9 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
     await ensure();
     const result = await pool.query<StoredArchiveRow>(
       `SELECT ${COLUMNS} FROM archive_items
-       WHERE id = $1 AND id NOT IN (SELECT id FROM admin_deleted)`,
+       WHERE id = $1
+         AND id NOT IN (SELECT id FROM admin_deleted)
+         AND COALESCE(hidden_reason, '') = ''`,
       [id],
     );
     const row = result.rows[0];
@@ -711,15 +718,19 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
     return cardsFromRows([row], shot, now)[0] ?? null;
   }
 
-  const PUBLIC_WHERE = `
-    id NOT IN (SELECT id FROM admin_deleted)
-    AND COALESCE(hidden_reason, '') = ''
-    AND (
-      source = 'krasno'
-      OR id IN (SELECT id FROM admin_overrides)
-      OR COALESCE(rewritten_body, '') <> ''
-    )
-  `;
+  async function isHidden(id: string): Promise<boolean> {
+    if (!id) return false;
+    await ensure();
+    const result = await pool.query<{ hidden: boolean }>(
+      `SELECT COALESCE(hidden_reason, '') <> '' AS hidden
+       FROM archive_items
+       WHERE id = $1 AND id NOT IN (SELECT id FROM admin_deleted)`,
+      [id],
+    );
+    return Boolean(result.rows[0]?.hidden);
+  }
+
+  const PUBLIC_WHERE = ARCHIVE_PUBLIC_WHERE;
 
   async function publicRows(limit = 400): Promise<StoredArchiveRow[]> {
     await ensure();
@@ -827,6 +838,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
       `${REWRITE_QUEUE_SELECT}
        WHERE id = $1
          AND source <> 'krasno'
+         AND COALESCE(hidden_reason, '') = ''
          AND id NOT IN (SELECT id FROM admin_deleted)
          AND id NOT IN (SELECT id FROM admin_overrides)`,
       [id],
@@ -845,7 +857,8 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
        WHERE id = $1
          AND id NOT IN (SELECT id FROM admin_deleted)
          AND id NOT IN (SELECT id FROM admin_overrides)
-         AND source <> 'krasno'`,
+         AND source <> 'krasno'
+         AND COALESCE(hidden_reason, '') <> 'admin'`,
       [id],
     );
   }
@@ -897,23 +910,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
       await client.query("BEGIN");
       for (const item of entries) {
         await client.query(
-          `UPDATE archive_items
-           SET rewritten_title = NULLIF($2, ''),
-               rewritten_lead = NULLIF($3, ''),
-               rewritten_body = COALESCE(NULLIF($5, ''), rewritten_body),
-               hidden_reason = CASE WHEN $6 = 'hide' THEN COALESCE(NULLIF($7, ''), 'moderation') ELSE NULL END,
-               image_clean_state = CASE WHEN $6 = 'hide' AND image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END,
-               rewrite_attempts = 0,
-               rubric = CASE
-                 WHEN $4 IN ('news', 'объявления') THEN 'news'
-                 WHEN $4 = 'афиша' THEN 'afisha'
-                 WHEN $4 = 'транспорт' THEN CASE WHEN rubric IN ('road', 'transport') THEN rubric ELSE 'transport' END
-                 WHEN $4 = 'жкх' THEN CASE WHEN rubric IN ('water', 'power') THEN rubric ELSE 'water' END
-                 ELSE rubric
-               END
-           WHERE id = $1
-             AND id NOT IN (SELECT id FROM admin_overrides)
-             AND id NOT IN (SELECT id FROM admin_deleted)`,
+          SYNC_REWRITE_OK_SQL,
           [
             item.id,
             item.headline?.trim() ?? "",
@@ -935,22 +932,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
         return "failed";
       };
       for (const item of failures) {
-        await client.query(
-          `UPDATE archive_items
-           SET rewrite_attempts = GREATEST(rewrite_attempts, $2),
-               hidden_reason = CASE
-                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN $3
-                 ELSE hidden_reason
-               END,
-               image_clean_state = CASE
-                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' AND image_clean_state = 'pending' THEN 'none'
-                 ELSE image_clean_state
-               END
-           WHERE id = $1
-             AND id NOT IN (SELECT id FROM admin_overrides)
-             AND id NOT IN (SELECT id FROM admin_deleted)`,
-          [item.id, item.attempts ?? 0, failCode(item.lastError)],
-        );
+        await client.query(SYNC_REWRITE_FAIL_SQL, [item.id, item.attempts ?? 0, failCode(item.lastError)]);
       }
       await client.query("COMMIT");
     } catch (error) {
@@ -992,6 +974,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
     list,
     search,
     get,
+    isHidden,
     async syncRewrites(snapshot) {
       await syncRewrites(snapshot);
     },
@@ -1115,6 +1098,54 @@ export const REWRITE_QUEUE_BASE = `source <> 'krasno'
          AND id NOT IN (SELECT id FROM admin_deleted)
          AND id NOT IN (SELECT id FROM admin_overrides)`;
 
+export const ARCHIVE_PUBLIC_WHERE = `
+    id NOT IN (SELECT id FROM admin_deleted)
+    AND COALESCE(hidden_reason, '') = ''
+    AND (
+      source = 'krasno'
+      OR id IN (SELECT id FROM admin_overrides)
+      OR COALESCE(rewritten_body, '') <> ''
+    )
+  `;
+
+export const SYNC_REWRITE_OK_SQL = `
+UPDATE archive_items
+SET rewritten_title = NULLIF($2, ''),
+    rewritten_lead = NULLIF($3, ''),
+    rewritten_body = COALESCE(NULLIF($5, ''), rewritten_body),
+    hidden_reason = CASE WHEN $6 = 'hide' THEN COALESCE(NULLIF($7, ''), 'moderation') ELSE NULL END,
+    image_clean_state = CASE WHEN $6 = 'hide' AND image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END,
+    rewrite_attempts = 0,
+    rubric = CASE
+      WHEN $4 IN ('news', 'объявления') THEN 'news'
+      WHEN $4 = 'афиша' THEN 'afisha'
+      WHEN $4 = 'транспорт' THEN CASE WHEN rubric IN ('road', 'transport') THEN rubric ELSE 'transport' END
+      WHEN $4 = 'жкх' THEN CASE WHEN rubric IN ('water', 'power') THEN rubric ELSE 'water' END
+      ELSE rubric
+    END
+WHERE id = $1
+  AND id NOT IN (SELECT id FROM admin_overrides)
+  AND id NOT IN (SELECT id FROM admin_deleted)
+  AND COALESCE(hidden_reason, '') <> 'admin'
+`;
+
+export const SYNC_REWRITE_FAIL_SQL = `
+UPDATE archive_items
+SET rewrite_attempts = GREATEST(rewrite_attempts, $2),
+    hidden_reason = CASE
+      WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN $3
+      ELSE hidden_reason
+    END,
+    image_clean_state = CASE
+      WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' AND image_clean_state = 'pending' THEN 'none'
+      ELSE image_clean_state
+    END
+WHERE id = $1
+  AND id NOT IN (SELECT id FROM admin_overrides)
+  AND id NOT IN (SELECT id FROM admin_deleted)
+  AND COALESCE(hidden_reason, '') <> 'admin'
+`;
+
 export const REWRITE_QUEUE_FRESH = `(
            first_seen >= $1::timestamptz
            OR COALESCE(published_at, first_seen) >= $1::timestamptz
@@ -1233,5 +1264,15 @@ export async function readArchiveItem(id: string): Promise<ItemResult> {
   } catch (error) {
     console.error(`[archive] материал: ${archiveError(error)}`);
     return { enabled: true, unavailable: true, item: null };
+  }
+}
+
+export async function archiveItemHidden(id: string): Promise<boolean> {
+  const store = sharedStore();
+  if (!store || !id) return false;
+  try {
+    return await store.isHidden(id);
+  } catch {
+    return false;
   }
 }

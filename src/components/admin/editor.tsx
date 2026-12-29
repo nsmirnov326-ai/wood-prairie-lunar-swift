@@ -21,6 +21,8 @@ export type EditorValue = {
   statusLabel?: string;
   statusReason?: string | null;
   photoLabel?: string;
+  hiddenReason?: string | null;
+  status?: string;
 };
 
 export function AdminEditor({
@@ -50,6 +52,10 @@ export function AdminEditor({
   const [drag, setDrag] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hiddenReason, setHiddenReason] = useState(initial.hiddenReason ?? null);
+  const [status, setStatus] = useState(initial.status ?? "");
+  const [statusLabel, setStatusLabel] = useState(initial.statusLabel ?? "");
+  const [statusReason, setStatusReason] = useState(initial.statusReason ?? null);
 
   useEffect(() => {
     return () => {
@@ -159,6 +165,33 @@ export function AdminEditor({
     else setNote("Удалить не вышло.");
   }
 
+  async function setVisibility(hidden: boolean) {
+    if (!initial.id) return;
+    setBusy(true);
+    setNote("");
+    try {
+      const response = await fetch("/api/admin/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "visibility", id: initial.id, hidden }),
+      });
+      if (!response.ok) throw new Error("visibility");
+      const fresh = await fetch(`/api/admin/posts?id=${encodeURIComponent(initial.id)}`);
+      if (!fresh.ok) throw new Error("reload");
+      const data = (await fresh.json()) as {
+        item: { hiddenReason: string | null; status: string; statusLabel: string; statusReason: string | null };
+      };
+      setHiddenReason(data.item.hiddenReason);
+      setStatus(data.item.status);
+      setStatusLabel(data.item.statusLabel);
+      setStatusReason(data.item.statusReason);
+    } catch {
+      setNote(hidden ? "Скрыть публикацию сейчас не получилось." : "Вернуть публикацию на сайт сейчас не получилось.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="admin-editor">
       <div className="admin-bar">
@@ -166,12 +199,22 @@ export function AdminEditor({
           <a href="/admin/posts">← К списку публикаций</a>
           <span className="admin-muted">
             {" "}
-            · {mode === "new" ? "Новая новость" : initial.statusLabel || "Статус неизвестен"}
-            {mode === "edit" && initial.statusReason ? ` · ${initial.statusReason}` : ""}
+            · {mode === "new" ? "Новая новость" : statusLabel || initial.statusLabel || "Статус неизвестен"}
+            {mode === "edit" && (statusReason ?? initial.statusReason) ? ` · ${statusReason ?? initial.statusReason}` : ""}
             {mode === "edit" && initial.photoLabel ? ` · ${initial.photoLabel}` : ""}
           </span>
         </div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+          {mode === "edit" && hiddenReason === "admin" ? (
+            <button className="admin-btn-ghost" type="button" disabled={busy} onClick={() => void setVisibility(false)}>
+              Вернуть на сайт
+            </button>
+          ) : null}
+          {mode === "edit" && hiddenReason !== "admin" && (status === "published" || initial.status === "published") ? (
+            <button className="admin-btn-ghost" type="button" disabled={busy} onClick={() => void setVisibility(true)}>
+              Скрыть временно
+            </button>
+          ) : null}
           {mode === "edit" ? (
             <button className="admin-btn-danger" type="button" onClick={() => void remove()}>
               Удалить
@@ -311,6 +354,11 @@ export function AdminEditor({
               <span>Основной текст</span>
               <textarea className="body" value={body} onChange={(e) => setBody(e.target.value)} />
             </label>
+            {mode === "edit" ? (
+              <p className="admin-note">
+                Временное скрытие убирает материал с сайта и оставляет его в админке. Вернуть можно одним нажатием.
+              </p>
+            ) : null}
             {note ? <p className="admin-error">{note}</p> : null}
           </div>
         </div>

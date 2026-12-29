@@ -40,7 +40,7 @@ export const loadArchiveItem = createServerFn({ method: "GET" })
     return { id: typeof body.id === "string" ? body.id : "" };
   })
   .handler(async ({ data }) => {
-    const { readArchiveItem } = await import("./store.ts");
+    const { archiveItemHidden, readArchiveItem } = await import("./store.ts");
     const { articleFromCache, expandArchiveCard } = await import("./live.ts");
     const { paintCards } = await import("../admin/store.ts");
     const paint = async (item: ArchiveCard | null) => {
@@ -63,6 +63,9 @@ export const loadArchiveItem = createServerFn({ method: "GET" })
       } catch {
         return { ...found, item: publish(await paint(found.item)) };
       }
+    }
+    if (found.enabled && (await archiveItemHidden(data.id))) {
+      return { ...found, item: null };
     }
     try {
       const live = await articleFromCache(data.id);

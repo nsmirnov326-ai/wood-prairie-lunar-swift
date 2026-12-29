@@ -33,7 +33,7 @@ const HIDE_LABEL: Record<string, string> = {
   other_town: "другой город",
   spam: "спам",
   moderation: "модерация",
-  admin: "скрыто редакцией",
+  admin: "Скрыто вручную",
 };
 
 export function asAdminTab(value: string | null | undefined): AdminTab {
@@ -123,6 +123,14 @@ export function classifyPublication(input: StatusInput): PublicationView {
       label: "Ошибка",
       reason: detail,
       tone: "fail",
+    };
+  }
+  if (hidden === "admin") {
+    return {
+      status: "not_published",
+      label: "Скрыто вручную",
+      reason: "Скрыто вручную редакцией",
+      tone: "hide",
     };
   }
   if (hidden) {

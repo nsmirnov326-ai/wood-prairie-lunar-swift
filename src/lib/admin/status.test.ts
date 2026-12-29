@@ -32,6 +32,16 @@ test("classifies published, queued and not_published without mixing them", () =>
   const spam = classifyPublication({ ...base, hiddenReason: "spam", rewrittenBody: "Текст модели." });
   assert.equal(spam.status, "not_published");
   assert.equal(spam.reason, "Отклонено редактурой: спам");
+  const manual = classifyPublication({
+    ...base,
+    hiddenReason: "admin",
+    rewrittenBody: "Готовый текст, который редакция временно сняла.",
+  });
+  assert.equal(manual.status, "not_published");
+  assert.equal(manual.label, "Скрыто вручную");
+  assert.equal(manual.reason, "Скрыто вручную редакцией");
+  assert.equal(manual.tone, "hide");
+  assert.equal(isPublicArchiveRow({ ...base, rewrittenBody: "Текст.", hiddenReason: "admin" }), false);
   const bot = classifyPublication({
     ...base,
     title: "Пишите в бот",

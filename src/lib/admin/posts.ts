@@ -35,6 +35,7 @@ export type AdminPost = {
   statusLabel: string;
   statusReason: string | null;
   statusTone: StatusTone;
+  hiddenReason: string | null;
   imageCleanState: string | null;
   photoLabel: string;
 };
@@ -52,6 +53,7 @@ export type AdminPostListItem = {
   statusLabel: string;
   statusReason: string | null;
   statusTone: StatusTone;
+  hiddenReason: string | null;
   imageCleanState: string | null;
   photoLabel: string;
 };
@@ -175,6 +177,7 @@ function shown(row: Row): AdminPost {
     statusLabel: view.label,
     statusReason: view.reason,
     statusTone: view.tone,
+    hiddenReason: row.hidden_reason,
     imageCleanState: row.image_clean_state,
     photoLabel: photoCleanLabel(row.image_clean_state, Boolean(usable || row.image_url)),
   };
@@ -225,6 +228,7 @@ function listItem(row: Row): AdminPostListItem {
     statusLabel: post.statusLabel,
     statusReason: post.statusReason,
     statusTone: post.statusTone,
+    hiddenReason: post.hiddenReason,
     imageCleanState: post.imageCleanState,
     photoLabel: post.photoLabel,
   };
@@ -298,6 +302,7 @@ export async function retryAdminRewrite(id: string): Promise<void> {
   const current = await readAdminPost(id);
   if (!current) throw new Error("missing");
   if (current.manual) throw new Error("manual");
+  if (current.hiddenReason === "admin") throw new Error("status");
   if (current.status !== "not_published") throw new Error("status");
   const pool = await readyPool();
   if (!pool) throw new Error("store");
@@ -311,7 +316,8 @@ export async function retryAdminRewrite(id: string): Promise<void> {
      WHERE id = $1
        AND id NOT IN (SELECT id FROM admin_deleted)
        AND id NOT IN (SELECT id FROM admin_overrides)
-       AND source <> 'krasno'`,
+       AND source <> 'krasno'
+       AND COALESCE(hidden_reason, '') <> 'admin'`,
     [id],
   );
   await forgetRewrite(id);
@@ -349,7 +355,48 @@ async function clearHidden(id: string): Promise<void> {
   await pool.query(
     `UPDATE archive_items
      SET hidden_reason = NULL, rewrite_attempts = 0
-     WHERE id = $1`,
+     WHERE id = $1
+       AND COALESCE(hidden_reason, '') <> 'admin'`,
+    [id],
+  );
+}
+
+export async function setManualHidden(id: string, hidden: boolean): Promise<void> {
+  const current = await readAdminPost(id);
+  if (!current) throw new Error("missing");
+  const pool = await readyPool();
+  if (!pool) throw new Error("store");
+  if (hidden) {
+    if (current.status !== "published" && current.hiddenReason !== "admin") throw new Error("status");
+    await pool.query(
+      `UPDATE archive_items
+       SET hidden_reason = 'admin',
+           image_clean_state = CASE WHEN image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END
+       WHERE id = $1
+         AND id NOT IN (SELECT id FROM admin_deleted)`,
+      [id],
+    );
+    return;
+  }
+  if (current.hiddenReason !== "admin") throw new Error("status");
+  await pool.query(
+    `UPDATE archive_items
+     SET hidden_reason = NULL,
+         image_clean_state = CASE
+           WHEN image_url IS NOT NULL
+            AND COALESCE(image_clean, '') = ''
+            AND COALESCE(image_clean_state, 'none') = 'none'
+            AND (
+              source = 'krasno'
+              OR id IN (SELECT id FROM admin_overrides)
+              OR COALESCE(rewritten_body, '') <> ''
+            )
+           THEN 'pending'
+           ELSE image_clean_state
+         END
+     WHERE id = $1
+       AND hidden_reason = 'admin'
+       AND id NOT IN (SELECT id FROM admin_deleted)`,
     [id],
   );
 }
