@@ -6,6 +6,7 @@ export type WeatherView = {
   temp: string;
   label: string;
   kind: WeatherKind;
+  tip: string;
   min: string | null;
   max: string | null;
   updatedAt: string;
@@ -52,6 +53,21 @@ export function weatherLabel(code: number): string {
   return "Погода";
 }
 
+export function clothingTip(feelsLike: number, kind: WeatherKind, windMs: number): string {
+  if (feelsLike <= -15) return "Тёплый пуховик, шарф и варежки";
+  if (feelsLike <= -5) return "Зимняя куртка, шапка и перчатки";
+  if (kind === "snow" && feelsLike <= 2) return "Тёплая куртка и шапка, под ногами скользко";
+  if (kind === "rain" || kind === "storm") {
+    return feelsLike <= 8 ? "Куртка, зонт и непромокаемая обувь" : "Захватите зонт и удобную обувь";
+  }
+  if (feelsLike <= 2) return "Куртка и шапка, на улице промозгло";
+  if (windMs >= 8 && feelsLike <= 16) return "Ветрено, лучше куртка с капюшоном";
+  if (feelsLike <= 11) return "Демисезонная куртка или пальто";
+  if (feelsLike <= 18) return "Ветровка или толстовка, к вечеру прохладнее";
+  if (feelsLike <= 24) return "Хватит лёгкой одежды";
+  return "Жарко — лёгкая одежда и вода с собой";
+}
+
 function readCoords(): { lat: string; lon: string; tz: string } {
   const lat = process.env["WEATHER_LAT"]?.trim() || DEFAULT_LAT;
   const lon = process.env["WEATHER_LON"]?.trim() || DEFAULT_LON;
@@ -72,14 +88,19 @@ export async function loadCityWeather(
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
     `&longitude=${encodeURIComponent(lon)}` +
-    `&current=temperature_2m,weather_code` +
+    `&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m` +
     `&daily=temperature_2m_max,temperature_2m_min` +
-    `&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
+    `&wind_speed_unit=ms&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
   try {
     const res = await fetchImpl(url, { signal: AbortSignal.timeout(5000) });
     if (!res.ok) return cache?.value ?? null;
     const data = (await res.json()) as {
-      current?: { temperature_2m?: number; weather_code?: number };
+      current?: {
+        temperature_2m?: number;
+        apparent_temperature?: number;
+        weather_code?: number;
+        wind_speed_10m?: number;
+      };
       daily?: { temperature_2m_max?: number[]; temperature_2m_min?: number[] };
     };
     const currentTemp = data.current?.temperature_2m;
@@ -87,13 +108,23 @@ export async function loadCityWeather(
     if (typeof currentTemp !== "number" || !Number.isFinite(currentTemp)) {
       return cache?.value ?? null;
     }
+    const feelsLike =
+      typeof data.current?.apparent_temperature === "number" && Number.isFinite(data.current.apparent_temperature)
+        ? data.current.apparent_temperature
+        : currentTemp;
+    const windMs =
+      typeof data.current?.wind_speed_10m === "number" && Number.isFinite(data.current.wind_speed_10m)
+        ? data.current.wind_speed_10m
+        : 0;
+    const kind = typeof code === "number" ? weatherKind(code) : "cloudy";
     const maxVal = data.daily?.temperature_2m_max?.[0];
     const minVal = data.daily?.temperature_2m_min?.[0];
     const value: WeatherView = {
       ok: true,
       temp: formatTemp(currentTemp),
       label: typeof code === "number" ? weatherLabel(code) : "Погода",
-      kind: typeof code === "number" ? weatherKind(code) : "cloudy",
+      kind,
+      tip: clothingTip(feelsLike, kind, windMs),
       min: typeof minVal === "number" && Number.isFinite(minVal) ? formatTemp(minVal) : null,
       max: typeof maxVal === "number" && Number.isFinite(maxVal) ? formatTemp(maxVal) : null,
       updatedAt: new Date(now).toISOString(),

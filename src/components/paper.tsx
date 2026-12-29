@@ -158,6 +158,7 @@ type WeatherBadgeData = {
   temp?: string;
   label?: string;
   kind?: WeatherKind;
+  tip?: string;
   min?: string | null;
   max?: string | null;
 };
@@ -261,15 +262,23 @@ function WeatherBadge() {
     };
   }, []);
   if (!weather?.ok || !weather.temp) return null;
-  const range = weather.min && weather.max ? ` (от ${weather.min} до ${weather.max})` : "";
-  const title = `Погода сегодня: ${weather.temp}, ${weather.label ?? ""}${range}`;
+  const range = weather.min && weather.max ? `${weather.min}…${weather.max}` : "";
+  const tipPart = weather.tip ? `. ${weather.tip}` : "";
+  const title = `Погода сегодня: ${weather.temp}, ${weather.label ?? ""}${range ? ` (${range})` : ""}${tipPart}`;
   return (
     <span className="tear tear-w" title={title} aria-label={title}>
       <WeatherIcon kind={weather.kind ?? "cloudy"} />
       <span className="w-meta">
         <b>{weather.temp}</b>
         <small>{weather.label}</small>
+        {range ? <span className="w-rng">{range}</span> : null}
       </span>
+      {weather.tip ? (
+        <span className="w-tip">
+          <span className="w-tip-h">Что надеть</span>
+          <span className="w-tip-t">{weather.tip}</span>
+        </span>
+      ) : null}
     </span>
   );
 }
