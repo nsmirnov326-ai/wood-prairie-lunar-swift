@@ -28,8 +28,8 @@ export function cleanConfigFrom(source: {
   const env = source.env ?? process.env;
   const account = source.account?.trim() || readEnv("CLOUDFLARE_ACCOUNT_ID", env) || DEFAULT_CF_ACCOUNT;
   const token = source.token?.trim() || readEnv("CLOUDFLARE_API_TOKEN", env) || null;
-  const capRaw = Number(source.cap ?? readEnv("CLOUDFLARE_IMAGE_CAP", env) ?? 30);
-  const cap = Number.isFinite(capRaw) ? Math.min(200, Math.max(0, Math.floor(capRaw))) : 30;
+  const capRaw = Number(source.cap ?? readEnv("CLOUDFLARE_IMAGE_CAP", env) ?? 1000);
+  const cap = Number.isFinite(capRaw) ? Math.min(100_000, Math.max(0, Math.floor(capRaw))) : 1000;
   const enabled = source.enabled === "0" ? false : source.enabled === "1" ? true : Boolean(token);
   return { enabled: enabled && Boolean(token) && cap > 0, accountId: account, token, cap, used: source.used ?? 0, errors: source.errors ?? 0 };
 }
