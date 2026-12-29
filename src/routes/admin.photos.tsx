@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { formatMoscowCleanedAt } from "@/lib/photos/persist";
 
 export const Route = createFileRoute("/admin/photos")({
   validateSearch: (search: Record<string, unknown>): { tab?: Tab } => ({
@@ -24,6 +25,8 @@ type Item = {
   hasClean: boolean;
   originalThumb: string | null;
   cleanThumb: string | null;
+  cleanedAt: string | null;
+  cleanNote: string | null;
 };
 
 type Counts = { all: number; pending: number; ok: number; failed: number; original: number };
@@ -38,7 +41,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 const STATE_LABEL: Record<string, string> = {
   pending: "Ожидает",
-  ok: "Очищено",
+  ok: "Обработано",
   failed: "Ошибка",
   none: "Без чистки",
 };
@@ -65,6 +68,7 @@ function PhotosPage() {
   const [busy, setBusy] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState<Item | null>(null);
+  const [zoom, setZoom] = useState<"original" | "clean" | null>(null);
 
   async function load(nextTab = tab, nextQ = q) {
     const params = new URLSearchParams();
@@ -104,6 +108,11 @@ function PhotosPage() {
     }
   }
 
+  function openCompare(item: Item) {
+    setZoom(null);
+    setOpen(item);
+  }
+
   const empty = useMemo(() => !items.length, [items.length]);
 
   return (
@@ -111,7 +120,9 @@ function PhotosPage() {
       <div className="admin-head">
         <h1>Книжка фото</h1>
       </div>
-      <p className="admin-muted admin-photos-lead">Очередь чистки Cloudflare: оригинал слева, очищенный кадр справа.</p>
+      <p className="admin-muted admin-photos-lead">
+        Очередь обработки: слева исходный кадр «До», справа обработанный кадр «После».
+      </p>
       <div className="admin-tabs" role="tablist" aria-label="Статус чистки фото">
         {TABS.map((item) => (
           <button
@@ -151,15 +162,22 @@ function PhotosPage() {
               </span>
             </div>
             <p className="admin-muted">Попыток: {item.attempts}</p>
+            {item.cleanedAt || item.cleanNote ? (
+              <p className="admin-photo-meta">
+                {item.cleanedAt ? `Обработано ${formatMoscowCleanedAt(item.cleanedAt)}` : null}
+                {item.cleanedAt && item.cleanNote ? " · " : null}
+                {item.cleanNote}
+              </p>
+            ) : null}
             {item.error ? <p className="admin-error">{item.error}</p> : null}
             <div className="admin-photo-pair">
-              <button type="button" className="admin-photo-shot" onClick={() => setOpen(item)} disabled={!item.originalThumb}>
-                <span>До (Оригинал)</span>
-                {item.originalThumb ? <img src={item.originalThumb} alt="Оригинал" /> : <em>Нет кадра</em>}
+              <button type="button" className="admin-photo-shot" onClick={() => openCompare(item)} disabled={!item.originalThumb}>
+                <span>До (оригинал)</span>
+                {item.originalThumb ? <img src={item.originalThumb} alt="До (оригинал)" /> : <em>Нет кадра</em>}
               </button>
-              <button type="button" className="admin-photo-shot" onClick={() => setOpen(item)} disabled={!item.cleanThumb}>
-                <span>После (Очищено)</span>
-                {item.cleanThumb ? <img src={item.cleanThumb} alt="Очищено" /> : <em>Ещё нет</em>}
+              <button type="button" className="admin-photo-shot" onClick={() => openCompare(item)} disabled={!item.cleanThumb && !item.originalThumb}>
+                <span>После (обработано)</span>
+                {item.cleanThumb ? <img src={item.cleanThumb} alt="После (обработано)" /> : <em>Ещё нет</em>}
               </button>
             </div>
             <div className="admin-photo-actions">
@@ -195,23 +213,97 @@ function PhotosPage() {
       </div>
       {note ? <p className="admin-error">{note}</p> : null}
       {open ? (
-        <div className="admin-modal" role="dialog" aria-modal="true" aria-label="Сравнение фото" onClick={() => setOpen(null)}>
-          <div className="admin-card admin-photo-compare" onClick={(event) => event.stopPropagation()}>
+        <div
+          className="admin-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Сравнение фото"
+          onClick={() => {
+            setOpen(null);
+            setZoom(null);
+          }}
+        >
+          <div className={`admin-card admin-photo-compare${zoom ? " is-zoomed" : ""}`} onClick={(event) => event.stopPropagation()}>
             <div className="admin-head">
               <h2>{open.title}</h2>
-              <button className="admin-btn-ghost" type="button" onClick={() => setOpen(null)}>
+              <button
+                className="admin-btn-ghost"
+                type="button"
+                onClick={() => {
+                  setOpen(null);
+                  setZoom(null);
+                }}
+              >
                 Закрыть
               </button>
             </div>
-            <div className="admin-photo-pair large">
-              <figure>
-                <figcaption>До (Оригинал)</figcaption>
-                {open.originalThumb ? <img src={open.originalThumb} alt="Оригинал крупно" /> : <p className="admin-note">Оригинала нет</p>}
+            {open.cleanedAt || open.cleanNote ? (
+              <p className="admin-photo-meta">
+                {open.cleanedAt ? `Обработано ${formatMoscowCleanedAt(open.cleanedAt)}` : null}
+                {open.cleanedAt && open.cleanNote ? " · " : null}
+                {open.cleanNote}
+              </p>
+            ) : null}
+            <div className={`admin-photo-pair large${zoom ? " zoomed" : ""}`}>
+              <figure className={zoom === "clean" ? "is-hidden" : undefined}>
+                <figcaption>До</figcaption>
+                {open.originalThumb ? (
+                  <button type="button" className="admin-photo-zoom" onClick={() => setZoom(zoom === "original" ? null : "original")}>
+                    <img
+                      className={zoom === "original" ? "is-zoom" : undefined}
+                      src={open.originalThumb}
+                      alt="До, оригинал крупно"
+                    />
+                  </button>
+                ) : (
+                  <p className="admin-note">Оригинала нет</p>
+                )}
               </figure>
-              <figure>
-                <figcaption>После (Очищено)</figcaption>
-                {open.cleanThumb ? <img src={open.cleanThumb} alt="Очищено крупно" /> : <p className="admin-note">Очищенного кадра ещё нет</p>}
+              <figure className={zoom === "original" ? "is-hidden" : undefined}>
+                <figcaption>После</figcaption>
+                {open.cleanThumb ? (
+                  <button type="button" className="admin-photo-zoom" onClick={() => setZoom(zoom === "clean" ? null : "clean")}>
+                    <img
+                      className={zoom === "clean" ? "is-zoom" : undefined}
+                      src={open.cleanThumb}
+                      alt="После, обработано крупно"
+                    />
+                  </button>
+                ) : (
+                  <p className="admin-note">Обработанного кадра ещё нет</p>
+                )}
               </figure>
+            </div>
+            <p className="admin-muted admin-photo-zoom-hint">
+              {zoom ? "Нажмите на кадр ещё раз, чтобы вернуть сравнение." : "Нажмите на кадр, чтобы открыть его крупно."}
+            </p>
+            <div className="admin-photo-actions">
+              <div className="admin-switch admin-photo-toggle">
+                <button
+                  type="button"
+                  className={open.show === "clean" ? "on" : undefined}
+                  disabled={busy === open.id + "show"}
+                  onClick={() => void act("show", open.id, { show: "clean" })}
+                >
+                  Показать чистое
+                </button>
+                <button
+                  type="button"
+                  className={open.show === "original" ? "on" : undefined}
+                  disabled={busy === open.id + "show"}
+                  onClick={() => void act("show", open.id, { show: "original" })}
+                >
+                  Показать оригинал
+                </button>
+              </div>
+              <button
+                className="admin-btn-ghost"
+                type="button"
+                disabled={busy === open.id + "retry"}
+                onClick={() => void act("retry", open.id)}
+              >
+                Повторить
+              </button>
             </div>
           </div>
         </div>

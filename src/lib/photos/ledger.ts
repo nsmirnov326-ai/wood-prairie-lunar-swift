@@ -2,6 +2,7 @@ import pg from "pg";
 import { sharedStore } from "../archive/store.ts";
 import { readEnv } from "../env.server.ts";
 import { humanCleanError } from "./clean.ts";
+import { photoThumbUrl } from "./persist.ts";
 import { kickPhotoClean } from "./run.ts";
 
 export type SqlClient = {
@@ -35,6 +36,8 @@ export type PhotoLedgerItem = {
   hasClean: boolean;
   originalThumb: string | null;
   cleanThumb: string | null;
+  cleanedAt: string | null;
+  cleanNote: string | null;
 };
 
 export type PhotoLedger = {
@@ -74,7 +77,7 @@ export function asPhotoTab(value: string | null | undefined): PhotoTab {
 }
 
 function thumbUrl(id: string, side: "original" | "clean"): string {
-  return `/api/admin/photos/image?id=${encodeURIComponent(id)}&side=${side}`;
+  return photoThumbUrl(id, side);
 }
 
 function shownTitle(row: { override_headline: string | null; rewritten_title: string | null; title: string }): string {
@@ -108,6 +111,8 @@ type ListRow = {
   image_clean_attempts: number | null;
   image_show: string | null;
   image_clean_error: string | null;
+  image_cleaned_at: Date | string | null;
+  image_clean_note: string | null;
   has_original: boolean;
   has_clean: boolean;
 };
@@ -143,6 +148,7 @@ export async function readPhotoLedger(
     `SELECT a.id, a.title, a.rewritten_title, o.headline AS override_headline,
             a.source, COALESCE(NULLIF(a.source_title, ''), a.source) AS source_title,
             a.published_at, a.image_clean_state, a.image_clean_attempts, a.image_show, a.image_clean_error,
+            a.image_cleaned_at, a.image_clean_note,
             (a.image_original IS NOT NULL OR a.image_url IS NOT NULL) AS has_original,
             (a.image_clean IS NOT NULL) AS has_clean
      FROM archive_items a
@@ -172,6 +178,8 @@ export async function readPhotoLedger(
         hasClean: Boolean(row.has_clean),
         originalThumb: row.has_original ? thumbUrl(row.id, "original") : null,
         cleanThumb: row.has_clean ? thumbUrl(row.id, "clean") : null,
+        cleanedAt: iso(row.image_cleaned_at),
+        cleanNote: row.image_clean_note?.trim() || null,
       };
     }),
   };

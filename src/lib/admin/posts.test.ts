@@ -228,3 +228,70 @@ test("run_now clears a queued post older than a day and starts DeepSeek", async 
     await pg.close();
   }
 });
+
+test("admin post detail returns original, clean, and processing metadata", async () => {
+  const { pg, sql } = await db();
+  const previous = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_PASSWORD = "desk-secret";
+  const original =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+  const clean =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  try {
+    await sql.query(
+      `INSERT INTO archive_items (
+         id, source, source_title, url, title, lead, body, rubric, published_at,
+         image_url, fingerprint, first_seen, last_seen, rewritten_body, image_clean_state,
+         image_original, image_clean, image_show, image_cleaned_at, image_clean_note
+       ) VALUES (
+         'photo/1', 'kraftyou', 'Крафт', 'https://t.me/photo/1', 'Двор', '', 'Во дворе поставили лавку.',
+         'news', '2026-12-29T08:00:00Z', $1, 'photo/1', '2026-12-29T08:00:00Z', '2026-12-29T08:00:00Z',
+         'Во дворе поставили лавку.', 'ok', $1, $2, 'clean', '2026-12-29T08:45:00Z',
+         'Обрезана нижняя плашка + очистка и улучшение Cloudflare'
+       )`,
+      [original, clean],
+    );
+    const stored = await sql.query<{
+      image_original: string;
+      image_clean: string;
+      image_cleaned_at: Date | string;
+      image_clean_note: string;
+    }>(`SELECT image_original, image_clean, image_cleaned_at, image_clean_note FROM archive_items WHERE id = 'photo/1'`);
+    assert.equal(stored.rows[0]?.image_original, original);
+    assert.equal(stored.rows[0]?.image_clean, clean);
+    assert.notEqual(stored.rows[0]?.image_original, stored.rows[0]?.image_clean);
+    assert.equal(stored.rows[0]?.image_clean_note, "Обрезана нижняя плашка + очистка и улучшение Cloudflare");
+
+    const post = await readAdminPost("photo/1");
+    assert.equal(post?.imageCleanState, "ok");
+    assert.match(post?.imageOriginal ?? "", /side=original/);
+    assert.match(post?.imageClean ?? "", /side=clean/);
+    assert.equal(post?.imageCleanedAt, "2026-12-29T08:45:00.000Z");
+    assert.equal(post?.imageCleanNote, "Обрезана нижняя плашка + очистка и улучшение Cloudflare");
+    assert.equal((post?.imageOriginal ?? "").includes("base64"), false);
+    assert.equal((post?.imageClean ?? "").includes("base64"), false);
+
+    const cookie = `ks_admin=${encodeURIComponent(signAdminSession("desk-secret"))}`;
+    const response = await handleAdminPosts(
+      new Request("http://local/api/admin/posts?id=photo/1", { headers: { cookie } }),
+    );
+    assert.equal(response.status, 200);
+    const payload = (await response.json()) as {
+      item: {
+        imageOriginal: string | null;
+        imageClean: string | null;
+        imageCleanedAt: string | null;
+        imageCleanNote: string | null;
+      };
+    };
+    assert.match(payload.item.imageOriginal ?? "", /\/api\/admin\/photos\/image\?/);
+    assert.match(payload.item.imageClean ?? "", /side=clean/);
+    assert.equal(payload.item.imageCleanedAt, "2026-12-29T08:45:00.000Z");
+    assert.equal(payload.item.imageCleanNote, "Обрезана нижняя плашка + очистка и улучшение Cloudflare");
+  } finally {
+    bindAdminSql(null);
+    if (previous === undefined) delete process.env.ADMIN_PASSWORD;
+    else process.env.ADMIN_PASSWORD = previous;
+    await pg.close();
+  }
+});

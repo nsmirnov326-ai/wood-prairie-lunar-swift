@@ -49,17 +49,20 @@ async function seed(
     error?: string | null;
     clean?: string | null;
     original?: string;
+    cleanedAt?: string | null;
+    cleanNote?: string | null;
   },
 ) {
   await sql.query(
     `INSERT INTO archive_items (
        id, source, source_title, url, title, lead, body, rubric, published_at,
        image_url, fingerprint, first_seen, last_seen, rewritten_title, rewritten_body,
-       image_original, image_clean, image_show, image_clean_attempts, image_clean_state, image_clean_error
+       image_original, image_clean, image_show, image_clean_attempts, image_clean_state, image_clean_error,
+       image_cleaned_at, image_clean_note
      ) VALUES (
        $1,$2,$3,$4,$5,'','текст новости для книжки фото','news',$6,
        $7,$1,$6,$6,$5,'готовый пересказ',
-       $7,$8,$9,$10,$11,$12
+       $7,$8,$9,$10,$11,$12,$13,$14
      )`,
     [
       row.id,
@@ -74,6 +77,8 @@ async function seed(
       row.attempts ?? 0,
       row.state,
       row.error ?? null,
+      row.cleanedAt ?? null,
+      row.cleanNote ?? null,
     ],
   );
 }
@@ -122,6 +127,8 @@ test("photo ledger counts tabs and keeps blobs out of the list payload", async (
     state: "ok",
     clean: CLEAN,
     attempts: 1,
+    cleanedAt: "2026-12-29T08:45:00.000Z",
+    cleanNote: "Очистка и улучшение качества Cloudflare",
   });
   await seed(sql, {
     id: "p/fail",
@@ -168,6 +175,19 @@ test("photo ledger counts tabs and keeps blobs out of the list payload", async (
     cleaned.items.map((item) => item.id),
     ["p/ok"],
   );
+  assert.equal(cleaned.items[0]?.hasOriginal, true);
+  assert.equal(cleaned.items[0]?.hasClean, true);
+  assert.match(cleaned.items[0]?.originalThumb ?? "", /side=original/);
+  assert.match(cleaned.items[0]?.cleanThumb ?? "", /side=clean/);
+  assert.equal(cleaned.items[0]?.cleanedAt, "2026-12-29T08:45:00.000Z");
+  assert.equal(cleaned.items[0]?.cleanNote, "Очистка и улучшение качества Cloudflare");
+  const stored = await sql.query<{ image_original: string; image_clean: string; image_cleaned_at: Date | string; image_clean_note: string }>(
+    `SELECT image_original, image_clean, image_cleaned_at, image_clean_note FROM archive_items WHERE id = 'p/ok'`,
+  );
+  assert.equal(stored.rows[0]?.image_original, PIXEL);
+  assert.equal(stored.rows[0]?.image_clean, CLEAN);
+  assert.notEqual(stored.rows[0]?.image_original, stored.rows[0]?.image_clean);
+  assert.equal(stored.rows[0]?.image_clean_note, "Очистка и улучшение качества Cloudflare");
   const failed = await readPhotoLedger(sql, { tab: "failed" });
   assert.equal(failed.items[0]?.error, "Фильтр безопасности Cloudflare отклонил фото (часто на постерах и крупных лицах)");
   const original = await readPhotoLedger(sql, { tab: "original" });
@@ -276,9 +296,14 @@ test("admin photos api stays closed without a session and serves thumbs with one
     const listed = await handleAdminPhotos(new Request("http://local/api/admin/photos?tab=ok", { headers: { cookie } }));
     assert.equal(listed.status, 200);
     assert.equal(listed.headers.get("cache-control"), "no-store");
-    const payload = (await listed.json()) as { counts: { ok: number }; items: { id: string; cleanThumb: string }[] };
+    const payload = (await listed.json()) as {
+      counts: { ok: number };
+      items: { id: string; cleanThumb: string; originalThumb: string; cleanedAt: string | null; cleanNote: string | null }[];
+    };
     assert.equal(payload.counts.ok, 1);
     assert.equal(payload.items[0]?.id, "p/thumb");
+    assert.match(payload.items[0]?.originalThumb ?? "", /side=original/);
+    assert.match(payload.items[0]?.cleanThumb ?? "", /side=clean/);
     assert.equal(JSON.stringify(payload).includes("base64"), false);
 
     const image = await handleAdminPhotoImage(
