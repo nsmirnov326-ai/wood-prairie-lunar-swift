@@ -28,6 +28,9 @@ function AdminLayout() {
             <a href="/admin/monitoring" className={path === "/admin/monitoring" ? "on" : undefined}>
               Мониторинг
             </a>
+            <a href="/admin/status" className={path === "/admin/status" ? "on" : undefined}>
+              Сейчас в городе
+            </a>
             <a href="/admin/posts" className={path === "/admin/posts" ? "on" : undefined}>
               Публикации
             </a>

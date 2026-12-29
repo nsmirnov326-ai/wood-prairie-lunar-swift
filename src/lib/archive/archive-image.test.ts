@@ -166,6 +166,7 @@ test(
             "0011_classifieds_moderation.sql",
             "0012_admin_ads.sql",
             "0013_photo_ledger.sql",
+            "0014_city_status.sql",
           ],
         );
       } finally {

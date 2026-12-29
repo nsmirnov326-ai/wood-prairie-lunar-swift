@@ -359,7 +359,45 @@ export async function getCityDigest(): Promise<CityDigest> {
   return await withAdmin(await withLlm(loaded.digest ?? loaded.raw ?? emptyDigest(now), now));
 }
 
-export async function getCityPages(now = Date.now()): Promise<PageBundle> {
+async function withStoredFeed(pages: PageBundle, now: number): Promise<PageBundle> {
+  try {
+    const { loadStoredFeed } = await import("./archive/feed.ts");
+    const stored = await loadStoredFeed(now);
+    if (!stored) return pages;
+    return {
+      ...pages,
+      origin: pages.origin === "static" ? "cache" : pages.origin,
+      news: stored.home,
+      notices: stored.notices,
+      events: stored.events,
+    };
+  } catch {
+    return pages;
+  }
+}
+
+async function withCityStatus(pages: PageBundle, now: number): Promise<PageBundle> {
+  try {
+    const { overlayCityPages } = await import("./city-status.ts");
+    return await overlayCityPages(pages, now);
+  } catch {
+    return pages;
+  }
+}
+
+export function peekAutomaticCitySlots(now = Date.now()): PageBundle["slots"] | null {
+  const digest = peekCachedDigest();
+  return digest ? panelSlots(digest, now) : null;
+}
+
+export async function getAutomaticCitySlots(now = Date.now()): Promise<PageBundle["slots"]> {
+  const peeked = peekAutomaticCitySlots(now);
+  if (peeked) return peeked;
+  const pages = await getCityPages(now, { overlay: false });
+  return pages.slots;
+}
+
+export async function getCityPages(now = Date.now(), options: { overlay?: boolean } = {}): Promise<PageBundle> {
   let pages: PageBundle;
   try {
     const loaded = await loadCityDigest(now);
@@ -375,18 +413,7 @@ export async function getCityPages(now = Date.now()): Promise<PageBundle> {
   } catch {
     pages = pagesFromDigest(null, "static", now);
   }
-  try {
-    const { loadStoredFeed } = await import("./archive/feed.ts");
-    const stored = await loadStoredFeed(now);
-    if (!stored) return pages;
-    return {
-      ...pages,
-      origin: pages.origin === "static" ? "cache" : pages.origin,
-      news: stored.home,
-      notices: stored.notices,
-      events: stored.events,
-    };
-  } catch {
-    return pages;
-  }
+  pages = await withStoredFeed(pages, now);
+  if (options.overlay === false) return pages;
+  return withCityStatus(pages, now);
 }

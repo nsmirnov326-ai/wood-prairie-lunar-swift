@@ -142,8 +142,11 @@ function SummaryPage() {
       <section className="admin-summary-city">
         <div className="admin-head">
           <h2>Сейчас в городе</h2>
-          {data.city.updatedAt ? <p className="admin-muted">Обновлено {formatWhen(data.city.updatedAt)}</p> : null}
+          <a className="admin-summary-more" href="/admin/status">
+            Управлять →
+          </a>
         </div>
+        {data.city.updatedAt ? <p className="admin-muted">Обновлено {formatWhen(data.city.updatedAt)}</p> : null}
         {data.city.empty ? (
           <p className="admin-note">Сейчас на сайте нет свежих сообщений о воде, свете и дорогах.</p>
         ) : (
