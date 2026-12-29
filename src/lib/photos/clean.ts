@@ -50,8 +50,8 @@ export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImp
   const pad = await padToSquare(input);
   const form = new FormData();
   form.append("prompt", CLEAN_PROMPT);
-  form.append("width", "1024");
-  form.append("height", "1024");
+  form.append("width", "768");
+  form.append("height", "768");
   form.append("input_image_0", new Blob([new Uint8Array(pad.jpeg)], { type: "image/jpeg" }), "photo.jpg");
   const response = await fetchImpl(
     `https://api.cloudflare.com/client/v4/accounts/${config.accountId}/ai/run/@cf/black-forest-labs/flux-2-klein-9b`,

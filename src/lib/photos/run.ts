@@ -221,30 +221,38 @@ async function failStuck(pool: pg.Pool): Promise<void> {
   );
 }
 
+function isRateLimitError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error);
+  return /\b429\b|rate.?limit|too many|quota/i.test(msg);
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function cleanRow(
   pool: pg.Pool,
   row: CleanRow,
   config: CleanConfig,
   fetchImpl: typeof fetch,
   now: number,
-  allowCloudflare = true,
-): Promise<"ok" | "ok_local" | "fail" | "skip"> {
+): Promise<"ok" | "fail" | "rate_limit" | "skip"> {
   if (kraftyouBotPost(row.source, row.title, row.body)) return "skip";
   if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) return "skip";
+  if (!config.enabled || !config.token) return "skip";
   try {
-    const input = await downloadPhoto(row.image_url, fetchImpl);
-    const banner = await cropBottomBanner(input).catch(() => ({ buffer: input, cropped: false, cutY: null }));
-    if (banner.cropped) {
-      const data = `data:image/jpeg;base64,${banner.buffer.toString("base64")}`;
-      await markCleanOk(pool, row.id, data, now);
-      return "ok_local";
-    }
-    if (!allowCloudflare || !config.enabled || !config.token) return "skip";
-    const cleaned = await cleanOneImage(input, config, fetchImpl);
+    const raw = await downloadPhoto(row.image_url, fetchImpl);
+    const banner = await cropBottomBanner(raw).catch(() => ({ buffer: raw, cropped: false, cutY: null }));
+    const cleaned = await cleanOneImage(banner.buffer, config, fetchImpl);
     const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
     await markCleanOk(pool, row.id, data, now);
     return "ok";
   } catch (error) {
+    const limited = isRateLimitError(error);
+    if (limited) {
+      // Не сжигаем попытки поста из-за временного 429 Cloudflare — просто фиксируем ошибку в мониторинге.
+      await put("cf_last_error", sanitizeCleanError(error), pool).catch(() => undefined);
+      await put("cf_last_error_at", new Date(now).toISOString(), pool).catch(() => undefined);
+      return "rate_limit";
+    }
     try {
       await markCleanFail(pool, row, error, now);
     } catch {
@@ -267,7 +275,7 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   if (!pool) return;
   await failStuck(pool);
   const config = await settings(now);
-  const cfAllowed = config.enabled && config.used < config.cap;
+  if (!config.enabled || !config.token) return;
   const rows = await pool.query<CleanRow>(
     `SELECT id, image_url, image_clean_attempts, source, title, body
      FROM archive_items
@@ -276,22 +284,21 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
        AND COALESCE(hidden_reason, '') = ''
        AND id NOT IN (SELECT id FROM admin_deleted)
      ORDER BY published_at DESC NULLS LAST, first_seen DESC
-     LIMIT 6`,
+     LIMIT 12`,
   );
   const day = moscowDay(now);
   let used = config.used;
   let errors = config.errors;
-  let cfThisRun = 0;
-  for (const row of rows.rows) {
-    const canCf = cfAllowed && used < config.cap && cfThisRun < 3;
-    const result = await cleanRow(pool, row, config, fetchImpl, now, canCf);
-    if (result === "ok") {
-      used += 1;
-      cfThisRun += 1;
-    }
-    if (result === "fail") {
+  const paceMs = process.env["NODE_TEST_CONTEXT"] ? 0 : 2000;
+  for (let i = 0; i < rows.rows.length; i += 1) {
+    const row = rows.rows[i]!;
+    if (i > 0 && paceMs > 0) await sleep(paceMs);
+    const result = await cleanRow(pool, row, config, fetchImpl, now);
+    if (result === "ok") used += 1;
+    if (result === "fail") errors += 1;
+    if (result === "rate_limit") {
       errors += 1;
-      cfThisRun += 1;
+      break;
     }
   }
   await put("cf_day", day, pool);
