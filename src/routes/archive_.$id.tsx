@@ -132,8 +132,10 @@ function ArchiveItemPage() {
               {item.rewritten && item.lead ? <p className="lead">{item.lead}</p> : null}
               <PhotoFrame src={item.image} section={item.section} tall />
               <div className="body">
-                {paragraphs.map((paragraph) => (
-                  <p key={paragraph.slice(0, 80)}>{paragraph}</p>
+                {paragraphs.map((paragraph, index) => (
+                  <p key={`${index}-${paragraph.slice(0, 40)}`} style={{ whiteSpace: "pre-line" }}>
+                    {paragraph}
+                  </p>
                 ))}
               </div>
               {item.address || item.venue || item.price || item.eventDate ? (

@@ -20,3 +20,19 @@ test("bot lines become social wording and a copied lead is dropped", () => {
   assert.equal(body.includes("комментариях"), false);
   assert.equal(body.startsWith("Во дворе тихо"), false);
 });
+
+test("polishBody preserves paragraphs and bulleted lists with line breaks", () => {
+  const input = [
+    "Во дворе пройдёт праздник.",
+    "",
+    "В программе запланированы:",
+    "- концерт детского хора;",
+    "- выставка рисунков;",
+    "3. чаепитие для жителей.",
+  ].join("\n");
+  const out = polishBody(input, "Во дворе пройдёт праздник.");
+  assert.equal(
+    out,
+    "В программе запланированы:\n• концерт детского хора;\n• выставка рисунков;\n3. чаепитие для жителей.",
+  );
+});

@@ -83,15 +83,49 @@ export function cleanLead(input: string): string {
   return stripLinks(input).replace(/\s+/g, " ").trim();
 }
 
-/** Убирает «бот» и рекламные фразы. Первый абзац, повторяющий лид, не нужен. */
+const LIST_LINE = /^(?:[•·●▪▸►—–-]|\d{1,2}[.)])\s+/;
+
+function cleanLine(line: string): string {
+  const trimmed = line.replace(/[ \t]+/g, " ").trim();
+  if (!trimmed) return "";
+  if (LIST_LINE.test(trimmed)) {
+    if (DROP_SENTENCE.test(trimmed) || /\bбот/i.test(trimmed)) return "";
+    return trimmed.replace(/^[•·●▪▸►—–-]\s+/, "• ");
+  }
+  const kept = trimmed
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter((sentence) => sentence && !DROP_SENTENCE.test(sentence) && !/\bбот/i.test(sentence));
+  return kept.join(" ");
+}
+
+/** Убирает «бот» и рекламные фразы, сохраняя абзацы и перечисления с новой строки. */
 export function polishBody(body: string, lead = ""): string {
-  let text = body;
+  let text = body.replace(/\r\n/g, "\n");
   for (const [rule, next] of BOT) text = text.replace(rule, next);
-  const kept = sentences(text).filter((sentence) => !DROP_SENTENCE.test(sentence) && !/\bбот/i.test(sentence));
+
   const flatLead = lead.replace(/\s+/g, " ").trim().toLowerCase();
-  const rest =
-    flatLead && kept[0] && kept[0].replace(/\s+/g, " ").trim().toLowerCase().startsWith(flatLead)
-      ? kept.slice(1)
-      : kept;
-  return rest.join(" ").replace(/\s+/g, " ").trim();
+  let leadChecked = false;
+  const paragraphs: string[] = [];
+
+  for (const rawBlock of text.split(/\n{2,}/)) {
+    const outLines: string[] = [];
+    for (const rawLine of rawBlock.split("\n")) {
+      let cleaned = cleanLine(rawLine);
+      if (!cleaned) continue;
+      if (!leadChecked && flatLead) {
+        leadChecked = true;
+        const low = cleaned.toLowerCase();
+        if (low === flatLead) continue;
+        if (low.startsWith(flatLead)) {
+          cleaned = cleaned.slice(lead.trim().length).replace(/^[\s.!?—–-]+/, "").trim();
+          if (!cleaned) continue;
+        }
+      }
+      outLines.push(cleaned);
+    }
+    if (outLines.length) paragraphs.push(outLines.join("\n"));
+  }
+
+  return paragraphs.join("\n\n").trim();
 }
