@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Kicker } from "@/components/site-shell";
+import { IssueFrame } from "@/components/paper";
 import { loadCityPages } from "@/lib/city-pages";
-import type { EventView } from "@/lib/digest-view";
+import { eventMeta, type EventView } from "@/lib/digest-view";
+import css from "../vypusk.css?raw";
 
 export const Route = createFileRoute("/afisha")({
   loader: () => loadCityPages(),
@@ -11,54 +12,53 @@ export const Route = createFileRoute("/afisha")({
 function AfishaPage() {
   const pages = Route.useLoaderData();
   return (
-    <div>
-      <Kicker>Афиша</Kicker>
-      <h1 className="mt-2 font-serif text-4xl text-navy">Что будет в городе</h1>
-      <p className="mt-3 max-w-2xl text-muted">
-        Дата, место, кто проводит. Без этого карточка не выходит.
-      </p>
-      {pages.events.length ? (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {pages.events.map((event) => (
-            <EventCard key={event.id} event={event} />
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-8 text-muted">{pages.emptyEvents}</p>
-      )}
-    </div>
+    <>
+      <style>{css}</style>
+      <IssueFrame pages={pages} current="afisha" homeHash={false}>
+        <div className="pg evs">
+          <h1>Афиша</h1>
+          <p className="lead">Дата, место, кто проводит. Без этого карточка не выходит.</p>
+          {pages.events.length ? (
+            pages.events.map((event) => <EventCard key={event.id} event={event} />)
+          ) : (
+            <p className="none">{pages.emptyEvents}</p>
+          )}
+        </div>
+      </IssueFrame>
+    </>
   );
 }
 
 function EventCard({ event }: { event: EventView }) {
-  const extra = [event.weekday, event.time, event.price, event.age].filter(Boolean).join(", ");
+  const extra = eventMeta(event);
   const body = (
     <>
-      <p className="font-serif text-3xl text-brick">
+      <div className={event.month ? "dd" : "dd ask"}>
         {event.day}
-        {event.month ? ` ${event.month}` : ""}
-      </p>
-      <h2 className="mt-2 font-serif text-2xl">{event.title}</h2>
-      {event.place ? <p className="mt-2 text-muted">{event.place}</p> : null}
-      {extra ? <p className="mt-1 text-sm text-muted">{extra}</p> : null}
-      {event.also ? <p className="mt-1 text-sm text-muted">{event.also}</p> : null}
+        {event.month ? <small>{event.month}</small> : null}
+      </div>
+      <div>
+        <b>{event.title}</b>
+        {event.place ? <div className="mt">{event.place}</div> : null}
+        {extra ? <div className="mt">{extra}</div> : null}
+        {event.also ? <div className="mt">{event.also}</div> : null}
+      </div>
     </>
   );
   return (
-    <li className="border border-line p-5">
+    <div className="ev">
       {event.href ? (
         <a
           href={event.href}
           target={event.external ? "_blank" : undefined}
           rel={event.external ? "noreferrer" : undefined}
-          className="block"
-          style={{ color: "inherit", textDecoration: "none" }}
+          style={{ color: "inherit", textDecoration: "none", display: "contents" }}
         >
           {body}
         </a>
       ) : (
         body
       )}
-    </li>
+    </div>
   );
 }
