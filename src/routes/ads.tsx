@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Kicker } from "@/components/site-shell";
+import { IssueFrame } from "@/components/paper";
+import { loadCityPages } from "@/lib/city-pages";
+import css from "../vypusk.css?raw";
 
-export const Route = createFileRoute("/ads")({ component: AdsPage });
+export const Route = createFileRoute("/ads")({
+  loader: () => loadCityPages(),
+  component: AdsPage,
+});
 
 type Ad = {
   id: string;
@@ -15,6 +20,7 @@ const KINDS = ["Работа", "Услуги", "Недвижимость", "По
 const KEY = "kras-ads";
 
 function AdsPage() {
+  const pages = Route.useLoaderData();
   const [ads, setAds] = useState<Ad[]>([]);
   const [kind, setKind] = useState(KINDS[0]);
   const [title, setTitle] = useState("");
@@ -39,65 +45,52 @@ function AdsPage() {
   }
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div>
-        <Kicker>Объявления</Kicker>
-        <h1 className="mt-2 font-serif text-4xl text-navy">Доска города</h1>
-        <p className="mt-3 max-w-2xl text-muted">
-          Объявление сохраняется только в этом браузере. Это черновик доски, не общая база.
-        </p>
-        {ads.length === 0 ? (
-          <p className="mt-8 border border-dashed border-line p-6 text-muted">Пока пусто. Добавьте первое справа.</p>
-        ) : (
-          <ul className="mt-8 divide-y divide-line">
-            {ads.map((ad) => (
-              <li key={ad.id} className="py-4">
-                <p className="text-xs font-semibold tracking-widest text-brick uppercase">{ad.kind}</p>
-                <h2 className="mt-1 font-serif text-2xl">{ad.title}</h2>
-                <p className="mt-1 text-muted">{ad.contact}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <form onSubmit={publish} className="h-fit border border-line p-5">
-        <h2 className="font-serif text-2xl text-navy">Подать</h2>
-        <label className="mt-4 block text-sm font-semibold">
-          Раздел
-          <select
-            value={kind}
-            onChange={(e) => setKind(e.target.value)}
-            className="mt-1 w-full border border-line bg-paper px-3 py-3 text-base"
-          >
-            {KINDS.map((k) => (
-              <option key={k}>{k}</option>
-            ))}
-          </select>
-        </label>
-        <label className="mt-3 block text-sm font-semibold">
-          Текст
-          <input
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="mt-1 w-full border border-line bg-paper px-3 py-3 text-base"
-            maxLength={140}
-          />
-        </label>
-        <label className="mt-3 block text-sm font-semibold">
-          Контакт
-          <input
-            required
-            value={contact}
-            onChange={(e) => setContact(e.target.value)}
-            className="mt-1 w-full border border-line bg-paper px-3 py-3 text-base"
-            maxLength={80}
-          />
-        </label>
-        <button type="submit" className="mt-4 w-full bg-navy px-4 py-3 font-semibold text-paper">
-          Опубликовать у себя
-        </button>
-      </form>
-    </div>
+    <>
+      <style>{css}</style>
+      <IssueFrame pages={pages} current="ads" homeHash={false}>
+        <div className="pg">
+          <h1>Объявления</h1>
+          <p className="lead">Объявление сохраняется только в этом браузере. Это черновик доски, не общая база.</p>
+          <form className="fm" onSubmit={publish}>
+            <label htmlFor="ad-kind">Раздел</label>
+            <select id="ad-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {KINDS.map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </select>
+            <label htmlFor="ad-title">Текст</label>
+            <input
+              id="ad-title"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={140}
+            />
+            <label htmlFor="ad-contact">Контакт</label>
+            <input
+              id="ad-contact"
+              required
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              maxLength={80}
+            />
+            <button className="btn" type="submit">
+              Опубликовать у себя
+            </button>
+          </form>
+          {ads.length === 0 ? (
+            <p className="none">Пока пусто. Добавьте первое выше.</p>
+          ) : (
+            ads.map((ad) => (
+              <div className="ad" key={ad.id}>
+                <span className="chip">{ad.kind}</span>
+                <h2>{ad.title}</h2>
+                <p className="mt">{ad.contact}</p>
+              </div>
+            ))
+          )}
+        </div>
+      </IssueFrame>
+    </>
   );
 }

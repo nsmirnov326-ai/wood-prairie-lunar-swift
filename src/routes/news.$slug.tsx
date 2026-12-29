@@ -1,37 +1,57 @@
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { findArticle, formatDate } from "@/lib/content";
-import { Kicker } from "@/components/site-shell";
+import { IssueFrame } from "@/components/paper";
+import { loadCityPages } from "@/lib/city-pages";
+import css from "../vypusk.css?raw";
 
 export const Route = createFileRoute("/news/$slug")({
-  loader: ({ params }) => {
-    const article = findArticle(params.slug);
-    if (!article) throw notFound();
-    return article;
+  loader: async ({ params }) => {
+    const [pages, article] = await Promise.all([loadCityPages(), Promise.resolve(findArticle(params.slug))]);
+    return { pages, article: article ?? null };
   },
   component: ArticlePage,
-  notFoundComponent: () => (
-    <div>
-      <h1 className="font-serif text-3xl text-navy">Материал не найден</h1>
-      <Link to="/" className="mt-4 inline-block text-brick">
-        На главную
-      </Link>
-    </div>
-  ),
 });
 
 function ArticlePage() {
-  const article = Route.useLoaderData();
+  const { pages, article } = Route.useLoaderData();
+  if (!article) {
+    return (
+      <>
+        <style>{css}</style>
+        <IssueFrame pages={pages} homeHash={false}>
+          <article className="pg story">
+            <h1>Материал не найден</h1>
+            <p>
+              <a className="back" href="/">
+                На главную
+              </a>
+            </p>
+          </article>
+        </IssueFrame>
+      </>
+    );
+  }
   return (
-    <article className="mx-auto max-w-2xl">
-      <Kicker>{article.kicker}</Kicker>
-      <h1 className="mt-2 font-serif text-4xl leading-tight text-navy">{article.title}</h1>
-      <p className="mt-3 text-sm text-muted tabular-nums">{formatDate(article.date)} · учебный текст</p>
-      <p className="mt-6 text-xl leading-relaxed">{article.lead}</p>
-      <div className="mt-6 space-y-4 text-lg leading-relaxed">
-        {article.body.map((p) => (
-          <p key={p}>{p}</p>
-        ))}
-      </div>
-    </article>
+    <>
+      <style>{css}</style>
+      <IssueFrame pages={pages} homeHash={false}>
+        <article className="pg story">
+          <a className="back" href="/">
+            ← Назад
+          </a>
+          <p className="rub">{article.kicker}</p>
+          <h1>{article.title}</h1>
+          <p className="mt">{formatDate(article.date)} · учебный текст</p>
+          <p className="lead">{article.lead}</p>
+          <div className="body">
+            {article.body.map((p) => (
+              <p key={p} style={{ whiteSpace: "pre-line" }}>
+                {p}
+              </p>
+            ))}
+          </div>
+        </article>
+      </IssueFrame>
+    </>
   );
 }

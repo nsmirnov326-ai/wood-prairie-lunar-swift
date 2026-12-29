@@ -148,7 +148,7 @@ function ArchiveItemPage() {
                   ) : null}
                   {item.venue ? (
                     <p>
-                      <b>Площадка: </b>
+                      <b>Место: </b>
                       {item.venue}
                     </p>
                   ) : null}

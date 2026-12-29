@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
 import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-view";
 import { eventMeta } from "@/lib/digest-view";
-import { GATE_SVG, MARK_PATH, iconPath, type PaperIcon } from "@/components/paper-mark";
+import { iconPath, type PaperIcon } from "@/components/paper-mark";
 import { intervalLine, type BusRoute } from "@/lib/bus";
 import { publicSlotView } from "@/lib/ad-slots-view";
 
@@ -69,16 +69,19 @@ export function PhotoFrame({
   src,
   section = "news",
   tall = false,
+  wide = false,
 }: {
   src: string | null;
   section?: string;
   tall?: boolean;
+  wide?: boolean;
 }) {
   const [broken, setBroken] = useState(false);
   const cover = COVERS[section] ?? COVERS.news;
   const show = Boolean(src) && !broken;
+  const frameClass = tall ? "frame tall" : wide ? "frame wide" : "frame";
   return (
-    <span className={tall ? "frame tall" : "frame"} style={{ background: cover?.[0] }}>
+    <span className={frameClass} style={{ background: tall || wide ? "#FBF8F1" : cover?.[0] }}>
       {show && !tall ? <span className="blur" style={{ backgroundImage: `url(${src})` }} /> : null}
       {show ? (
         <img src={src ?? ""} alt="" onError={() => setBroken(true)} />
@@ -186,16 +189,41 @@ function Item({ item }: { item: NewsView }) {
   return (
     <div>
       <a className="it" {...outbound(item.href, item.external)}>
-      <Tile color={item.color} icon={item.icon} image={item.image} section={item.section} />
-      <span>
+        <Tile color={item.color} icon={item.icon} image={item.image} section={item.section} />
+        <span>
+          <span className="rub">
+            {item.kicker}
+            {item.when ? `, ${item.when}` : ""}
+          </span>
+          <h3>{item.title}</h3>
+          {item.also ? <span className="mt">{item.also}</span> : null}
+        </span>
+      </a>
+      <AdminEdit href={item.href ?? ""} />
+      <AdminDelete id={item.id} url={item.href ?? ""} />
+    </div>
+  );
+}
+
+function Featured({ item }: { item: NewsView }) {
+  return (
+    <div className="feat-wrap">
+      <a className="feat" {...outbound(item.href, item.external)}>
+        {item.image ? (
+          <PhotoFrame src={item.image} section={item.section} wide />
+        ) : (
+          <span className="frame wide" style={{ background: item.color }}>
+            <span className="cover">{item.kicker}</span>
+          </span>
+        )}
         <span className="rub">
           {item.kicker}
           {item.when ? `, ${item.when}` : ""}
         </span>
         <h3>{item.title}</h3>
+        {item.lead ? <span className="mt">{item.lead}</span> : null}
         {item.also ? <span className="mt">{item.also}</span> : null}
-      </span>
-    </a>
+      </a>
       <AdminEdit href={item.href ?? ""} />
       <AdminDelete id={item.id} url={item.href ?? ""} />
     </div>
@@ -234,6 +262,9 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
     query ? `${item.title} ${item.lead}`.toLowerCase().includes(query) : !(skip && index === 0),
   );
   const page = list.slice(0, shown);
+  const featuredCount = !query && page.length >= 3 ? Math.min(6, page.length) : 0;
+  const featured = page.slice(0, featuredCount);
+  const rest = page.slice(featuredCount);
   return (
     <div>
       <label className="lb" htmlFor="q">
@@ -248,12 +279,22 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
         placeholder="например: вода, ворота, двор"
       />
       {page.length ? (
-        page.map((item, index) => (
-          <span key={item.id}>
-            <Item item={item} />
-            {index % 6 === 5 ? <FeedAd /> : null}
-          </span>
-        ))
+        <>
+          {featured.length ? (
+            <div className="feat-grid">
+              {featured.map((item) => (
+                <Featured key={item.id} item={item} />
+              ))}
+            </div>
+          ) : null}
+          {rest.map((item, index) => (
+            <span key={item.id}>
+              <Item item={item} />
+              {(featuredCount + index) % 6 === 5 ? <FeedAd /> : null}
+            </span>
+          ))}
+          {featured.length && !rest.length && featuredCount % 6 === 0 ? <FeedAd /> : null}
+        </>
       ) : (
         <p className="none">
           {query ? "Ничего не нашли. Попробуйте другое слово." : "В лентах пока тихо."}
@@ -377,18 +418,6 @@ function Home({ pages }: { pages: PageBundle }) {
   const lead = pages.news[0];
   return (
     <div>
-      <figure className="hero">
-        <svg
-          viewBox="0 0 1000 700"
-          preserveAspectRatio="xMidYMid slice"
-          role="img"
-          aria-label="Московские ворота Вознесенской мануфактуры, 1878 год"
-          dangerouslySetInnerHTML={{ __html: GATE_SVG }}
-        />
-        <figcaption className="cap">
-          Московские ворота Вознесенской мануфактуры, 1878 год. Заречный тупик.
-        </figcaption>
-      </figure>
       {lead ? (
         <section className="main">
           <div className="rub">
@@ -736,39 +765,39 @@ export function IssueFrame({
     <div>
       <div className="w">
         <div className="q">{pages.banner}</div>
-        <a className="mast" href={homeHash ? "#home" : "/#home"}>
-          <svg viewBox="96 62 808 540" aria-hidden="true">
-            <path fillRule="evenodd" d={MARK_PATH} />
-          </svg>
-          <div>
-            <div className="ti">Красноармейск Сегодня</div>
-            <div className="sub">Пушкинский округ, Подмосковье</div>
-          </div>
-        </a>
-        <div className="dr">
-          <span>
-            <TearOff label={pages.issueLabel} />
-          </span>
-          {archive ? (
-            <div className="dr-tools">
-              <form className="find" action="/search" method="get" role="search">
-                <label className="find-lb" htmlFor="site-q">
-                  Поиск
-                </label>
-                <input
-                  id="site-q"
-                  className="find-in"
-                  type="search"
-                  name="q"
-                  defaultValue={query}
-                  placeholder="вода, Чкалова"
-                />
-              </form>
-              {fontButton}
+        <div className="masthead">
+          <a className="mast" href={homeHash ? "#home" : "/#home"}>
+            <img src="/logo-krasnoarmeysk.png" alt="" width={560} height={292} />
+            <div>
+              <div className="ti">Красноармейск Рядом</div>
+              <div className="sub">Пушкинский округ, Подмосковье</div>
             </div>
-          ) : (
-            fontButton
-          )}
+          </a>
+          <div className="dr">
+            <span>
+              <TearOff label={pages.issueLabel} />
+            </span>
+            {archive ? (
+              <div className="dr-tools">
+                <form className="find" action="/search" method="get" role="search">
+                  <label className="find-lb" htmlFor="site-q">
+                    Поиск
+                  </label>
+                  <input
+                    id="site-q"
+                    className="find-in"
+                    type="search"
+                    name="q"
+                    defaultValue={query}
+                    placeholder="вода, Чкалова"
+                  />
+                </form>
+                {fontButton}
+              </div>
+            ) : (
+              fontButton
+            )}
+          </div>
         </div>
         <nav aria-label="Разделы">
           {NAV.map(([key, title, icon]) => (
@@ -787,7 +816,7 @@ export function IssueFrame({
         {children}
       </div>
       <footer className="w ft">
-        Красноармейск Сегодня. {pages.banner}{" "}
+        Красноармейск Рядом. {pages.banner}{" "}
         <a href="/privacy">Политика</a> <a href="/terms">Условия</a>{" "}
         <a href="/admin" style={{ color: "inherit", opacity: 0.4, textDecoration: "none" }}>
           ©

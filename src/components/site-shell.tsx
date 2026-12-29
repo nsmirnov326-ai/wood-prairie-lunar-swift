@@ -33,7 +33,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             </span>
             <span>
               <span className="block font-serif text-2xl leading-none tracking-tight text-navy sm:text-3xl">
-                Красноармейск Сегодня
+                Красноармейск Рядом
               </span>
               <span className="mt-1 block text-xs tracking-wide text-muted uppercase">
                 Городской выпуск · Московская область
@@ -77,7 +77,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>Красноармейск Сегодня · городской информационный выпуск</p>
+          <p>Красноармейск Рядом · городской информационный выпуск</p>
           <Link to="/about" className="text-navy underline-offset-2 hover:underline">
             О редакции
           </Link>
