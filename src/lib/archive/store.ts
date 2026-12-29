@@ -168,7 +168,10 @@ ON CONFLICT (id) DO UPDATE SET
   dedup_stage = EXCLUDED.dedup_stage,
   dedup_score = EXCLUDED.dedup_score,
   dedup_borderline = EXCLUDED.dedup_borderline,
-  also_reported = EXCLUDED.also_reported,
+  also_reported = CASE
+    WHEN EXCLUDED.also_reported = '[]'::jsonb THEN archive_items.also_reported
+    ELSE EXCLUDED.also_reported
+  END,
   outages = CASE
     WHEN archive_items.id IN (SELECT id FROM admin_overrides) THEN archive_items.outages
     WHEN EXCLUDED.outages = '[]'::jsonb THEN archive_items.outages
@@ -180,7 +183,7 @@ ON CONFLICT (id) DO UPDATE SET
   first_seen = LEAST(archive_items.first_seen, EXCLUDED.first_seen),
   last_seen = GREATEST(archive_items.last_seen, EXCLUDED.last_seen),
   image_clean_state = CASE
-    WHEN archive_items.image_clean_state = 'none' AND EXCLUDED.image_url IS NOT NULL THEN 'pending'
+    WHEN archive_items.image_clean_state = 'none' AND EXCLUDED.image_url IS NOT NULL AND COALESCE(archive_items.hidden_reason, '') = '' THEN 'pending'
     ELSE archive_items.image_clean_state
   END
 `;
@@ -363,6 +366,42 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     return ready;
   }
 
+
+type AlsoItem = { source: string; url: string; title: string; publishedAt: string };
+
+function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeUrl: string): AlsoItem[] {
+  const norm = (u: string) => u.trim().replace(/\/+$/, "").toLowerCase();
+  const skip = norm(excludeUrl);
+  const out: AlsoItem[] = [];
+  const seenUrls = new Set<string>();
+  const seenSources = new Set<string>();
+  const push = (item: AlsoItem) => {
+    const u = norm(item.url || "");
+    const src = (item.source || "").trim().toLowerCase();
+    if (!item.source?.trim()) return;
+    if (u && u === skip) return;
+    if (u && seenUrls.has(u)) return;
+    if (!u && src && seenSources.has(src)) return;
+    if (u) seenUrls.add(u);
+    if (src) seenSources.add(src);
+    out.push(item);
+  };
+  if (Array.isArray(existingRaw)) {
+    for (const entry of existingRaw) {
+      if (!entry || typeof entry !== "object") continue;
+      const e = entry as Record<string, unknown>;
+      push({
+        source: String(e.source ?? ""),
+        url: String(e.url ?? ""),
+        title: String(e.title ?? ""),
+        publishedAt: String(e.publishedAt ?? ""),
+      });
+    }
+  }
+  for (const add of additions) push(add);
+  return out;
+}
+
   async function upsertPosts(
     posts: PassedPost[],
     now = Date.now(),
@@ -378,7 +417,81 @@ export function createArchiveStore(connectionString: string): ArchiveHandle {
     try {
       if (rows.length) {
         await client.query("BEGIN");
-        for (const row of rows) await client.query(ARCHIVE_UPSERT_SQL, valuesOf(row));
+        for (const row of rows) {
+          const alsoUrls = (row.alsoReported ?? []).map((item) => item.url).filter(Boolean);
+          if (alsoUrls.length) {
+            const selfState = await client.query<{ published: boolean }>(
+              `SELECT (
+                 source = krasno
+                 OR id IN (SELECT id FROM admin_overrides)
+                 OR COALESCE(rewritten_body, ) <> 
+               ) AS published
+               FROM archive_items WHERE id = $1`,
+              [row.id],
+            );
+            const selfPublished = Boolean(selfState.rows[0]?.published);
+            if (!selfPublished) {
+              const existingPub = await client.query<{ id: string; url: string; also_reported: unknown }>(
+                `SELECT id, url, also_reported FROM archive_items
+                 WHERE url = ANY($1::text[])
+                   AND id <> $2
+                   AND id NOT IN (SELECT id FROM admin_deleted)
+                   AND COALESCE(hidden_reason, ) = 
+                   AND (
+                     source = krasno
+                     OR id IN (SELECT id FROM admin_overrides)
+                     OR COALESCE(rewritten_body, ) <> 
+                   )
+                 ORDER BY published_at ASC NULLS LAST, id ASC
+                 LIMIT 1`,
+                [alsoUrls, row.id],
+              );
+              const keeper = existingPub.rows[0];
+              if (keeper) {
+                const additions: AlsoItem[] = [
+                  {
+                    source: row.sourceTitle,
+                    url: row.url,
+                    title: row.title,
+                    publishedAt: row.publishedAt ?? new Date(now).toISOString(),
+                  },
+                  ...(row.alsoReported ?? []),
+                ];
+                const merged = mergeAlsoReported(keeper.also_reported, additions, keeper.url);
+                await client.query(
+                  `UPDATE archive_items SET also_reported = $2::jsonb WHERE id = $1`,
+                  [keeper.id, JSON.stringify(merged)],
+                );
+                await client.query(ARCHIVE_UPSERT_SQL, valuesOf(row));
+                await client.query(
+                  `UPDATE archive_items
+                   SET hidden_reason = duplicate,
+                       image_clean_state = CASE WHEN image_clean_state = pending THEN none ELSE image_clean_state END
+                   WHERE id = $1
+                     AND source <> krasno
+                     AND id NOT IN (SELECT id FROM admin_overrides)
+                     AND COALESCE(rewritten_body, ) = `,
+                  [row.id],
+                );
+                continue;
+              }
+            }
+          }
+          await client.query(ARCHIVE_UPSERT_SQL, valuesOf(row));
+          if (alsoUrls.length) {
+            await client.query(
+              `UPDATE archive_items
+               SET hidden_reason = duplicate,
+                   image_clean_state = CASE WHEN image_clean_state = pending THEN none ELSE image_clean_state END
+               WHERE url = ANY($1::text[])
+                 AND id <> $2
+                 AND source <> krasno
+                 AND id NOT IN (SELECT id FROM admin_overrides)
+                 AND COALESCE(hidden_reason, ) = `,
+              [alsoUrls, row.id],
+            );
+          }
+        }
         await client.query("COMMIT");
       }
       await backfillAfishaDates(client);

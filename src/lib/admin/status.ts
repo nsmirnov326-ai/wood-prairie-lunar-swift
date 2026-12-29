@@ -26,6 +26,7 @@ export type PublicationView = {
 const HIDE_LABEL: Record<string, string> = {
   failed: "Ошибка редактуры DeepSeek (ответ не получен после 3 попыток)",
   bot_filter: "Скрыто фильтром слова «бот»",
+  duplicate: "Склеено с другой публикацией (дубль)",
   illegal: "незаконные действия",
   insults: "оскорбления",
   unverified_accusation: "непроверенные обвинения",
@@ -59,6 +60,7 @@ export function isPublicArchiveRow(input: StatusInput): boolean {
 function hideReasonText(reason: string): string {
   if (reason === "failed") return HIDE_LABEL.failed;
   if (reason === "bot_filter") return HIDE_LABEL.bot_filter;
+  if (reason === "duplicate") return HIDE_LABEL.duplicate;
   return `Отклонено редактурой: ${HIDE_LABEL[reason] ?? reason}`;
 }
 

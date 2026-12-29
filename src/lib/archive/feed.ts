@@ -4,7 +4,7 @@ import { balanceSources } from "../source-balance.ts";
 import type { EventView, NewsView } from "../digest-view.ts";
 import { publicArchiveRows } from "./store.ts";
 import { SOURCE_TIER } from "../dedup/config.ts";
-import type { ArchiveCard } from "./map.ts";
+import type { ArchiveCard, StoredArchiveRow } from "./map.ts";
 
 export type StoredFeed = {
   home: NewsView[];
@@ -112,6 +112,104 @@ export function collapseAfisha(cards: ArchiveCard[]): ArchiveCard[] {
   return kept;
 }
 
+
+function normUrl(value: string | null | undefined): string {
+  return (value ?? "").trim().replace(/\/+$/, "").toLowerCase();
+}
+
+function rowAlsoUrls(row: StoredArchiveRow): string[] {
+  if (!Array.isArray(row.also_reported)) return [];
+  const out: string[] = [];
+  for (const entry of row.also_reported) {
+    if (!entry || typeof entry !== "object") continue;
+    const url = normUrl((entry as { url?: unknown }).url as string | undefined);
+    if (url) out.push(url);
+  }
+  return out;
+}
+
+function rowPublishedMs(row: StoredArchiveRow): number {
+  const raw = row.published_at instanceof Date ? row.published_at.getTime() : Date.parse(String(row.published_at ?? ""));
+  return Number.isFinite(raw) ? raw : Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Убирает из публичной ленты поглощённые дубли:
+ * 1) если ссылка записи B уже есть в also_reported у записи A;
+ * 2) если две записи имеют один и тот же cluster_id (при dedup_stage !== "none").
+ * При взаимной ссылке или равных условиях остаётся одна запись — публикации не теряются.
+ */
+export function dedupeStoredRows(rows: StoredArchiveRow[]): StoredArchiveRow[] {
+  if (rows.length <= 1) return rows;
+
+  const urlToIds = new Map<string, string[]>();
+  const alsoById = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const u = normUrl(row.url);
+    if (u) {
+      const list = urlToIds.get(u) ?? [];
+      list.push(row.id);
+      urlToIds.set(u, list);
+    }
+    alsoById.set(row.id, new Set(rowAlsoUrls(row)));
+  }
+
+  const dropped = new Set<string>();
+  const byId = new Map(rows.map((r) => [r.id, r]));
+
+  for (const row of rows) {
+    if (dropped.has(row.id)) continue;
+    const absorbedUrls = alsoById.get(row.id);
+    if (!absorbedUrls || !absorbedUrls.size) continue;
+    const selfUrl = normUrl(row.url);
+    for (const url of absorbedUrls) {
+      const targets = urlToIds.get(url);
+      if (!targets) continue;
+      for (const targetId of targets) {
+        if (targetId === row.id || dropped.has(targetId)) continue;
+        const targetAlso = alsoById.get(targetId);
+        const mutual = Boolean(selfUrl && targetAlso?.has(selfUrl));
+        if (mutual) {
+          const other = byId.get(targetId)!;
+          if (rowPublishedMs(other) < rowPublishedMs(row)) {
+            dropped.add(row.id);
+            break;
+          }
+        }
+        dropped.add(targetId);
+      }
+      if (dropped.has(row.id)) break;
+    }
+  }
+
+  // Страховка по одинаковому cluster_id, если дедупликатор уже объединял их в кластер.
+  const clusterWinner = new Map<string, StoredArchiveRow>();
+  for (const row of rows) {
+    if (dropped.has(row.id)) continue;
+    const stage = (row.dedup_stage ?? "").trim();
+    const cid = (row.cluster_id ?? "").trim();
+    if (!cid || !stage || stage === "none") continue;
+    const prev = clusterWinner.get(cid);
+    if (!prev) {
+      clusterWinner.set(cid, row);
+      continue;
+    }
+    const prevAlso = alsoById.get(prev.id)?.size ?? 0;
+    const currAlso = alsoById.get(row.id)?.size ?? 0;
+    const preferCurrent =
+      currAlso > prevAlso ||
+      (currAlso === prevAlso && rowPublishedMs(row) < rowPublishedMs(prev));
+    if (preferCurrent) {
+      dropped.add(prev.id);
+      clusterWinner.set(cid, row);
+    } else {
+      dropped.add(row.id);
+    }
+  }
+
+  return rows.filter((row) => !dropped.has(row.id));
+}
+
 /** Все сохранённые материалы. null — базы нет, страница остаётся на текущей сводке. */
 export async function loadStoredFeed(now = Date.now()): Promise<StoredFeed | null> {
   const { cardsFromRows } = await import("./map.ts");
@@ -119,7 +217,8 @@ export async function loadStoredFeed(now = Date.now()): Promise<StoredFeed | nul
   const rows = await publicArchiveRows(400);
   if (!rows) return null;
   const snapshot = await readLlmSnapshot(now);
-  let cards = cardsFromRows(rows, snapshot, now);
+  const uniqueRows = dedupeStoredRows(rows);
+  let cards = cardsFromRows(uniqueRows, snapshot, now);
   try {
     const { paintCards } = await import("../admin/store.ts");
     cards = await paintCards(cards);
