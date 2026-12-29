@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
 import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-view";
 import { eventMeta } from "@/lib/digest-view";
-import { GATE_SVG, GATES_LOGO_DATA_URI, iconPath, type PaperIcon } from "@/components/paper-mark";
+import { GATES_LOGO_DATA_URI, iconPath, type PaperIcon } from "@/components/paper-mark";
 import { intervalLine, type BusRoute } from "@/lib/bus";
 import { publicSlotView } from "@/lib/ad-slots-view";
 
@@ -28,7 +28,7 @@ const PLACES: [string, string, string, string, PaperIcon][] = [
   ["МФЦ", "пр-т Испытателей, 7", "Часы ориентировочно: пн–сб, 9:00–20:00", "#B8432F", "note"],
 ];
 
-const AD_SECTIONS = ["Продам", "Куплю", "Услуги", "Отдам даром", "Работа"];
+const AD_SECTIONS = ["Находки и потери", "Отдам даром", "Соседи и помощь", "Личные вещи"];
 type Ad = { s: string; x: string; c: string; d?: number };
 const AD_SEED: Ad[] = [
   {
@@ -525,18 +525,6 @@ function Home({ pages }: { pages: PageBundle }) {
   const lead = pages.news[0];
   return (
     <div>
-      <figure className="hero">
-        <svg
-          viewBox="0 0 1000 700"
-          preserveAspectRatio="xMidYMid slice"
-          role="img"
-          aria-label="Московские ворота Вознесенской мануфактуры, 1878 год"
-          dangerouslySetInnerHTML={{ __html: GATE_SVG }}
-        />
-        <figcaption className="cap">
-          Московские ворота Вознесенской мануфактуры, 1878 год. Заречный тупик.
-        </figcaption>
-      </figure>
       {lead ? (
         <section className="main">
           <div className="rub">
@@ -680,41 +668,106 @@ function Afisha({ pages }: { pages: PageBundle }) {
 
 type Note = { id: string; category: string; body: string; contactKind: string; contact: string; createdAt: string };
 
+const AD_TONES: Record<string, string> = {
+  "Находки и потери": "lost",
+  "Отдам даром": "free",
+  "Соседи и помощь": "help",
+  "Личные вещи": "things",
+};
+
+const BOARD_MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+function moscowDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(date);
+}
+
+function boardDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const day = moscowDay(date);
+  if (day === moscowDay(now)) return "Сегодня";
+  if (day === moscowDay(new Date(now.getTime() - 86400000))) return "Вчера";
+  const parts = new Intl.DateTimeFormat("ru-RU", { timeZone: "Europe/Moscow", day: "numeric", month: "numeric" }).formatToParts(date);
+  const d = parts.find((part) => part.type === "day")?.value ?? "";
+  const m = Number(parts.find((part) => part.type === "month")?.value ?? "0");
+  return d && m ? `${d} ${BOARD_MONTHS[m - 1]}` : "";
+}
+
+function contactHref(kind: string, contact: string): string | null {
+  const value = contact.trim();
+  if (kind === "email" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return `mailto:${value}`;
+  if (kind === "social") {
+    if (/^https?:\/\//i.test(value)) return value;
+    if (/^(t\.me|vk\.com)\//i.test(value)) return `https://${value}`;
+    if (/^@[A-Za-z0-9_]{3,}$/.test(value)) return `https://t.me/${value.slice(1)}`;
+  }
+  return null;
+}
+
+function socialLabel(contact: string): string {
+  const value = contact.toLowerCase();
+  if (value.includes("vk.com") || value.includes("vkontakte")) return "Написать во ВКонтакте";
+  if (value.includes("t.me") || value.includes("telegram") || value.trim().startsWith("@")) return "Написать в Telegram";
+  return "Открыть контакт";
+}
+
 function Ads() {
   const [notes, setNotes] = useState<Note[]>([]);
-  const [section, setSection] = useState(AD_SECTIONS[0] ?? "Продам");
+  const [loaded, setLoaded] = useState(false);
+  const [filter, setFilter] = useState("Все");
+  const [open, setOpen] = useState(false);
+  const [section, setSection] = useState(AD_SECTIONS[0] ?? "Находки и потери");
   const [text, setText] = useState("");
   const [kind, setKind] = useState("phone");
   const [contact, setContact] = useState("");
   const [consent, setConsent] = useState(false);
   const [website, setWebsite] = useState("");
   const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
   const [phones, setPhones] = useState<Record<string, string>>({});
   useEffect(() => {
     void fetch("/api/board")
       .then((response) => response.json())
       .then((data: { classifieds?: Note[] }) => setNotes(data.classifieds ?? []))
-      .catch(() => setNotes([]));
+      .catch(() => setNotes([]))
+      .finally(() => setLoaded(true));
   }, []);
+  function openForm(category?: string) {
+    if (category && AD_SECTIONS.includes(category)) setSection(category);
+    setOpen(true);
+    setTimeout(() => document.getElementById("board-form")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+  }
   async function add() {
     if (!consent) {
       setMessage("Нужно согласие на обработку данных.");
       return;
     }
-    const response = await fetch("/api/board", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ category: section, body: text, contactKind: kind, contact, consent, website }),
-    });
-    if (!response.ok) {
-      setMessage(response.status === 429 ? "Слишком часто. Подождите минуту." : "Не отправилось.");
+    if (text.trim().length < 8 || contact.trim().length < 4) {
+      setMessage("Напишите текст объявления (хотя бы несколько слов) и контакт для связи.");
       return;
     }
-    setText("");
-    setContact("");
-    setMessage("Объявление принято. Оно пропадёт через 30 дней.");
-    const data = (await fetch("/api/board").then((item) => item.json())) as { classifieds?: Note[] };
-    setNotes(data.classifieds ?? []);
+    setSending(true);
+    try {
+      const response = await fetch("/api/board", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ category: section, body: text, contactKind: kind, contact, consent, website }),
+      });
+      if (!response.ok) {
+        setMessage(response.status === 429 ? "Слишком часто. Подождите минуту." : "Не отправилось.");
+        return;
+      }
+      setText("");
+      setContact("");
+      setMessage("Объявление принято. Оно пропадёт через 30 дней.");
+      const data = (await fetch("/api/board").then((item) => item.json())) as { classifieds?: Note[] };
+      setNotes(data.classifieds ?? []);
+    } catch {
+      setMessage("Не отправилось.");
+    } finally {
+      setSending(false);
+    }
   }
   async function showPhone(id: string) {
     const data = (await fetch("/api/board", {
@@ -724,55 +777,160 @@ function Ads() {
     }).then((item) => item.json())) as { phone?: string };
     if (data.phone) setPhones((prev) => ({ ...prev, [id]: data.phone as string }));
   }
+  const visible = filter === "Все" ? notes : notes.filter((note) => note.category === filter);
   return (
-    <div className="pg">
-      <h1>Объявления</h1>
-      <p className="lead">Частные объявления. Через 30 дней снимаются сами.</p>
-      <div className="fm">
-        <label htmlFor="s">Раздел</label>
-        <select id="s" value={section} onChange={(e) => setSection(e.target.value)}>
-          {AD_SECTIONS.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-        <label htmlFor="x">Текст</label>
-        <textarea id="x" value={text} onChange={(e) => setText(e.target.value)} />
-        <label htmlFor="k">Как связаться</label>
-        <select id="k" value={kind} onChange={(e) => setKind(e.target.value)}>
-          <option value="phone">Телефон</option>
-          <option value="email">Почта</option>
-          <option value="social">Ссылка VK или Telegram</option>
-        </select>
-        <input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Контакт" />
-        <input className="hp" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
-        <label>
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Согласен на обработку данных по{" "}
-          <a href="/privacy">политике</a>
-        </label>
-        <button className="btn" type="button" onClick={() => void add()}>
-          Подать объявление
+    <div className="pg board">
+      <div className="board-head">
+        <div>
+          <h1>Соседская доска</h1>
+          <p className="lead">Бесплатные частные объявления жителей. Без спама и перекупов, снимаются через 30 дней.</p>
+        </div>
+        <button
+          className="btn board-add"
+          type="button"
+          aria-expanded={open}
+          aria-controls="board-form"
+          onClick={() => (open ? setOpen(false) : openForm(filter))}
+        >
+          {open ? "Свернуть форму" : "+ Подать объявление"}
         </button>
-        {message ? <p className="mt">{message}</p> : null}
       </div>
-      {notes.map((note) => (
-        <div className="ad" key={note.id}>
-          <span className="chip">{note.category}</span>
-          <p>{note.body}</p>
-          {note.contactKind === "phone" ? (
-            phones[note.id] ? (
-              <b>{phones[note.id]}</b>
-            ) : (
-              <button className="x" type="button" onClick={() => void showPhone(note.id)}>
-                Показать телефон
+      <div className="board-filters" role="group" aria-label="Рубрики объявлений">
+        {["Все", ...AD_SECTIONS].map((option) => (
+          <button
+            key={option}
+            type="button"
+            className={filter === option ? "pill on" : "pill"}
+            aria-pressed={filter === option}
+            onClick={() => setFilter(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+      {open ? (
+        <div className="fm board-form" id="board-form">
+          <h2>Подать частное объявление</h2>
+          <label htmlFor="s">Рубрика</label>
+          <select id="s" value={section} onChange={(e) => setSection(e.target.value)}>
+            {AD_SECTIONS.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+          </select>
+          <label htmlFor="x">Текст объявления</label>
+          <textarea
+            id="x"
+            value={text}
+            maxLength={350}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Коротко: что случилось, что отдаёте или что ищете, и где"
+          />
+          <p className="hint">
+            До 350 знаков. Только частные некоммерческие объявления. Коммерческие объявления, услуги и реклама размещаются через редакцию.
+          </p>
+          <label htmlFor="k">Как связаться</label>
+          <select id="k" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="phone">Телефон</option>
+            <option value="email">Почта</option>
+            <option value="social">Ссылка VK или Telegram</option>
+          </select>
+          <input
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            maxLength={120}
+            placeholder={kind === "phone" ? "Телефон" : kind === "email" ? "Почта" : "Ссылка VK или Telegram"}
+            aria-label="Контакт"
+          />
+          {kind === "phone" ? <p className="hint">Телефон скрыт за кнопкой «Показать телефон», чтобы его не собирали спам-боты.</p> : null}
+          <input className="hp" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" />
+          <label>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> Согласен на обработку данных по{" "}
+            <a href="/privacy">политике</a>
+          </label>
+          <div className="board-form-actions">
+            <button className="btn" type="button" disabled={sending} onClick={() => void add()}>
+              Опубликовать
+            </button>
+            <button className="btn ghost" type="button" onClick={() => setOpen(false)}>
+              Отмена
+            </button>
+          </div>
+          {message ? <p className="mt" role="status">{message}</p> : null}
+        </div>
+      ) : message ? (
+        <p className="mt" role="status">{message}</p>
+      ) : null}
+      <div className="board-layout">
+        <div className="board-main">
+          {visible.length ? (
+            <div className="board-grid">
+              {visible.map((note) => {
+                const href = contactHref(note.contactKind, note.contact);
+                const when = boardDate(note.createdAt);
+                return (
+                  <article className="board-card" key={note.id}>
+                    <div className="board-card-top">
+                      <span className={`board-badge ${AD_TONES[note.category] ?? "legacy"}`}>{note.category}</span>
+                      {when ? (
+                        <time className="board-date" dateTime={note.createdAt}>
+                          {when}
+                        </time>
+                      ) : null}
+                    </div>
+                    <p>{note.body}</p>
+                    {note.contactKind === "phone" ? (
+                      phones[note.id] ? (
+                        <a className="board-contact" href={`tel:${phones[note.id]?.replace(/[^\d+]/g, "")}`}>
+                          {phones[note.id]}
+                        </a>
+                      ) : (
+                        <button className="board-contact" type="button" onClick={() => void showPhone(note.id)}>
+                          Показать телефон
+                        </button>
+                      )
+                    ) : href ? (
+                      <a className="board-contact" href={href} target={note.contactKind === "social" ? "_blank" : undefined} rel="noreferrer">
+                        {note.contactKind === "email" ? "Написать на почту" : socialLabel(note.contact)}
+                      </a>
+                    ) : (
+                      <b className="board-contact plain">{note.contact}</b>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : loaded ? (
+            <div className="board-empty">
+              <p>
+                {filter === "Все"
+                  ? "На доске пока пусто. Оставьте первое объявление — соседи его увидят."
+                  : `В рубрике «${filter}» пока нет объявлений. Можно оставить первое.`}
+              </p>
+              <button className="btn" type="button" onClick={() => openForm(filter)}>
+                + Подать объявление
               </button>
-            )
+            </div>
           ) : (
-            <b>{note.contact}</b>
+            <p className="none">Загружаем объявления…</p>
           )}
         </div>
-      ))}
-      <p className="mt">
-        <a href="/terms">Условия объявлений</a>
+        <aside className="board-biz" aria-labelledby="board-biz-title">
+          <div className="board-biz-kicker">Для бизнеса и мастеров</div>
+          <h2 id="board-biz-title">Коммерческие объявления и реклама</h2>
+          <p>Предлагаете услуги, ремонт, бьюти, сдаёте жильё, ищете сотрудников или продвигаете своё дело в городе?</p>
+          <ul>
+            <li>Платно по договорённости</li>
+            <li>Закреп в ленте и разделе</li>
+            <li>Оформление маркировки erid</li>
+            <li>Без скрытой рекламы в доске</li>
+          </ul>
+          <a className="btn board-biz-btn" href="/about#contact">
+            Договориться о размещении
+          </a>
+        </aside>
+      </div>
+      <p className="mt board-terms">
+        <a href="/terms">Условия размещения объявлений →</a>
       </p>
     </div>
   );

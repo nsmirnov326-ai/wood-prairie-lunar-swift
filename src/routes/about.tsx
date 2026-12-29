@@ -1,24 +1,51 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Kicker } from "@/components/site-shell";
+import { IssueFrame } from "@/components/paper";
+import { GATE_SVG } from "@/components/paper-mark";
+import { loadCityPages } from "@/lib/city-pages";
+import css from "../vypusk.css?raw";
 
-export const Route = createFileRoute("/about")({ component: AboutPage });
+export const Route = createFileRoute("/about")({
+  loader: () => loadCityPages(),
+  component: AboutPage,
+});
 
 function AboutPage() {
+  const pages = Route.useLoaderData();
   return (
-    <article className="mx-auto max-w-2xl">
-      <Kicker>О редакции</Kicker>
-      <h1 className="mt-2 font-serif text-4xl text-navy">Зачем этот сайт</h1>
-      <div className="mt-6 space-y-4 text-lg leading-relaxed">
-        <p>
-          «Красноармейск Рядом» — каркас городского информационного выпуска. Не паблик «подслушано» и не сайт администрации.
-        </p>
-        <p>
-          В номере: новости города, ЖКХ, транспорт, афиша, объявления и справочник. Политические колонки и анонимные сплетни в формат не входят.
-        </p>
-        <p>
-          Сейчас на страницах учебные тексты, чтобы было видно, как устроена газета. Фото города подключим отдельно, когда будет утверждённый кадр Московских ворот.
-        </p>
-      </div>
-    </article>
+    <>
+      <style>{css}</style>
+      <IssueFrame pages={pages} homeHash={false}>
+        <article className="pg story about-page">
+          <div className="rub">О редакции</div>
+          <h1>Зачем этот сайт</h1>
+          <p>
+            «Красноармейск Рядом» — каркас городского информационного выпуска. Не паблик «подслушано» и не сайт администрации.
+          </p>
+          <p>
+            В номере: новости города, ЖКХ, транспорт, афиша, объявления и справочник. Политические колонки и анонимные сплетни в формат не входят.
+          </p>
+          <p>
+            Сейчас на страницах учебные тексты, чтобы было видно, как устроена газета. Фото города подключим отдельно, когда будет утверждённый кадр Московских ворот.
+          </p>
+          <figure className="about-hero">
+            <svg
+              viewBox="0 0 1000 700"
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="Московские ворота Вознесенской мануфактуры, 1878 год"
+              dangerouslySetInnerHTML={{ __html: GATE_SVG }}
+            />
+            <figcaption>Московские ворота Вознесенской мануфактуры, 1878 год. Заречный тупик.</figcaption>
+          </figure>
+          <section className="about-contact" id="contact">
+            <h2>Для бизнеса и мастеров</h2>
+            <p>
+              Коммерческие объявления, услуги, аренда, вакансии и реклама размещаются платно по договорённости с редакцией, с оформлением маркировки erid.
+              Условия — на странице <a href="/terms">«Условия размещения объявлений»</a>.
+            </p>
+          </section>
+        </article>
+      </IssueFrame>
+    </>
   );
 }
