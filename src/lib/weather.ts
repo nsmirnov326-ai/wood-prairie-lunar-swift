@@ -1,3 +1,4 @@
+// Open-Meteo cached weather loader for city masthead badge
 export type WeatherView = {
   ok: true;
   temp: string;
