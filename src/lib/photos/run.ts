@@ -15,6 +15,8 @@ import {
 } from "./clean.ts";
 import { photoCleanNote, rememberPhotoOriginal, saveCleanedPhoto, type PhotoSql } from "./persist.ts";
 
+const PHOTO_QUEUE_SINCE = "2026-12-29T00:00:00+03:00";
+
 const KEYS = [
   "cf_account",
   "cf_token",
@@ -103,6 +105,7 @@ export async function imageStatus(now = Date.now()) {
              AND image_url IS NOT NULL
              AND COALESCE(rewritten_body, '') <> ''
              AND COALESCE(hidden_reason, '') = ''
+             AND COALESCE(published_at, first_seen) >= $1::timestamptz
              AND id NOT IN (SELECT id FROM admin_deleted)
          )::int AS pending,
          count(*) FILTER (
@@ -113,6 +116,7 @@ export async function imageStatus(now = Date.now()) {
              AND id NOT IN (SELECT id FROM admin_deleted)
          )::int AS failed
        FROM archive_items`,
+      [PHOTO_QUEUE_SINCE],
     );
     pending = counts.rows[0]?.pending ?? 0;
     failed = counts.rows[0]?.failed ?? 0;
@@ -284,9 +288,11 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
      WHERE image_clean_state = 'pending' AND image_clean_attempts < 3 AND image_url IS NOT NULL
        AND COALESCE(rewritten_body, '') <> ''
        AND COALESCE(hidden_reason, '') = ''
+       AND COALESCE(published_at, first_seen) >= $1::timestamptz
        AND id NOT IN (SELECT id FROM admin_deleted)
      ORDER BY published_at DESC NULLS LAST, first_seen DESC
      LIMIT 12`,
+    [PHOTO_QUEUE_SINCE],
   );
   const day = moscowDay(now);
   let used = config.used;
