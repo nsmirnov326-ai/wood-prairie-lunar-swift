@@ -841,7 +841,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
     await pool.query(
       `UPDATE archive_items
        SET rewrite_attempts = 0,
-           hidden_reason = CASE WHEN hidden_reason = 'failed' THEN NULL ELSE hidden_reason END
+           hidden_reason = CASE WHEN hidden_reason = 'failed' OR hidden_reason LIKE 'failed:%' THEN NULL ELSE hidden_reason END
        WHERE id = $1
          AND id NOT IN (SELECT id FROM admin_deleted)
          AND id NOT IN (SELECT id FROM admin_overrides)
@@ -875,7 +875,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
              AND id NOT IN (SELECT id FROM admin_overrides)
          )::int AS pending,
          count(*) FILTER (
-           WHERE hidden_reason = 'failed'
+           WHERE (hidden_reason = 'failed' OR hidden_reason LIKE 'failed:%')
               OR (rewrite_attempts >= 3 AND COALESCE(rewritten_body, '') = '')
          )::int AS failed
        FROM archive_items`,
@@ -902,6 +902,7 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
                rewritten_lead = NULLIF($3, ''),
                rewritten_body = COALESCE(NULLIF($5, ''), rewritten_body),
                hidden_reason = CASE WHEN $6 = 'hide' THEN COALESCE(NULLIF($7, ''), 'moderation') ELSE NULL END,
+               image_clean_state = CASE WHEN $6 = 'hide' AND image_clean_state = 'pending' THEN 'none' ELSE image_clean_state END,
                rewrite_attempts = 0,
                rubric = CASE
                  WHEN $4 IN ('news', 'объявления') THEN 'news'
@@ -924,18 +925,31 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
           ],
         );
       }
+      const failCode = (raw: string | null | undefined): string => {
+        const t = (raw ?? "").toLowerCase();
+        if (t.includes("verbatim") || t.includes("похож")) return "failed:verbatim";
+        if (t.includes("truncat") || t.includes("оборв")) return "failed:truncated";
+        if (t.includes("timeout") || t.includes("abort")) return "failed:timeout";
+        if (t.includes("triage")) return "failed:triage";
+        if (t.includes("invalid") || t.includes("json") || t.includes("schema")) return "failed:invalid";
+        return "failed";
+      };
       for (const item of failures) {
         await client.query(
           `UPDATE archive_items
            SET rewrite_attempts = GREATEST(rewrite_attempts, $2),
                hidden_reason = CASE
-                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN 'failed'
+                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' THEN $3
                  ELSE hidden_reason
+               END,
+               image_clean_state = CASE
+                 WHEN $2 >= 3 AND COALESCE(rewritten_body, '') = '' AND image_clean_state = 'pending' THEN 'none'
+                 ELSE image_clean_state
                END
            WHERE id = $1
              AND id NOT IN (SELECT id FROM admin_overrides)
              AND id NOT IN (SELECT id FROM admin_deleted)`,
-          [item.id, item.attempts ?? 0],
+          [item.id, item.attempts ?? 0, failCode(item.lastError)],
         );
       }
       await client.query("COMMIT");
@@ -1104,6 +1118,7 @@ export const REWRITE_QUEUE_BASE = `source <> 'krasno'
 export const REWRITE_QUEUE_FRESH = `(
            first_seen >= $1::timestamptz
            OR COALESCE(published_at, first_seen) >= $1::timestamptz
+           OR rewrite_attempts > 0
          )`;
 
 export async function listRewriteQueue(limit = 40, now = Date.now()): Promise<CityItem[]> {

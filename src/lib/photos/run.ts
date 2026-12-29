@@ -2,6 +2,7 @@ import pg from "pg";
 import { sharedStore } from "../archive/store.ts";
 import { readEnv } from "../env.server.ts";
 import { kraftyouBotPost } from "../city-feed.ts";
+import { cropBottomBanner } from "./banner.ts";
 import {
   CLEAN_TIMEOUT_MS,
   cleanConfigFrom,
@@ -96,8 +97,20 @@ export async function imageStatus(now = Date.now()) {
     lastOkAt = map.get("cf_last_ok_at") || null;
     const counts = await pool.query<{ pending: number; failed: number }>(
       `SELECT
-         count(*) FILTER (WHERE image_clean_state = 'pending')::int AS pending,
-         count(*) FILTER (WHERE image_clean_state = 'failed')::int AS failed
+         count(*) FILTER (
+           WHERE image_clean_state = 'pending'
+             AND image_url IS NOT NULL
+             AND COALESCE(rewritten_body, '') <> ''
+             AND COALESCE(hidden_reason, '') = ''
+             AND id NOT IN (SELECT id FROM admin_deleted)
+         )::int AS pending,
+         count(*) FILTER (
+           WHERE image_clean_state = 'failed'
+             AND image_url IS NOT NULL
+             AND COALESCE(rewritten_body, '') <> ''
+             AND COALESCE(hidden_reason, '') = ''
+             AND id NOT IN (SELECT id FROM admin_deleted)
+         )::int AS failed
        FROM archive_items`,
     );
     pending = counts.rows[0]?.pending ?? 0;
@@ -214,11 +227,19 @@ async function cleanRow(
   config: CleanConfig,
   fetchImpl: typeof fetch,
   now: number,
-): Promise<"ok" | "fail" | "skip"> {
+  allowCloudflare = true,
+): Promise<"ok" | "ok_local" | "fail" | "skip"> {
   if (kraftyouBotPost(row.source, row.title, row.body)) return "skip";
   if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) return "skip";
   try {
     const input = await downloadPhoto(row.image_url, fetchImpl);
+    const banner = await cropBottomBanner(input).catch(() => ({ buffer: input, cropped: false, cutY: null }));
+    if (banner.cropped) {
+      const data = `data:image/jpeg;base64,${banner.buffer.toString("base64")}`;
+      await markCleanOk(pool, row.id, data, now);
+      return "ok_local";
+    }
+    if (!allowCloudflare || !config.enabled || !config.token) return "skip";
     const cleaned = await cleanOneImage(input, config, fetchImpl);
     const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
     await markCleanOk(pool, row.id, data, now);
@@ -246,27 +267,32 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   if (!pool) return;
   await failStuck(pool);
   const config = await settings(now);
-  if (!config.enabled || config.used >= config.cap) return;
-  const room = Math.min(2, config.cap - config.used);
+  const cfAllowed = config.enabled && config.used < config.cap;
   const rows = await pool.query<CleanRow>(
     `SELECT id, image_url, image_clean_attempts, source, title, body
      FROM archive_items
      WHERE image_clean_state = 'pending' AND image_clean_attempts < 3 AND image_url IS NOT NULL
        AND COALESCE(rewritten_body, '') <> ''
-       AND hidden_reason IS NULL
+       AND COALESCE(hidden_reason, '') = ''
        AND id NOT IN (SELECT id FROM admin_deleted)
-     ORDER BY first_seen DESC
-     LIMIT $1`,
-    [room],
+     ORDER BY published_at DESC NULLS LAST, first_seen DESC
+     LIMIT 6`,
   );
   const day = moscowDay(now);
   let used = config.used;
   let errors = config.errors;
+  let cfThisRun = 0;
   for (const row of rows.rows) {
-    if (used >= config.cap) break;
-    const result = await cleanRow(pool, row, config, fetchImpl, now);
-    if (result === "ok") used += 1;
-    if (result === "fail") errors += 1;
+    const canCf = cfAllowed && used < config.cap && cfThisRun < 3;
+    const result = await cleanRow(pool, row, config, fetchImpl, now, canCf);
+    if (result === "ok") {
+      used += 1;
+      cfThisRun += 1;
+    }
+    if (result === "fail") {
+      errors += 1;
+      cfThisRun += 1;
+    }
   }
   await put("cf_day", day, pool);
   await put("cf_used", String(used), pool);

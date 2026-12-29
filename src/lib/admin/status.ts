@@ -104,11 +104,24 @@ export function classifyPublication(input: StatusInput): PublicationView {
       tone: "hide",
     };
   }
-  if (hidden === "failed" || (attempts >= 3 && !rewritten)) {
+  if (hidden === "failed" || hidden.startsWith("failed:") || (attempts >= 3 && !rewritten)) {
+    const code = hidden.startsWith("failed:") ? hidden.slice("failed:".length).trim() : "";
+    const detail =
+      code === "verbatim"
+        ? "Ошибка редактуры DeepSeek: текст получился слишком похожим на оригинал (после 3 попыток)"
+        : code === "truncated"
+          ? "Ошибка редактуры DeepSeek: ответ оборвался на середине (после 3 попыток)"
+          : code === "invalid"
+            ? "Ошибка редактуры DeepSeek: некорректный формат ответа (после 3 попыток)"
+            : code === "timeout"
+              ? "Ошибка редактуры DeepSeek: превышено время ожидания (после 3 попыток)"
+              : code === "triage"
+                ? "Ошибка редактуры DeepSeek: сбой на этапе первичной проверки (после 3 попыток)"
+                : HIDE_LABEL.failed;
     return {
       status: "not_published",
       label: "Ошибка",
-      reason: HIDE_LABEL.failed,
+      reason: detail,
       tone: "fail",
     };
   }
