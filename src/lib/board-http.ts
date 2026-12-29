@@ -21,7 +21,11 @@ import {
 } from "./board.ts";
 
 function ipOf(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const parts = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.at(-1) || "local";
 }
 
 export async function handleBoard(request: Request): Promise<Response> {

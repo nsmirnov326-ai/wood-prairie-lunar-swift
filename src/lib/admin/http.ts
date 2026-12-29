@@ -46,8 +46,21 @@ function secureRequest(request: Request): boolean {
 }
 
 function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || "local";
+  const parts = (request.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.at(-1) || "local";
+}
+
+const GLOBAL_FAILS: number[] = [];
+function globalLoginAllowed(now = Date.now()): boolean {
+  const cutoff = now - 10 * 60 * 1000;
+  while (GLOBAL_FAILS.length && GLOBAL_FAILS[0]! < cutoff) GLOBAL_FAILS.shift();
+  return GLOBAL_FAILS.length < 30;
+}
+function recordGlobalLoginFail(now = Date.now()): void {
+  GLOBAL_FAILS.push(now);
 }
 
 export function isAdminCookie(header: string | null): boolean {
@@ -66,7 +79,7 @@ export async function handleAdminLogin(request: Request): Promise<Response> {
   if (!key || !password) {
     return Response.json({ error: "disabled" }, { status: 404 });
   }
-  if (!loginAllowed(clientIp(request))) {
+  if (!loginAllowed(clientIp(request)) || !globalLoginAllowed()) {
     return Response.json({ error: "rate" }, { status: 429 });
   }
   let given = "";
@@ -77,6 +90,7 @@ export async function handleAdminLogin(request: Request): Promise<Response> {
     given = "";
   }
   if (!passwordMatches(given, password)) {
+    recordGlobalLoginFail();
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   const headers = new Headers({ "cache-control": "no-store" });
@@ -341,6 +355,7 @@ export async function handleMedia(id: string): Promise<Response> {
     headers: {
       "content-type": file.mime,
       "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
     },
   });
 }
@@ -348,46 +363,13 @@ export async function handleMedia(id: string): Promise<Response> {
 export async function handleAdminSettings(request: Request): Promise<Response> {
   const denied = await guard(request);
   if (denied) return denied;
-  const { imageStatus, saveCleanSettings } = await import("../photos/run.ts");
-  if (request.method === "GET") {
-    const [view, images] = await Promise.all([publicLlmSettings(SYSTEM_PROMPT), imageStatus().catch(() => null)]);
-    return Response.json({ ...view, ...images }, { headers: { "cache-control": "no-store" } });
+  if (request.method !== "GET") {
+    return Response.json(
+      { error: "readonly", message: "Промпты, ключи и лимиты управляются только через код и переменные RelaxDev." },
+      { status: 403, headers: { "cache-control": "no-store" } },
+    );
   }
-  let prompt: string | undefined;
-  let apiKey: string | undefined;
-  let resetPrompt = false;
-  let cfAccount: string | undefined;
-  let cfToken: string | undefined;
-  let cfEnabled: boolean | undefined;
-  let cfCap: number | undefined;
-  try {
-    const payload = (await request.json()) as {
-      prompt?: unknown;
-      apiKey?: unknown;
-      resetPrompt?: unknown;
-      cfAccount?: unknown;
-      cfToken?: unknown;
-      cfEnabled?: unknown;
-      cfCap?: unknown;
-    };
-    if (typeof payload.prompt === "string") prompt = payload.prompt;
-    if (typeof payload.apiKey === "string") apiKey = payload.apiKey;
-    resetPrompt = payload.resetPrompt === true;
-    if (typeof payload.cfAccount === "string") cfAccount = payload.cfAccount;
-    if (typeof payload.cfToken === "string") cfToken = payload.cfToken;
-    if (typeof payload.cfEnabled === "boolean") cfEnabled = payload.cfEnabled;
-    if (typeof payload.cfCap === "number") cfCap = payload.cfCap;
-  } catch {
-    return Response.json({ error: "json" }, { status: 400 });
-  }
-  try {
-    await saveLlmSettings({ prompt, apiKey, resetPrompt });
-    if (cfAccount || cfToken || cfEnabled !== undefined || cfCap !== undefined) {
-      await saveCleanSettings({ account: cfAccount, token: cfToken, enabled: cfEnabled, cap: cfCap });
-    }
-  } catch {
-    return Response.json({ error: "store" }, { status: 503 });
-  }
+  const { imageStatus } = await import("../photos/run.ts");
   const [view, images] = await Promise.all([publicLlmSettings(SYSTEM_PROMPT), imageStatus().catch(() => null)]);
   return Response.json({ ...view, ...images }, { headers: { "cache-control": "no-store" } });
 }
