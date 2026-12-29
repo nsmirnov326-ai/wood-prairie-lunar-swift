@@ -32,6 +32,7 @@ import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
 import { Route as AdminStatusRouteImport } from './routes/admin.status'
 import { Route as ApiBoardRouteImport } from './routes/api/board'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
+import { Route as ApiWeatherRouteImport } from './routes/api/weather'
 import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as TransportIdRouteImport } from './routes/transport.$id'
@@ -169,6 +170,11 @@ const ApiBoardRoute = ApiBoardRouteImport.update({
 const ApiDigestRoute = ApiDigestRouteImport.update({
   id: '/api/digest',
   path: '/api/digest',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWeatherRoute = ApiWeatherRouteImport.update({
+  id: '/api/weather',
+  path: '/api/weather',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArchiveIdRoute = ArchiveIdRouteImport.update({
@@ -310,6 +316,7 @@ export interface FileRoutesByFullPath {
   '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
+  '/api/weather': typeof ApiWeatherRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
@@ -357,6 +364,7 @@ export interface FileRoutesByTo {
   '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
+  '/api/weather': typeof ApiWeatherRoute
   '/archive/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
@@ -406,6 +414,7 @@ export interface FileRoutesById {
   '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
+  '/api/weather': typeof ApiWeatherRoute
   '/archive_/$id': typeof ArchiveIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/transport/$id': typeof TransportIdRoute
@@ -456,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin/status'
     | '/api/board'
     | '/api/digest'
+    | '/api/weather'
     | '/archive/$id'
     | '/news/$slug'
     | '/transport/$id'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/admin/status'
     | '/api/board'
     | '/api/digest'
+    | '/api/weather'
     | '/archive/$id'
     | '/news/$slug'
     | '/transport/$id'
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | '/admin/status'
     | '/api/board'
     | '/api/digest'
+    | '/api/weather'
     | '/archive_/$id'
     | '/news/$slug'
     | '/transport/$id'
@@ -592,6 +604,7 @@ export interface RootRouteChildren {
   ZhkhRoute: typeof ZhkhRoute
   ApiBoardRoute: typeof ApiBoardRoute
   ApiDigestRoute: typeof ApiDigestRoute
+  ApiWeatherRoute: typeof ApiWeatherRoute
   ArchiveIdRoute: typeof ArchiveIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
   ApiAdminAdsRoute: typeof ApiAdminAdsRoute
@@ -775,6 +788,13 @@ declare module '@tanstack/react-router' {
       path: '/api/digest'
       fullPath: '/api/digest'
       preLoaderRoute: typeof ApiDigestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/weather': {
+      id: '/api/weather'
+      path: '/api/weather'
+      fullPath: '/api/weather'
+      preLoaderRoute: typeof ApiWeatherRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/archive_/$id': {
@@ -1008,6 +1028,7 @@ const rootRouteChildren: RootRouteChildren = {
   ZhkhRoute: ZhkhRoute,
   ApiBoardRoute: ApiBoardRoute,
   ApiDigestRoute: ApiDigestRoute,
+  ApiWeatherRoute: ApiWeatherRoute,
   ArchiveIdRoute: ArchiveIdRoute,
   NewsSlugRoute: NewsSlugRoute,
   ApiAdminAdsRoute: ApiAdminAdsRoute,

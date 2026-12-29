@@ -1,0 +1,90 @@
+export type WeatherView = {
+  ok: true;
+  temp: string;
+  label: string;
+  min: string | null;
+  max: string | null;
+  updatedAt: string;
+};
+
+type CacheEntry = {
+  value: WeatherView;
+  expiresAt: number;
+};
+
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const DEFAULT_LAT = "56.1167";
+const DEFAULT_LON = "38.1333";
+const DEFAULT_TZ = "Europe/Moscow";
+
+let cache: CacheEntry | null = null;
+
+export function formatTemp(value: number): string {
+  const rounded = Math.round(value);
+  if (rounded === 0) return "0°";
+  return rounded > 0 ? `+${rounded}°` : `−${Math.abs(rounded)}°`;
+}
+
+export function weatherLabel(code: number): string {
+  if (code === 0) return "Ясно";
+  if (code === 1 || code === 2) return "Облачно";
+  if (code === 3) return "Пасмурно";
+  if (code === 45 || code === 48) return "Туман";
+  if (code >= 51 && code <= 57) return "Морось";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "Дождь";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Снег";
+  if (code >= 95) return "Гроза";
+  return "Погода";
+}
+
+function readCoords(): { lat: string; lon: string; tz: string } {
+  const lat = process.env["WEATHER_LAT"]?.trim() || DEFAULT_LAT;
+  const lon = process.env["WEATHER_LON"]?.trim() || DEFAULT_LON;
+  const tz = process.env["WEATHER_TZ"]?.trim() || DEFAULT_TZ;
+  return { lat, lon, tz };
+}
+
+export function resetWeatherCache(): void {
+  cache = null;
+}
+
+export async function loadCityWeather(
+  now = Date.now(),
+  fetchImpl: typeof fetch = fetch,
+): Promise<WeatherView | null> {
+  if (cache && now < cache.expiresAt) return cache.value;
+  const { lat, lon, tz } = readCoords();
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
+    `&longitude=${encodeURIComponent(lon)}` +
+    `&current=temperature_2m,weather_code` +
+    `&daily=temperature_2m_max,temperature_2m_min` +
+    `&timezone=${encodeURIComponent(tz)}&forecast_days=1`;
+  try {
+    const res = await fetchImpl(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return cache?.value ?? null;
+    const data = (await res.json()) as {
+      current?: { temperature_2m?: number; weather_code?: number };
+      daily?: { temperature_2m_max?: number[]; temperature_2m_min?: number[] };
+    };
+    const currentTemp = data.current?.temperature_2m;
+    const code = data.current?.weather_code;
+    if (typeof currentTemp !== "number" || !Number.isFinite(currentTemp)) {
+      return cache?.value ?? null;
+    }
+    const maxVal = data.daily?.temperature_2m_max?.[0];
+    const minVal = data.daily?.temperature_2m_min?.[0];
+    const value: WeatherView = {
+      ok: true,
+      temp: formatTemp(currentTemp),
+      label: typeof code === "number" ? weatherLabel(code) : "Погода",
+      min: typeof minVal === "number" && Number.isFinite(minVal) ? formatTemp(minVal) : null,
+      max: typeof maxVal === "number" && Number.isFinite(maxVal) ? formatTemp(maxVal) : null,
+      updatedAt: new Date(now).toISOString(),
+    };
+    cache = { value, expiresAt: now + CACHE_TTL_MS };
+    return value;
+  } catch {
+    return cache?.value ?? null;
+  }
+}
