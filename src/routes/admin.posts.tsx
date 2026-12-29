@@ -22,6 +22,7 @@ type Item = {
   statusLabel: string;
   statusReason: string | null;
   statusTone: "live" | "wait" | "fail" | "hide";
+  hiddenReason: string | null;
   photoLabel: string;
 };
 
@@ -95,6 +96,26 @@ function PostsPage() {
     } catch {
       setNoteError(true);
       setNote("Повтор редактуры сейчас не запускается.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function setVisibility(id: string, hidden: boolean) {
+    setBusy(id);
+    setNote("");
+    setNoteError(false);
+    try {
+      const response = await fetch("/api/admin/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "visibility", id, hidden }),
+      });
+      if (!response.ok) throw new Error("visibility");
+      await load();
+    } catch {
+      setNoteError(true);
+      setNote(hidden ? "Скрыть публикацию сейчас не получилось." : "Вернуть публикацию на сайт сейчас не получилось.");
     } finally {
       setBusy("");
     }
@@ -215,7 +236,43 @@ function PostsPage() {
                       </a>
                     </div>
                   ) : null}
-                  {tab === "not_published" && item.status === "not_published" ? (
+                  {item.status === "published" ? (
+                    <div className="admin-post-actions">
+                      <button
+                        className="admin-btn-ghost"
+                        type="button"
+                        disabled={busy === item.id}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void setVisibility(item.id, true);
+                        }}
+                      >
+                        Скрыть временно
+                      </button>
+                    </div>
+                  ) : null}
+                  {item.hiddenReason === "admin" ? (
+                    <div className="admin-post-actions">
+                      <button
+                        className="admin-btn-ghost"
+                        type="button"
+                        disabled={busy === item.id}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void setVisibility(item.id, false);
+                        }}
+                      >
+                        Вернуть на сайт
+                      </button>
+                      <a
+                        href={`/admin/edit/${encodeURIComponent(item.id)}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        Открыть в редакторе
+                      </a>
+                    </div>
+                  ) : null}
+                  {tab === "not_published" && item.status === "not_published" && item.hiddenReason !== "admin" ? (
                     <div className="admin-post-actions">
                       <button
                         className="admin-btn-ghost"

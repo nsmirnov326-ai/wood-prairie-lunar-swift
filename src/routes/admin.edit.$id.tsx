@@ -35,6 +35,8 @@ function EditPostPage() {
             statusLabel: string;
             statusReason: string | null;
             photoLabel: string;
+            hiddenReason: string | null;
+            status: string;
           };
         }>;
       })
@@ -59,6 +61,8 @@ function EditPostPage() {
           statusLabel: data.item.statusLabel,
           statusReason: data.item.statusReason,
           photoLabel: data.item.photoLabel,
+          hiddenReason: data.item.hiddenReason,
+          status: data.item.status,
         }),
       )
       .catch(() => setNote("Публикация не найдена."));

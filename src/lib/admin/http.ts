@@ -17,6 +17,7 @@ import {
   readAdminPost,
   retryAdminRewrite,
   runNowAdminRewrite,
+  setManualHidden,
 } from "./posts.ts";
 import { readAdminSummary } from "./summary.ts";
 import { readAdminMonitoring } from "./monitoring.ts";
@@ -266,17 +267,31 @@ export async function handleAdminPosts(request: Request): Promise<Response> {
   if (request.method === "POST") {
     let action = "";
     let id = "";
+    let hidden: boolean | null = null;
     try {
-      const body = (await request.json()) as { action?: unknown; id?: unknown };
+      const body = (await request.json()) as { action?: unknown; id?: unknown; hidden?: unknown };
       action = typeof body.action === "string" ? body.action : "";
       id = typeof body.id === "string" ? body.id : "";
+      hidden = typeof body.hidden === "boolean" ? body.hidden : null;
     } catch {
       return Response.json({ error: "json" }, { status: 400, headers: { "cache-control": "no-store" } });
     }
-    if ((action !== "retry_llm" && action !== "run_now" && action !== "retry") || !id) {
+    const visibility = action === "hide" || action === "restore" || action === "visibility";
+    if (
+      (action !== "retry_llm" && action !== "run_now" && action !== "retry" && !visibility) ||
+      !id
+    ) {
       return Response.json({ error: "action" }, { status: 400, headers: { "cache-control": "no-store" } });
     }
     try {
+      if (visibility) {
+        const nextHidden = action === "hide" ? true : action === "restore" ? false : hidden;
+        if (nextHidden === null) {
+          return Response.json({ error: "action" }, { status: 400, headers: { "cache-control": "no-store" } });
+        }
+        await setManualHidden(id, nextHidden);
+        return Response.json({ ok: true }, { headers: { "cache-control": "no-store" } });
+      }
       if (action === "retry_llm") await retryAdminRewrite(id);
       else await runNowAdminRewrite(id);
       const kick = kickAdminRewrite(id).catch((error: unknown) => {

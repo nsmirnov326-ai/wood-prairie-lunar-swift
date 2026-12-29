@@ -37,7 +37,7 @@ const TABS: { id: Filter; label: string }[] = [
 
 const STATUS_LABEL: Record<Status, string> = {
   active: "Активно",
-  hidden: "Скрыто",
+  hidden: "Скрыто вручную",
   expired: "Истекло",
 };
 
@@ -191,7 +191,7 @@ function ClassifiedsPage() {
                   disabled={busy === item.id + "hide"}
                   onClick={() => void act("hide", item.id)}
                 >
-                  Скрыть
+                  Скрыть временно
                 </button>
               )}
               <button

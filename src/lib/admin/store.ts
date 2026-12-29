@@ -135,7 +135,7 @@ export async function saveManual(input: ManualInput): Promise<string> {
        rewritten_lead = EXCLUDED.rewritten_lead,
        rewritten_body = EXCLUDED.rewritten_body,
        image_clean_state = 'none',
-       hidden_reason = NULL,
+       hidden_reason = CASE WHEN archive_items.hidden_reason = 'admin' THEN archive_items.hidden_reason ELSE NULL END,
        rewrite_attempts = 0,
        url = EXCLUDED.url,
        event_date = EXCLUDED.event_date,
@@ -282,7 +282,7 @@ export async function saveOverride(input: ItemOverride): Promise<void> {
        rubric = $5,
        image_url = CASE WHEN $6::text IS NULL THEN image_url WHEN $6 = '' THEN NULL ELSE $6 END,
        image_clean_state = CASE WHEN $6::text IS NULL THEN image_clean_state ELSE 'none' END,
-       hidden_reason = NULL,
+       hidden_reason = CASE WHEN hidden_reason = 'admin' THEN hidden_reason ELSE NULL END,
        rewrite_attempts = 0,
        event_date = CASE WHEN $7::text IS NULL OR $7 = '' THEN event_date ELSE $7::date END,
        event_time = COALESCE($8, event_time),
@@ -429,7 +429,9 @@ export async function overlayAdmin(digest: CityDigest): Promise<CityDigest> {
   }>(
     `SELECT id, title, lead, body, rubric, published_at, image_url
      FROM archive_items
-     WHERE source = 'krasno' AND id NOT IN (SELECT id FROM admin_deleted)
+     WHERE source = 'krasno'
+       AND id NOT IN (SELECT id FROM admin_deleted)
+       AND COALESCE(hidden_reason, '') = ''
      ORDER BY published_at DESC NULLS LAST
      LIMIT 30`,
   );
@@ -466,6 +468,7 @@ export async function overlayAdmin(digest: CityDigest): Promise<CityDigest> {
      FROM archive_items a
      LEFT JOIN admin_overrides o ON o.id = a.id
      WHERE a.id NOT IN (SELECT id FROM admin_deleted)
+       AND COALESCE(a.hidden_reason, '') = ''
        AND (a.source = 'krasno' OR o.id IS NOT NULL)
        AND a.rubric IN ('water', 'power')`,
   );
