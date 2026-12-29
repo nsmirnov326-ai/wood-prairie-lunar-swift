@@ -151,6 +151,40 @@ function TearOff({ label }: { label: string }) {
   );
 }
 
+type WeatherBadgeData = {
+  ok?: boolean;
+  temp?: string;
+  label?: string;
+  min?: string | null;
+  max?: string | null;
+};
+
+function WeatherBadge() {
+  const [weather, setWeather] = useState<WeatherBadgeData | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void fetch("/api/weather")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: WeatherBadgeData | null) => {
+        if (alive && data?.ok && data.temp) setWeather(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (!weather?.ok || !weather.temp) return null;
+  const range = weather.min && weather.max ? ` (от ${weather.min} до ${weather.max})` : "";
+  const title = `Погода сегодня: ${weather.temp}, ${weather.label ?? ""}${range}`;
+  return (
+    <span className="tear tear-w" title={title} aria-label={title}>
+      <small>Погода</small>
+      <b>{weather.temp}</b>
+      <small>{weather.label}</small>
+    </span>
+  );
+}
+
 export function AdminEdit({ href }: { href: string }) {
   const admin = useContext(AdminOn);
   if (!admin || !href.startsWith("/")) return null;
@@ -744,8 +778,9 @@ export function IssueFrame({
           </div>
         </a>
         <div className="dr">
-          <span>
+          <span className="dr-badges">
             <TearOff label={pages.issueLabel} />
+            <WeatherBadge />
           </span>
           {archive ? (
             <div className="dr-tools">
