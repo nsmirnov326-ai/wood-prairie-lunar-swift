@@ -137,16 +137,32 @@ function AdMark({ creative }: { creative: Creative | undefined }) {
   );
 }
 
+const MONTH_NOM: Record<string, string> = {
+  января: "Январь",
+  февраля: "Февраль",
+  марта: "Март",
+  апреля: "Апрель",
+  мая: "Май",
+  июня: "Июнь",
+  июля: "Июль",
+  августа: "Август",
+  сентября: "Сентябрь",
+  октября: "Октябрь",
+  ноября: "Ноябрь",
+  декабря: "Декабрь",
+};
+
 function TearOff({ label }: { label: string }) {
   const match = label.match(/(\p{L}+),\s+(\d+)\s+(\p{L}+)/u);
   const weekday = match?.[1] ?? "";
   const day = match?.[2] ?? "";
-  const month = match?.[3] ?? "";
+  const rawMonth = match?.[3] ?? "";
+  const month = MONTH_NOM[rawMonth.toLowerCase()] ?? rawMonth;
   return (
-    <span className="tear" aria-label={label}>
-      <small>{weekday}</small>
+    <span className="tear tear-cal" aria-label={label}>
+      <span className="tear-m">{month}</span>
       <b>{day}</b>
-      <small>{month}</small>
+      <small>{weekday}</small>
     </span>
   );
 }

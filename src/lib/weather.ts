@@ -55,14 +55,14 @@ export function weatherLabel(code: number): string {
 
 export function clothingTip(feelsLike: number, kind: WeatherKind, windMs: number): string {
   if (feelsLike <= -15) return "Тёплый пуховик, шарф и варежки";
-  if (feelsLike <= -5) return "Зимняя куртка, шапка и перчатки";
-  if (kind === "snow" && feelsLike <= 2) return "Тёплая куртка и шапка, под ногами скользко";
+  if (feelsLike <= -5) return "Зимнее пальто или пуховик, шапка и перчатки";
+  if (kind === "snow" && feelsLike <= 2) return "Тёплое пальто и шапка, под ногами скользко";
   if (kind === "rain" || kind === "storm") {
-    return feelsLike <= 8 ? "Куртка, зонт и непромокаемая обувь" : "Захватите зонт и удобную обувь";
+    return feelsLike <= 8 ? "Пальто, зонт и непромокаемая обувь" : "Захватите зонт и удобную обувь";
   }
-  if (feelsLike <= 2) return "Куртка и шапка, на улице промозгло";
-  if (windMs >= 8 && feelsLike <= 16) return "Ветрено, лучше куртка с капюшоном";
-  if (feelsLike <= 11) return "Демисезонная куртка или пальто";
+  if (feelsLike <= 2) return "Тёплое пальто и шапка, на улице промозгло";
+  if (windMs >= 8 && feelsLike <= 16) return "Ветрено, лучше с капюшоном";
+  if (feelsLike <= 11) return "Демисезонное пальто";
   if (feelsLike <= 18) return "Ветровка или толстовка, к вечеру прохладнее";
   if (feelsLike <= 24) return "Хватит лёгкой одежды";
   return "Жарко — лёгкая одежда и вода с собой";
