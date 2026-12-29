@@ -1,4 +1,5 @@
 import { usableImage } from "../photos.ts";
+import { photoThumbUrl } from "../photos/persist.ts";
 import { hideItem, saveManual, saveOverride } from "./store.ts";
 import { mediaIdOf } from "./photo.ts";
 import { adminSql } from "./sql.ts";
@@ -38,6 +39,11 @@ export type AdminPost = {
   hiddenReason: string | null;
   imageCleanState: string | null;
   photoLabel: string;
+  imageOriginal: string | null;
+  imageClean: string | null;
+  imageShow: "clean" | "original";
+  imageCleanedAt: string | null;
+  imageCleanNote: string | null;
 };
 
 export type AdminPostListItem = {
@@ -108,6 +114,11 @@ type Row = {
   hidden_reason: string | null;
   rewrite_attempts: number | string | null;
   image_clean_state: string | null;
+  image_show: string | null;
+  image_cleaned_at: Date | string | null;
+  image_clean_note: string | null;
+  has_original: boolean;
+  has_clean: boolean;
   override_headline: string | null;
   override_lead: string | null;
   override_body: string | null;
@@ -180,13 +191,28 @@ function shown(row: Row): AdminPost {
     hiddenReason: row.hidden_reason,
     imageCleanState: row.image_clean_state,
     photoLabel: photoCleanLabel(row.image_clean_state, Boolean(usable || row.image_url)),
+    imageOriginal: row.has_original ? photoThumbUrl(row.id, "original") : null,
+    imageClean: row.has_clean ? photoThumbUrl(row.id, "clean") : null,
+    imageShow: row.image_show === "original" ? "original" : "clean",
+    imageCleanedAt: isoStamp(row.image_cleaned_at),
+    imageCleanNote: row.image_clean_note?.trim() || null,
   };
+}
+
+function isoStamp(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  if (value instanceof Date) return value.toISOString();
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : value;
 }
 
 const SELECT = `
   SELECT a.id, a.title, a.lead, a.body, a.rewritten_title, a.rewritten_lead, a.rewritten_body,
          a.rubric, a.source, a.source_title, a.url, a.image_url, a.published_at,
-         a.hidden_reason, a.rewrite_attempts, a.image_clean_state,
+         a.hidden_reason, a.rewrite_attempts, a.image_clean_state, a.image_show,
+         a.image_cleaned_at, a.image_clean_note,
+         (a.image_original IS NOT NULL OR a.image_url IS NOT NULL) AS has_original,
+         (a.image_clean IS NOT NULL) AS has_clean,
          o.id AS override_id,
          o.headline AS override_headline, o.lead AS override_lead, o.body AS override_body,
          o.category AS override_category, o.image_url AS override_image,

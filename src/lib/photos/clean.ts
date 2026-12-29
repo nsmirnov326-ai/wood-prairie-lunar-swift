@@ -1,9 +1,10 @@
 import { readEnv } from "../env.server.ts";
 import { maskKey } from "../llm/settings.ts";
+import { editorialFinish } from "./finish.ts";
 import { cropSquare, padToSquare } from "./square.ts";
 
 export const CLEAN_PROMPT =
-  "Using image 0, clean the image by removing only extraneous overlays added on top of the original content: semi-transparent or corner watermarks, channel or media logos, @handles and website stamps, colored headline bars and banners, added frames or borders, stickers, emoji, and UI/social icons (share, like, arrows, play buttons, screenshot controls). Do NOT remove anything that is part of the original scene or artwork itself: keep all people, faces, objects, street signs, building signs, posters, movie or event titles, and native graphic design intact. Seamlessly reconstruct only the pixels underneath the removed overlays to match the surrounding texture, lighting, and perspective. Keep the original composition and colors unchanged, and do not invent or add new objects.";
+  "Using image 0, clean the image by removing only extraneous overlays added on top of the original content: semi-transparent or corner watermarks, channel or media logos, @handles and website stamps, colored headline bars and banners, added frames or borders, stickers, emoji, and UI/social icons (share, like, arrows, play buttons, screenshot controls). Do NOT remove anything that is part of the original scene or artwork itself: keep all people, faces, objects, street signs, building signs, posters, movie or event titles, and native graphic design intact. Seamlessly reconstruct only the pixels underneath the removed overlays to match the surrounding texture, lighting, and perspective. After cleaning, apply subtle editorial photo enhancement like classic Photoshop retouching for a newspaper: gentle exposure and white-balance correction, balanced natural contrast, mild sharpening and clarity, and reduction of compression noise or slight haze. Do not over-saturate, do not hallucinate or invent details, and do not alter faces. Keep the original composition, keep people and faces unchanged, and do not invent or add new objects.";
 
 export const DEFAULT_CF_ACCOUNT = "ae30efe1cbde5fa4009b0c602e0c14e9";
 
@@ -71,7 +72,8 @@ export async function cleanOneImage(input: Buffer, config: CleanConfig, fetchImp
     ? parseModelImage(new Uint8Array(await response.arrayBuffer()), type)
     : parseModelImage(await response.json(), type);
   if (!parsed) throw new Error("empty");
-  return cropSquare(parsed, pad);
+  const cropped = await cropSquare(parsed, pad);
+  return editorialFinish(cropped);
 }
 
 export function tokenSource(adminToken: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string {

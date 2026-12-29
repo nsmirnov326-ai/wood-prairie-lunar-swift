@@ -167,6 +167,7 @@ test(
             "0012_admin_ads.sql",
             "0013_photo_ledger.sql",
             "0014_city_status.sql",
+            "0015_photo_clean_meta.sql",
           ],
         );
       } finally {

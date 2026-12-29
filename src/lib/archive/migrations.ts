@@ -221,6 +221,10 @@ export const ARCHIVE_SQL_0014 = `CREATE TABLE IF NOT EXISTS city_status (
 );
 `;
 
+export const ARCHIVE_SQL_0015 = `ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS image_cleaned_at TIMESTAMPTZ;
+ALTER TABLE archive_items ADD COLUMN IF NOT EXISTS image_clean_note TEXT;
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -236,6 +240,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0012_admin_ads.sql", sql: ARCHIVE_SQL_0012 },
   { name: "0013_photo_ledger.sql", sql: ARCHIVE_SQL_0013 },
   { name: "0014_city_status.sql", sql: ARCHIVE_SQL_0014 },
+  { name: "0015_photo_clean_meta.sql", sql: ARCHIVE_SQL_0015 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanConfigFrom, humanCleanError, parseModelImage, sanitizeCleanError, storedCleanError, tokenSource } from "./clean.ts";
+import { CLEAN_PROMPT, cleanConfigFrom, humanCleanError, parseModelImage, sanitizeCleanError, storedCleanError, tokenSource } from "./clean.ts";
 import { photoCleanEligible } from "./run.ts";
 
 test("cleaning stays off without a token and the daily cap defaults to 1000", () => {
@@ -35,6 +35,22 @@ test("cloudflare failures become short Russian reasons", () => {
   assert.equal(humanCleanError("fetch"), "Сетевая ошибка при обращении к Cloudflare");
   assert.equal(humanCleanError('{"errors":[{"message":"nope"}]}'), "Не удалось очистить фото");
   assert.equal(storedCleanError(new Error("Your output has been flagged")).includes("{"), false);
+});
+
+test("clean prompt asks for editorial enhancement and keeps faces and the scene", () => {
+  assert.match(CLEAN_PROMPT, /extraneous overlays/);
+  assert.match(CLEAN_PROMPT, /watermarks/);
+  assert.match(CLEAN_PROMPT, /keep all people, faces, objects/);
+  assert.match(CLEAN_PROMPT, /posters/);
+  assert.match(CLEAN_PROMPT, /native graphic design intact/);
+  assert.match(CLEAN_PROMPT, /classic Photoshop retouching for a newspaper/);
+  assert.match(CLEAN_PROMPT, /exposure and white-balance/);
+  assert.match(CLEAN_PROMPT, /balanced natural contrast/);
+  assert.match(CLEAN_PROMPT, /mild sharpening and clarity/);
+  assert.match(CLEAN_PROMPT, /compression noise or slight haze/);
+  assert.match(CLEAN_PROMPT, /Do not over-saturate/);
+  assert.match(CLEAN_PROMPT, /do not hallucinate or invent details/);
+  assert.match(CLEAN_PROMPT, /do not alter faces/);
 });
 
 test("photo cleaning waits until the rewrite is published", () => {

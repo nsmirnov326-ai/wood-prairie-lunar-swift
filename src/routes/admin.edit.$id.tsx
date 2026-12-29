@@ -37,6 +37,12 @@ function EditPostPage() {
             photoLabel: string;
             hiddenReason: string | null;
             status: string;
+            imageOriginal: string | null;
+            imageClean: string | null;
+            imageShow: "clean" | "original";
+            imageCleanState: string | null;
+            imageCleanedAt: string | null;
+            imageCleanNote: string | null;
           };
         }>;
       })
@@ -63,6 +69,12 @@ function EditPostPage() {
           photoLabel: data.item.photoLabel,
           hiddenReason: data.item.hiddenReason,
           status: data.item.status,
+          imageOriginal: data.item.imageOriginal,
+          imageClean: data.item.imageClean,
+          imageShow: data.item.imageShow,
+          imageCleanState: data.item.imageCleanState,
+          imageCleanedAt: data.item.imageCleanedAt,
+          imageCleanNote: data.item.imageCleanNote,
         }),
       )
       .catch(() => setNote("Публикация не найдена."));

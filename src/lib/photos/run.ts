@@ -13,6 +13,7 @@ import {
   tokenSource,
   type CleanConfig,
 } from "./clean.ts";
+import { photoCleanNote, rememberPhotoOriginal, saveCleanedPhoto, type PhotoSql } from "./persist.ts";
 
 const KEYS = [
   "cf_account",
@@ -181,17 +182,17 @@ async function downloadPhoto(url: string, fetchImpl: typeof fetch): Promise<Buff
   return Buffer.from(await downloaded.arrayBuffer());
 }
 
-async function markCleanOk(pool: pg.Pool, id: string, data: string, now: number): Promise<void> {
-  await pool.query(
-    `UPDATE archive_items
-     SET image_original = COALESCE(image_original, image_url),
-         image_clean = $2,
-         image_clean_state = 'ok',
-         image_clean_attempts = image_clean_attempts + 1,
-         image_clean_error = NULL
-     WHERE id = $1`,
-    [id, data],
-  );
+function sqlOfPool(pool: pg.Pool): PhotoSql {
+  return {
+    query: async <T extends Record<string, unknown> = Record<string, unknown>>(text: string, params?: unknown[]) => {
+      const result = await pool.query(text, params);
+      return { rows: result.rows as T[] };
+    },
+  };
+}
+
+async function markCleanOk(pool: pg.Pool, id: string, data: string, note: string, now: number): Promise<void> {
+  await saveCleanedPhoto(sqlOfPool(pool), { id, data, note, at: now });
   await put("cf_last_ok_at", new Date(now).toISOString(), pool);
 }
 
@@ -239,11 +240,12 @@ async function cleanRow(
   if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) return "skip";
   if (!config.enabled || !config.token) return "skip";
   try {
+    await rememberPhotoOriginal(sqlOfPool(pool), row.id);
     const raw = await downloadPhoto(row.image_url, fetchImpl);
     const banner = await cropBottomBanner(raw).catch(() => ({ buffer: raw, cropped: false, cutY: null }));
     const cleaned = await cleanOneImage(banner.buffer, config, fetchImpl);
     const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
-    await markCleanOk(pool, row.id, data, now);
+    await markCleanOk(pool, row.id, data, photoCleanNote(banner.cropped), now);
     return "ok";
   } catch (error) {
     const limited = isRateLimitError(error);
