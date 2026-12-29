@@ -233,20 +233,39 @@ function isRateLimitError(error: unknown): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function saveProvisionalCrop(pool: pg.Pool, id: string, buf: Buffer, now: number): Promise<void> {
+  const data = `data:image/jpeg;base64,${buf.toString("base64")}`;
+  await pool.query(
+    `UPDATE archive_items
+     SET image_clean = $2,
+         image_clean_note = $3,
+         image_cleaned_at = to_timestamp($4 / 1000.0)
+     WHERE id = $1 AND image_clean_state = 'pending'`,
+    [id, data, "Локальная обрезка плашки (ждёт Cloudflare)", now],
+  );
+}
+
 async function cleanRow(
   pool: pg.Pool,
   row: CleanRow,
   config: CleanConfig,
   fetchImpl: typeof fetch,
   now: number,
+  localOnly = false,
 ): Promise<"ok" | "fail" | "rate_limit" | "skip"> {
   if (kraftyouBotPost(row.source, row.title, row.body)) return "skip";
   if (!/^https?:\/\//i.test(row.image_url) && !row.image_url.startsWith("data:image/")) return "skip";
   if (!config.enabled || !config.token) return "skip";
+  let bannerCropped: Buffer | null = null;
   try {
     await rememberPhotoOriginal(sqlOfPool(pool), row.id);
     const raw = await downloadPhoto(row.image_url, fetchImpl);
     const banner = await cropBottomBanner(raw).catch(() => ({ buffer: raw, cropped: false, cutY: null }));
+    if (banner.cropped) bannerCropped = banner.buffer;
+    if (localOnly) {
+      if (bannerCropped) await saveProvisionalCrop(pool, row.id, bannerCropped, now);
+      return "skip";
+    }
     const cleaned = await cleanOneImage(banner.buffer, config, fetchImpl);
     const data = `data:image/jpeg;base64,${cleaned.toString("base64")}`;
     await markCleanOk(pool, row.id, data, photoCleanNote(banner.cropped), now);
@@ -254,7 +273,8 @@ async function cleanRow(
   } catch (error) {
     const limited = isRateLimitError(error);
     if (limited) {
-      // Не сжигаем попытки поста из-за временного 429 Cloudflare — просто фиксируем ошибку в мониторинге.
+      // Не сжигаем попытки поста из-за временного 429 Cloudflare; если есть нижняя плашка — сразу прячем её локальной обрезкой, оставляя пост в pending.
+      if (bannerCropped) await saveProvisionalCrop(pool, row.id, bannerCropped, now).catch(() => undefined);
       await put("cf_last_error", sanitizeCleanError(error), pool).catch(() => undefined);
       await put("cf_last_error_at", new Date(now).toISOString(), pool).catch(() => undefined);
       return "rate_limit";
@@ -298,15 +318,16 @@ export async function cleanNewPhotos(now = Date.now(), fetchImpl: typeof fetch =
   let used = config.used;
   let errors = config.errors;
   const paceMs = process.env["NODE_TEST_CONTEXT"] ? 0 : 2000;
+  let cfLimited = false;
   for (let i = 0; i < rows.rows.length; i += 1) {
     const row = rows.rows[i]!;
-    if (i > 0 && paceMs > 0) await sleep(paceMs);
-    const result = await cleanRow(pool, row, config, fetchImpl, now);
+    if (!cfLimited && i > 0 && paceMs > 0) await sleep(paceMs);
+    const result = await cleanRow(pool, row, config, fetchImpl, now, cfLimited);
     if (result === "ok") used += 1;
     if (result === "fail") errors += 1;
     if (result === "rate_limit") {
       errors += 1;
-      break;
+      cfLimited = true;
     }
   }
   await put("cf_day", day, pool);

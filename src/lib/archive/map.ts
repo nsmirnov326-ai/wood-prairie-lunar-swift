@@ -413,7 +413,7 @@ export type HighlightMode = "fts" | "trigram" | "none";
 function photoOf(row: StoredArchiveRow | undefined): string | null {
   if (!row) return null;
   if (row.image_show === "original") return row.image_url;
-  if (row.image_clean_state === "ok" && row.image_clean) return row.image_clean;
+  if ((row.image_clean_state === "ok" || row.image_clean_state === "pending") && row.image_clean) return row.image_clean;
   return row.image_url;
 }
 
