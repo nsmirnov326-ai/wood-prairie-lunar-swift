@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type CSSProperties } from "react";
 import type { EventView, NewsView, OutageView, PageBundle } from "@/lib/digest-view";
 import { eventMeta } from "@/lib/digest-view";
-import { GATE_SVG, MARK_PATH, iconPath, type PaperIcon } from "@/components/paper-mark";
+import { GATE_SVG, GATES_LOGO_DATA_URI, iconPath, type PaperIcon } from "@/components/paper-mark";
 import { intervalLine, type BusRoute } from "@/lib/bus";
 import { publicSlotView } from "@/lib/ad-slots-view";
 
@@ -737,11 +737,9 @@ export function IssueFrame({
       <div className="w">
         <div className="q">{pages.banner}</div>
         <a className="mast" href={homeHash ? "#home" : "/#home"}>
-          <svg viewBox="96 62 808 540" aria-hidden="true">
-            <path fillRule="evenodd" d={MARK_PATH} />
-          </svg>
+          <img className="mast-logo" src={GATES_LOGO_DATA_URI} alt="" />
           <div>
-            <div className="ti">Красноармейск Сегодня</div>
+            <div className="ti">Красноармейск Рядом</div>
             <div className="sub">Пушкинский округ, Подмосковье</div>
           </div>
         </a>
@@ -787,7 +785,7 @@ export function IssueFrame({
         {children}
       </div>
       <footer className="w ft">
-        Красноармейск Сегодня. {pages.banner}{" "}
+        Красноармейск Рядом. {pages.banner}{" "}
         <a href="/privacy">Политика</a> <a href="/terms">Условия</a>{" "}
         <a href="/admin" style={{ color: "inherit", opacity: 0.4, textDecoration: "none" }}>
           ©

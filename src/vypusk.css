@@ -7,6 +7,7 @@ h1,h2,h3{font-family:var(--s);margin:0;line-height:1.12}a{color:var(--b)}
 .q{font-size:.76rem;text-align:center;color:var(--g);padding:7px 0;border-bottom:1px solid var(--l)}
 .mast{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 0 8px;color:var(--i);text-decoration:none}
 .mast svg{width:54px;height:auto;flex:none;fill:var(--b)}
+.mast-logo{width:auto;height:clamp(38px,5.8vw,58px);flex:none;display:block}
 .ti{font:900 clamp(1.7rem,7.4vw,4.2rem)/1 var(--s);letter-spacing:-.02em}
 .sub{font-weight:700;font-size:.82rem;letter-spacing:.05em;color:var(--b);margin-top:6px}
 .dr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:6px 0 10px;font-weight:600;font-size:.92rem}
