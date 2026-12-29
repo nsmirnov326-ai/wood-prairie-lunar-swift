@@ -17,6 +17,7 @@ export const SUMMARY_LINKS = {
   postErrors: "/admin/posts?tab=not_published",
   photoErrors: "/admin/photos?tab=failed",
   allPosts: "/admin/posts?tab=all",
+  city: "/admin/status",
 } as const;
 
 export type SummaryRubric = "news" | "afisha" | "zhkh" | "transport";

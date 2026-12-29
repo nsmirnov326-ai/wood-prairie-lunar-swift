@@ -98,6 +98,7 @@ test("empty database returns zeros, quiet city and working links", async () => {
     assert.equal(summary.errors24h.postsHref, "/admin/posts?tab=not_published");
     assert.equal(summary.errors24h.photosHref, "/admin/photos?tab=failed");
     assert.equal(summary.links.allPosts, "/admin/posts?tab=all");
+    assert.equal(summary.links.city, "/admin/status");
     assert.deepEqual(summary.links, empty.links);
   } finally {
     bindAdminSql(null);

@@ -202,6 +202,25 @@ CREATE INDEX IF NOT EXISTS archive_items_photo_show
   WHERE image_url IS NOT NULL;
 `;
 
+export const ARCHIVE_SQL_0014 = `CREATE TABLE IF NOT EXISTS city_status (
+  id TEXT PRIMARY KEY,
+  state TEXT NOT NULL DEFAULT 'unknown',
+  line TEXT NOT NULL DEFAULT '',
+  lines JSONB NOT NULL DEFAULT '[]'::jsonb,
+  url TEXT,
+  mode TEXT NOT NULL DEFAULT 'auto',
+  pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_by TEXT NOT NULL DEFAULT 'auto',
+  auto_state TEXT NOT NULL DEFAULT 'unknown',
+  auto_line TEXT NOT NULL DEFAULT '',
+  auto_lines JSONB NOT NULL DEFAULT '[]'::jsonb,
+  auto_url TEXT,
+  auto_updated_at TIMESTAMPTZ
+);
+`;
+
 export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0001_archive.sql", sql: ARCHIVE_SQL_0001 },
   { name: "0002_rewritten_body.sql", sql: ARCHIVE_SQL_0002 },
@@ -216,6 +235,7 @@ export const ARCHIVE_MIGRATIONS: ArchiveMigration[] = [
   { name: "0011_classifieds_moderation.sql", sql: ARCHIVE_SQL_0011 },
   { name: "0012_admin_ads.sql", sql: ARCHIVE_SQL_0012 },
   { name: "0013_photo_ledger.sql", sql: ARCHIVE_SQL_0013 },
+  { name: "0014_city_status.sql", sql: ARCHIVE_SQL_0014 },
 ];
 
 /** Пустой список — ошибка в лог и исключение. Молча «миграции прошли» больше нельзя. */

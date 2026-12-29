@@ -362,6 +362,7 @@
   background: #eef3f7;
   color: #1e3a52;
 }
+.admin-badge.active { background: #eef3f7; color: #1e3a52; }
 .admin-badge.hidden { background: #f3f4f6; color: #4b5563; }
 .admin-badge.expired { background: #fef2f2; color: #b91c1c; }
 .admin-modal {
@@ -518,6 +519,36 @@
 }
 .admin-summary-city .admin-head,
 .admin-summary-recent .admin-head { margin-bottom: 12px; }
+.admin-city-status {
+  display: grid;
+  gap: 16px;
+}
+.admin-city-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 18px 20px 8px;
+}
+.admin-city-card.on { border-color: #d6dee6; }
+.admin-city-card h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+.admin-city-card-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.admin-city-now { margin: 0 0 12px; }
+.admin-city-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
 .admin-summary-slots {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -756,6 +787,7 @@
   }
   .admin-monitor-table td small { display: block; }
   .admin-summary-slots { grid-template-columns: 1fr; }
+  .admin-city-card-top { flex-direction: column; }
   .admin-summary-table { min-width: 0; }
   .admin-summary-table th.admin-summary-col,
   .admin-summary-table td.admin-summary-col { display: none; }

@@ -29,6 +29,7 @@ import { Route as AdminNewRouteImport } from './routes/admin.new'
 import { Route as AdminPhotosRouteImport } from './routes/admin.photos'
 import { Route as AdminPostsRouteImport } from './routes/admin.posts'
 import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminStatusRouteImport } from './routes/admin.status'
 import { Route as ApiBoardRouteImport } from './routes/api/board'
 import { Route as ApiDigestRouteImport } from './routes/api/digest'
 import { Route as ArchiveIdRouteImport } from './routes/archive_.$id'
@@ -48,6 +49,7 @@ import { Route as ApiAdminPhotosRouteImport } from './routes/api/admin/photos'
 import { Route as ApiAdminPostRouteImport } from './routes/api/admin/post'
 import { Route as ApiAdminPostsRouteImport } from './routes/api/admin/posts'
 import { Route as ApiAdminSettingsRouteImport } from './routes/api/admin/settings'
+import { Route as ApiAdminStatusRouteImport } from './routes/api/admin/status'
 import { Route as ApiAdminSummaryRouteImport } from './routes/api/admin/summary'
 import { Route as ApiLlmRunRouteImport } from './routes/api/llm/run'
 import { Route as ApiLlmStatusRouteImport } from './routes/api/llm/status'
@@ -154,6 +156,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminStatusRoute = AdminStatusRouteImport.update({
+  id: '/status',
+  path: '/status',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiBoardRoute = ApiBoardRouteImport.update({
   id: '/api/board',
   path: '/api/board',
@@ -249,6 +256,11 @@ const ApiAdminSettingsRoute = ApiAdminSettingsRouteImport.update({
   path: '/api/admin/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminStatusRoute = ApiAdminStatusRouteImport.update({
+  id: '/api/admin/status',
+  path: '/api/admin/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAdminSummaryRoute = ApiAdminSummaryRouteImport.update({
   id: '/api/admin/summary',
   path: '/api/admin/summary',
@@ -295,6 +307,7 @@ export interface FileRoutesByFullPath {
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
@@ -315,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/status': typeof ApiAdminStatusRoute
   '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -340,6 +354,7 @@ export interface FileRoutesByTo {
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive/$id': typeof ArchiveIdRoute
@@ -360,6 +375,7 @@ export interface FileRoutesByTo {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/status': typeof ApiAdminStatusRoute
   '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -387,6 +403,7 @@ export interface FileRoutesById {
   '/admin/photos': typeof AdminPhotosRoute
   '/admin/posts': typeof AdminPostsRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/status': typeof AdminStatusRoute
   '/api/board': typeof ApiBoardRoute
   '/api/digest': typeof ApiDigestRoute
   '/archive_/$id': typeof ArchiveIdRoute
@@ -407,6 +424,7 @@ export interface FileRoutesById {
   '/api/admin/post': typeof ApiAdminPostRoute
   '/api/admin/posts': typeof ApiAdminPostsRoute
   '/api/admin/settings': typeof ApiAdminSettingsRoute
+  '/api/admin/status': typeof ApiAdminStatusRoute
   '/api/admin/summary': typeof ApiAdminSummaryRoute
   '/api/llm/run': typeof ApiLlmRunRoute
   '/api/llm/status': typeof ApiLlmStatusRoute
@@ -435,6 +453,7 @@ export interface FileRouteTypes {
     | '/admin/photos'
     | '/admin/posts'
     | '/admin/settings'
+    | '/admin/status'
     | '/api/board'
     | '/api/digest'
     | '/archive/$id'
@@ -455,6 +474,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/status'
     | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -480,6 +500,7 @@ export interface FileRouteTypes {
     | '/admin/photos'
     | '/admin/posts'
     | '/admin/settings'
+    | '/admin/status'
     | '/api/board'
     | '/api/digest'
     | '/archive/$id'
@@ -500,6 +521,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/status'
     | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -526,6 +548,7 @@ export interface FileRouteTypes {
     | '/admin/photos'
     | '/admin/posts'
     | '/admin/settings'
+    | '/admin/status'
     | '/api/board'
     | '/api/digest'
     | '/archive_/$id'
@@ -546,6 +569,7 @@ export interface FileRouteTypes {
     | '/api/admin/post'
     | '/api/admin/posts'
     | '/api/admin/settings'
+    | '/api/admin/status'
     | '/api/admin/summary'
     | '/api/llm/run'
     | '/api/llm/status'
@@ -583,6 +607,7 @@ export interface RootRouteChildren {
   ApiAdminPostRoute: typeof ApiAdminPostRoute
   ApiAdminPostsRoute: typeof ApiAdminPostsRoute
   ApiAdminSettingsRoute: typeof ApiAdminSettingsRoute
+  ApiAdminStatusRoute: typeof ApiAdminStatusRoute
   ApiAdminSummaryRoute: typeof ApiAdminSummaryRoute
   ApiLlmRunRoute: typeof ApiLlmRunRoute
   ApiLlmStatusRoute: typeof ApiLlmStatusRoute
@@ -731,6 +756,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/status': {
+      id: '/admin/status'
+      path: '/status'
+      fullPath: '/admin/status'
+      preLoaderRoute: typeof AdminStatusRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/board': {
       id: '/api/board'
       path: '/api/board'
@@ -864,6 +896,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/status': {
+      id: '/api/admin/status'
+      path: '/api/admin/status'
+      fullPath: '/api/admin/status'
+      preLoaderRoute: typeof ApiAdminStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/admin/summary': {
       id: '/api/admin/summary'
       path: '/api/admin/summary'
@@ -910,6 +949,7 @@ interface AdminRouteChildren {
   AdminPhotosRoute: typeof AdminPhotosRoute
   AdminPostsRoute: typeof AdminPostsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminStatusRoute: typeof AdminStatusRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminEditIdRoute: typeof AdminEditIdRoute
 }
@@ -922,6 +962,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminPhotosRoute: AdminPhotosRoute,
   AdminPostsRoute: AdminPostsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminStatusRoute: AdminStatusRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminEditIdRoute: AdminEditIdRoute,
 }
@@ -982,6 +1023,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminPostRoute: ApiAdminPostRoute,
   ApiAdminPostsRoute: ApiAdminPostsRoute,
   ApiAdminSettingsRoute: ApiAdminSettingsRoute,
+  ApiAdminStatusRoute: ApiAdminStatusRoute,
   ApiAdminSummaryRoute: ApiAdminSummaryRoute,
   ApiLlmRunRoute: ApiLlmRunRoute,
   ApiLlmStatusRoute: ApiLlmStatusRoute,
