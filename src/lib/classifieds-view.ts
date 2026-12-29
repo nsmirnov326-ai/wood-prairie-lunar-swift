@@ -1,1 +1,1 @@
-export const CLASSIFIED_CATEGORIES = ["Продам", "Куплю", "Услуги", "Отдам даром", "Работа"] as const;
+export const CLASSIFIED_CATEGORIES = ["Находки и потери", "Отдам даром", "Соседи и помощь", "Личные вещи", "Продам", "Куплю", "Услуги", "Работа"] as const;
