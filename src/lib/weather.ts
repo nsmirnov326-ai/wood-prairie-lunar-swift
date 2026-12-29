@@ -53,19 +53,18 @@ export function weatherLabel(code: number): string {
   return "Погода";
 }
 
-export function clothingTip(feelsLike: number, kind: WeatherKind, windMs: number): string {
-  if (feelsLike <= -15) return "Тёплый пуховик, шарф и варежки";
-  if (feelsLike <= -5) return "Зимнее пальто или пуховик, шапка и перчатки";
-  if (kind === "snow" && feelsLike <= 2) return "Тёплое пальто и шапка, под ногами скользко";
-  if (kind === "rain" || kind === "storm") {
-    return feelsLike <= 8 ? "Пальто, зонт и непромокаемая обувь" : "Захватите зонт и удобную обувь";
-  }
-  if (feelsLike <= 2) return "Тёплое пальто и шапка, на улице промозгло";
-  if (windMs >= 8 && feelsLike <= 16) return "Ветрено, лучше с капюшоном";
-  if (feelsLike <= 11) return "Демисезонное пальто";
-  if (feelsLike <= 18) return "Ветровка или толстовка, к вечеру прохладнее";
-  if (feelsLike <= 24) return "Хватит лёгкой одежды";
-  return "Жарко — лёгкая одежда и вода с собой";
+export function clothingTip(feelsLike: number, kind: WeatherKind): string {
+  let base: string;
+  if (feelsLike <= -15) base = "Пуховик, шарф и варежки";
+  else if (feelsLike <= -5) base = "Зимняя куртка и шапка";
+  else if (feelsLike <= 3) base = "Тёплое пальто и шапка";
+  else if (feelsLike <= 12) base = "Пальто";
+  else if (feelsLike <= 18) base = "Толстовка или ветровка";
+  else if (feelsLike <= 24) base = "Лёгкая одежда";
+  else base = "Футболка и вода с собой";
+
+  if (kind === "rain" || kind === "storm") return `${base}, захватите зонт`;
+  return base;
 }
 
 function readCoords(): { lat: string; lon: string; tz: string } {
@@ -124,7 +123,7 @@ export async function loadCityWeather(
       temp: formatTemp(currentTemp),
       label: typeof code === "number" ? weatherLabel(code) : "Погода",
       kind,
-      tip: clothingTip(feelsLike, kind, windMs),
+      tip: clothingTip(feelsLike, kind),
       min: typeof minVal === "number" && Number.isFinite(minVal) ? formatTemp(minVal) : null,
       max: typeof maxVal === "number" && Number.isFinite(maxVal) ? formatTemp(maxVal) : null,
       updatedAt: new Date(now).toISOString(),
