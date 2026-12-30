@@ -1108,17 +1108,68 @@ export function IssueFrame({
         {children}
       </div>
       <footer className="w ft">
-        Красноармейск Рядом. {pages.banner}{" "}
-        <a href="/privacy">Политика</a> <a href="/terms">Условия</a>{" "}
-        <a href="/admin" style={{ color: "inherit", opacity: 0.4, textDecoration: "none" }}>
-          ©
-        </a>
-        {admin ? (
-          <>
-            {" "}
-            <a href="/admin">Написать публикацию</a> <a href="/admin/settings">Настройки</a>
-          </>
-        ) : null}
+        <div className="ft-grid">
+          <div className="ft-brand">
+            <div className="ft-name">Красноармейск Рядом</div>
+            <p className="ft-desc">
+              Городской выпуск Красноармейска: новости, ЖКХ, транспорт, афиша и соседская доска.
+            </p>
+            <div className="ft-support">
+              <span>Сделано при поддержке</span>
+              <a
+                className="ft-kuma"
+                href="https://kumazor.ru/"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Kumazor"
+              >
+                <img src="https://kumazor.ru/kuma-logo.png?v=3" alt="" width={24} height={24} />
+                <span className="ft-kuma-word">Kumazor</span>
+              </a>
+            </div>
+          </div>
+          <div className="ft-col">
+            <div className="ft-h">Разделы</div>
+            <div className="ft-links">
+              <a href="/#news">Новости</a>
+              <a href="/#zhkh">ЖКХ</a>
+              <a href="/#transport">Транспорт</a>
+              <a href="/#afisha">Афиша</a>
+              <a href="/#ads">Объявления</a>
+              <a href="/#info">Справочник</a>
+            </div>
+          </div>
+          <div className="ft-col">
+            <div className="ft-h">Ресурс</div>
+            <div className="ft-links">
+              <a href="/about">О ресурсе</a>
+              <a href="/about#contact">Связаться и реклама</a>
+              <a href="/terms">Правила сайта</a>
+              <a href="/privacy">Конфиденциальность</a>
+            </div>
+          </div>
+        </div>
+        <div className="ft-bottom">
+          <div className="ft-copy">
+            <a href="/admin" className="ft-c" aria-label="Вход в редакцию">
+              ©
+            </a>{" "}
+            2026 Красноармейск Рядом. Все права защищены.
+          </div>
+          <div className="ft-dev">
+            <span>Разработчик: Смирнов Н.М.</span>
+            <span className="ft-sep">·</span>
+            <span>Информационный ресурс · не является СМИ · 16+</span>
+            {admin ? (
+              <>
+                <span className="ft-sep">·</span>
+                <a href="/admin">Написать публикацию</a>
+                <span className="ft-sep">·</span>
+                <a href="/admin/settings">Настройки</a>
+              </>
+            ) : null}
+          </div>
+        </div>
       </footer>
     </div>
     </AdminOn.Provider>
