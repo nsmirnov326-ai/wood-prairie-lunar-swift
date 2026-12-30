@@ -82,10 +82,10 @@ td{padding:14px 0;border-bottom:1px solid var(--l);vertical-align:top;line-heigh
 .ft-name{font:900 1.2rem/1.15 var(--s);color:var(--i);margin-bottom:6px}
 .ft-desc{margin:0 0 14px;line-height:1.45;max-width:38ch;color:var(--g)}
 .ft-support{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.84rem;color:var(--g)}
-.ft-kuma{display:inline-flex;align-items:center;gap:10px;padding:5px 16px 5px 6px;border-radius:999px;background:#fffaf4;border:1.5px solid rgba(219,66,31,.38);text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.ft-kuma{display:inline-flex;align-items:center;gap:10px;padding:2px 15px 2px 2px;border-radius:999px;background:#fffaf4;border:1.5px solid rgba(219,66,31,.38);text-decoration:none;transition:border-color .15s ease,transform .15s ease}
 .ft-kuma:hover{border-color:#f0842a;transform:translateY(-1px)}
-.ft-kuma img{width:44px;height:44px;border-radius:50%;object-fit:cover;display:block;flex:none}
-.ft-kuma-word{font-family:Georgia,"Times New Roman",ui-serif,serif;font-weight:700;font-size:1.32rem;line-height:1;letter-spacing:-.02em;color:#db421f}
+.ft-kuma img{width:50px;height:50px;border-radius:50%;object-fit:cover;display:block;flex:none}
+.ft-kuma-word{font-family:Georgia,"Times New Roman",ui-serif,serif;font-weight:700;font-size:1.12rem;line-height:1;letter-spacing:-.02em;color:#db421f}
 .ft-h{font:800 .74rem/1 var(--u);letter-spacing:.1em;text-transform:uppercase;color:var(--i);margin-bottom:10px}
 .ft-links{display:flex;flex-direction:column;gap:7px}
 .ft-links a{color:var(--g);text-decoration:none;width:fit-content}

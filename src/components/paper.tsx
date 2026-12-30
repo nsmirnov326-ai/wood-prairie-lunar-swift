@@ -1123,7 +1123,7 @@ export function IssueFrame({
                 rel="noreferrer"
                 aria-label="Kumazor"
               >
-                <img src="https://kumazor.ru/kuma-logo.png?v=3" alt="Kumazor" width={44} height={44} />
+                <img src="https://kumazor.ru/kuma-logo.png?v=3" alt="Kumazor" width={50} height={50} />
                 <span className="ft-kuma-word">Kumazor</span>
               </a>
             </div>
