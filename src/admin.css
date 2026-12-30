@@ -434,10 +434,35 @@
 .admin-ad-banner img {
   display: block;
   width: 100%;
-  max-height: 160px;
-  object-fit: contain;
-  background: #1a2330;
+  height: auto;
+  background: #fff;
 }
+.admin-ad-preview.slot-header .admin-ad-banner,
+.admin-ad-preview.slot-feed .admin-ad-banner {
+  background: #fff;
+  border: 1px solid #d9cfbe;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.admin-ad-preview.slot-header .admin-ad-banner img,
+.admin-ad-preview.slot-feed .admin-ad-banner img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+.admin-ad-preview.slot-side .admin-ad-banner {
+  background: #fff;
+  border: 1px solid #d9cfbe;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.admin-ad-banner-media { position: relative; display: block; }
+.admin-ad-format {
+  margin: 6px 0 0;
+  color: #4b5563;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.admin-ad-topnote { margin: 8px 0 0; }
 .admin-ad-banner p { margin: 8px 0 0; font-size: 13px; }
 .admin-ad-banner small {
   display: inline-block;

@@ -1,10 +1,25 @@
 export type AdPlace = "header" | "feed" | "side";
 export type AdStatus = "active" | "paused" | "scheduled" | "expired";
 
-export const AD_SLOTS: { id: AdPlace; label: string }[] = [
-  { id: "header", label: "Шапка сайта" },
-  { id: "feed", label: "В ленте новостей" },
-  { id: "side", label: "Боковая колонка" },
+export const AD_SLOTS: { id: AdPlace; label: string; ratio: string; hint: string }[] = [
+  {
+    id: "header",
+    label: "Шапка сайта",
+    ratio: "3:2",
+    hint: "Стандарт 3:2 (1200×800 px) — карточка с фото и заголовком; без заголовка подойдёт 16:9 (1280×720 px)",
+  },
+  {
+    id: "feed",
+    label: "В ленте новостей",
+    ratio: "3:2",
+    hint: "Стандарт 3:2 (1200×800 px) или 16:9 (1280×720 px) — полноценная карточка в ленте",
+  },
+  {
+    id: "side",
+    label: "Боковая колонка",
+    ratio: "1:1",
+    hint: "Квадрат 1:1 (1080×1080 px) или вертикаль 2:3 (1000×1500 px) — без обрезки",
+  },
 ];
 
 export const AD_STATUS_LABEL: Record<AdStatus, string> = {

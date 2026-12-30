@@ -111,8 +111,8 @@ export function AdminEditor({
 
   function takeFile(next: File | undefined) {
     if (!next) return;
-    if (next.size > 2_500_000) {
-      setNote("Файл больше 2,5 МБ.");
+    if (next.size > 10_000_000) {
+      setNote("Файл больше 10 МБ.");
       return;
     }
     if (localUrl) URL.revokeObjectURL(localUrl);

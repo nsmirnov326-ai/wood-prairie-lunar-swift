@@ -117,15 +117,37 @@ const AdminOn = createContext(false);
 type Creative = { id: string; imageUrl: string; link: string; headline?: string; mark?: string };
 const BoardAds = createContext<Partial<Record<"header" | "feed" | "side", Creative>>>({});
 
-function AdMark({ creative }: { creative: Creative | undefined }) {
+function AdMark({
+  creative,
+  slot,
+}: {
+  creative: Creative | undefined;
+  slot: "header" | "feed" | "side";
+}) {
   const shown = publicSlotView(creative);
   if (!shown) return null;
   const mark = shown.mark?.trim() || "Реклама";
   const headline = shown.headline?.trim() || "";
+  const plain = slot === "header" && !headline;
   const body = (
-    <span className="promo">
-      <img src={shown.imageUrl} alt={headline} />
-      <small>{mark}</small>
+    <span className={`promo promo-${slot}${plain ? " promo-plain" : ""}`}>
+      <span className="promo-media">
+        <img src={shown.imageUrl} alt={headline} loading="lazy" />
+        {slot === "feed" || plain ? <small className="promo-mark">{mark}</small> : null}
+      </span>
+      {slot === "header" && headline ? (
+        <span className="promo-copy">
+          <b className="promo-title">{headline}</b>
+          <small className="promo-mark">{mark}</small>
+          {shown.link ? <span className="promo-go">Перейти →</span> : null}
+        </span>
+      ) : null}
+      {slot !== "header" && (headline || slot === "side") ? (
+        <span className="promo-foot">
+          {headline ? <b className="promo-title">{headline}</b> : <span />}
+          {slot === "side" ? <small className="promo-mark">{mark}</small> : null}
+        </span>
+      ) : null}
     </span>
   );
   return shown.link ? (
@@ -352,7 +374,7 @@ function Item({ item }: { item: NewsView }) {
 
 function FeedAd() {
   const ads = useContext(BoardAds);
-  return <AdMark creative={ads.feed} />;
+  return <AdMark slot="feed" creative={ads.feed} />;
 }
 
 function More({
@@ -399,7 +421,7 @@ function Feed({ items, skip }: { items: NewsView[]; skip?: boolean }) {
         page.map((item, index) => (
           <span key={item.id}>
             <Item item={item} />
-            {index % 6 === 5 ? <FeedAd /> : null}
+            {index === 1 || (index > 1 && (index - 1) % 6 === 0) ? <FeedAd /> : null}
           </span>
         ))
       ) : (
@@ -594,7 +616,7 @@ function Zhkh({ pages }: { pages: PageBundle }) {
 
 function SideAd() {
   const ads = useContext(BoardAds);
-  return <AdMark creative={ads.side} />;
+  return <AdMark slot="side" creative={ads.side} />;
 }
 
 function RouteTiles() {
@@ -1082,7 +1104,7 @@ export function IssueFrame({
             </a>
           ))}
         </nav>
-        <AdMark creative={creatives.header} />
+        <AdMark slot="header" creative={creatives.header} />
         {children}
       </div>
       <footer className="w ft">
