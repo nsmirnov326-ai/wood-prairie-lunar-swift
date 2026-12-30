@@ -52,7 +52,7 @@ function datesLabel(item: { startsOn: string | null; endsOn: string | null }): s
 
 function errorText(code: string | undefined): string {
   if (code === "image") return "Нужен файл баннера: jpg, png или webp.";
-  if (code === "link") return "Ссылка должна начинаться с https://";
+  if (code === "link") return "Ссылка не подходит. Укажите адрес сайта (например, site.ru) или ник Telegram через @.";
   if (code === "date") return "Проверьте даты показа.";
   if (code === "slot") return "Выберите место на сайте.";
   if (code === "store") return "Нужна база архива.";
@@ -213,12 +213,13 @@ function AdEditor({
   }, [localUrl]);
 
   const previewImage = localUrl || imageUrl;
-  const slotLabel = useMemo(() => AD_SLOTS.find((item) => item.id === slot)?.label ?? slot, [slot]);
+  const slotInfo = useMemo(() => AD_SLOTS.find((item) => item.id === slot), [slot]);
+  const slotLabel = slotInfo?.label ?? slot;
 
   function takeFile(next: File | undefined) {
     if (!next) return;
-    if (next.size > 2_500_000) {
-      setNote("Файл больше 2,5 МБ.");
+    if (next.size > 10_000_000) {
+      setNote("Файл больше 10 МБ.");
       return;
     }
     if (localUrl) URL.revokeObjectURL(localUrl);
@@ -281,6 +282,11 @@ function AdEditor({
           Сохранить
         </button>
       </div>
+      {note ? (
+        <p className="admin-error admin-ad-topnote" role="alert">
+          {note}
+        </p>
+      ) : null}
       <div className="admin-split admin-ad-split">
         <div className="admin-pane form">
           <div className="admin-card" style={{ width: "100%" }}>
@@ -293,13 +299,18 @@ function AdEditor({
                   </option>
                 ))}
               </select>
+              {slotInfo ? (
+                <p className="admin-ad-format">
+                  Формат фото: <b>{slotInfo.ratio}</b>. {slotInfo.hint}.
+                </p>
+              ) : null}
             </label>
             <label className="admin-field">
               <span>Заголовок или короткая подпись</span>
               <input value={headline} onChange={(e) => setHeadline(e.target.value)} maxLength={140} />
             </label>
             <div className="admin-field">
-              <span>Баннер · только файл</span>
+              <span>Баннер · только файл (до 10 МБ, jpg, png, webp)</span>
               {previewImage ? (
                 <div className="admin-photo-row">
                   <img src={previewImage} alt="" />
@@ -327,7 +338,7 @@ function AdEditor({
                     takeFile(e.dataTransfer.files[0]);
                   }}
                 >
-                  Перетащите баннер сюда или выберите файл jpg, png или webp
+                  Перетащите баннер сюда или выберите файл jpg, png или webp (до 10 МБ)
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -339,7 +350,7 @@ function AdEditor({
             </div>
             <label className="admin-field">
               <span>Ссылка перехода</span>
-              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" />
+              <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="site.ru, t.me/канал или @канал" />
             </label>
             <label className="admin-field">
               <span>Маркировка рекламы</span>
@@ -397,7 +408,9 @@ function AdPreview({
 }) {
   const banner = image ? (
     <div className="admin-ad-banner">
-      <img src={image} alt={headline} />
+      <span className="admin-ad-banner-media">
+        <img src={image} alt={headline} />
+      </span>
       {headline ? <p>{headline}</p> : null}
       <small>{mark.trim() || "Реклама"}</small>
     </div>
