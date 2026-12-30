@@ -91,11 +91,22 @@ export function adminAdImage(url: string | null | undefined): string | null {
   return mediaIdOf(trimmed) ? trimmed : null;
 }
 
+/**
+ * Ссылка перехода. Принимаем https://, http://, адрес без протокола (site.ru, t.me/..., vk.com/...)
+ * и ник Telegram @channel. Без протокола дописываем https://. Всё остальное — отказ.
+ */
 export function adLink(value: string | null | undefined): string {
   const trimmed = (value ?? "").trim();
   if (!trimmed) return "";
-  if (!/^https:\/\/[^\s]+$/i.test(trimmed)) throw new Error("link");
-  return trimmed;
+  if (/\s/.test(trimmed)) throw new Error("link");
+  const nick = /^@([A-Za-z0-9_]{3,64})$/.exec(trimmed);
+  if (nick) return `https://t.me/${nick[1]}`;
+  if (/^https?:\/\/[^\s/?#]+/i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) throw new Error("link");
+  if (/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s]*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  throw new Error("link");
 }
 
 export function adDate(value: string | null | undefined): string | null {

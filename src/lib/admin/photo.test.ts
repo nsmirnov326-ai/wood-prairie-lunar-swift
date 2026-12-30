@@ -24,8 +24,12 @@ test("photo upload rejects links, empty files, oversized files and mismatched ty
   assert.equal(html.ok, false);
   const mismatch = checkPhotoFile({ type: "image/png", bytes: jpeg });
   assert.equal(mismatch.ok, false);
-  const huge = checkPhotoFile({ type: "image/jpeg", bytes: new Uint8Array(2_500_001).fill(0xff) });
+  const huge = checkPhotoFile({ type: "image/jpeg", bytes: new Uint8Array(10_000_001).fill(0xff) });
   assert.equal(huge.ok, false);
+  if (!huge.ok) assert.equal(huge.error, "Файл больше 10 МБ.");
+  const phone = new Uint8Array(4_000_000).fill(0xff);
+  phone.set([0xff, 0xd8, 0xff]);
+  assert.equal(checkPhotoFile({ type: "image/jpeg", bytes: phone }).ok, true);
   assert.equal(mediaIdOf("https://cdn.example/a.jpg"), null);
   assert.equal(mediaIdOf("/local.png"), null);
   assert.equal(mediaPath("abc_12"), "/api/media/abc_12");

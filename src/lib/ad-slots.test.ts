@@ -6,6 +6,7 @@ import { handleAdminAds } from "./admin/ads-http.ts";
 import { signAdminSession } from "./admin/session.ts";
 import {
   adminAdImage,
+  adLink,
   adStatus,
   listAdminAds,
   listLiveAds,
@@ -227,4 +228,21 @@ test("admin ads api stays closed without a session", async () => {
     if (previousDb === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = previousDb;
   }
+});
+
+test("ad link accepts telegram nicks and addresses without https", () => {
+  assert.equal(adLink(""), "");
+  assert.equal(adLink("  "), "");
+  assert.equal(adLink("https://shop.example/sale"), "https://shop.example/sale");
+  assert.equal(adLink("http://shop.example"), "http://shop.example");
+  assert.equal(adLink("@krasn_shop"), "https://t.me/krasn_shop");
+  assert.equal(adLink("t.me/krasn_shop"), "https://t.me/krasn_shop");
+  assert.equal(adLink("vk.com/club1"), "https://vk.com/club1");
+  assert.equal(adLink("site.ru/promo?x=1"), "https://site.ru/promo?x=1");
+  assert.throws(() => adLink("javascript:alert(1)"), /link/);
+  assert.throws(() => adLink("JavaScript:alert(1)"), /link/);
+  assert.throws(() => adLink("data:text/html,hi"), /link/);
+  assert.throws(() => adLink("shop example.ru"), /link/);
+  assert.throws(() => adLink("просто текст"), /link/);
+  assert.throws(() => adLink("@"), /link/);
 });
