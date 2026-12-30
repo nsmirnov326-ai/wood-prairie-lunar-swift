@@ -215,6 +215,7 @@ test("digest sources are the pipeline.json queue", async () => {
       "dklenina",
       "Push_kaa",
       "tvsmoru",
+    "mkdvostok",
       "riamo",
       "regions",
       "krasnoarmru",

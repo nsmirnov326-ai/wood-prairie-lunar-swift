@@ -57,6 +57,15 @@
       "role": "ЖКХ нескольких городов области, не пушкинская лента: строгий геокодер"
     },
     {
+      "handle": "mkdvostok",
+      "type": "telegram",
+      "adapter": "telegram",
+      "title": "УК МКД Восток",
+      "scope": "city",
+      "pages": 2,
+      "role": "управляющая компания в Красноармейске: ЖКХ, отключения, работы по домам"
+    },
+    {
       "handle": "riamo",
       "type": "html",
       "adapter": "riamo",

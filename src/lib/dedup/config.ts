@@ -49,6 +49,7 @@ export const SOURCE_TIER: Record<string, number> = {
   krasnogdk: 30,
   dklenina: 30,
   tvsmoru: 30,
+  mkdvostok: 30,
   kraftyou: 20,
   krasno_online: 10,
   riamo: 10,
