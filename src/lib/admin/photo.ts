@@ -38,10 +38,6 @@ export function checkPhotoFile(input: {
   if (input.bytes.length > MAX_BYTES) return { ok: false, error: "Файл больше 10 МБ." };
   const mime = sniffPhoto(input.bytes);
   if (!mime) return { ok: false, error: "Нужен файл jpg, png или webp." };
-  const declared = (input.type ?? "").toLowerCase();
-  if (declared && declared !== "application/octet-stream" && declared !== mime) {
-    return { ok: false, error: "Тип файла не совпадает с содержимым." };
-  }
   return { ok: true, mime, bytes: input.bytes };
 }
 

@@ -23,7 +23,8 @@ test("photo upload rejects links, empty files, oversized files and mismatched ty
   const html = checkPhotoFile({ type: "image/jpeg", bytes: Uint8Array.from([0x3c, 0x68, 0x74, 0x6d, 0x6c]) });
   assert.equal(html.ok, false);
   const mismatch = checkPhotoFile({ type: "image/png", bytes: jpeg });
-  assert.equal(mismatch.ok, false);
+  assert.equal(mismatch.ok, true);
+  if (mismatch.ok) assert.equal(mismatch.mime, "image/jpeg");
   const huge = checkPhotoFile({ type: "image/jpeg", bytes: new Uint8Array(10_000_001).fill(0xff) });
   assert.equal(huge.ok, false);
   if (!huge.ok) assert.equal(huge.error, "Файл больше 10 МБ.");

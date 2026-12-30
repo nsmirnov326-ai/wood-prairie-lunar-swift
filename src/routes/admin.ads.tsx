@@ -420,7 +420,7 @@ function AdPreview({
   return (
     <div className={`admin-ad-preview slot-${slot}`}>
       <div className="admin-ad-paper">
-        <p className="admin-ad-paper-brand">Красноармейск Сегодня</p>
+        <p className="admin-ad-paper-brand">Красноармейск Рядом</p>
         {slot === "header" ? banner : null}
         <div className="admin-ad-paper-grid">
           <div>
