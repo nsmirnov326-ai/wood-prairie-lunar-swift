@@ -13,6 +13,7 @@ import { applyLlmEdits } from "./llm/merge.ts";
 import { resultsStore } from "./llm/results.ts";
 import { enrichHtmlArticles } from "./sources/enrich.ts";
 import { persistCityDigest } from "./archive/store.ts";
+import { archiveHref } from "./archive/query.ts";
 import { loadSources } from "./sources/load.server.ts";
 
 export type SourceType = "telegram" | "html" | "vk";
@@ -330,14 +331,14 @@ function panelSlots(digest: CityDigest, now: number): PageBundle["slots"] {
     const rows = groups[kind];
     if (!rows.length) return { state: "no", line: quiet[kind] };
     if (rows.length === 1) {
-      return { state: "yes", line: panelFacts(`${rows[0]!.title}\n${rows[0]!.text}`), url: `/archive/${encodeURIComponent(rows[0]!.id)}` };
+      return { state: "yes", line: panelFacts(`${rows[0]!.title}\n${rows[0]!.text}`), url: archiveHref(rows[0]!.id, rows[0]!.title) };
     }
     return {
       state: "yes",
       line: "Несколько сообщений",
       lines: rows.map((row) => ({
         text: panelFacts(`${row.title}\n${row.text}`),
-        href: `/archive/${encodeURIComponent(row.id)}`,
+        href: archiveHref(row.id, row.title),
       })),
     };
   };

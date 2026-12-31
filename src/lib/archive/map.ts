@@ -455,7 +455,7 @@ export function cardsFromRows(
           : [];
     cards.push({
       id: item.id,
-      href: archiveHref(item.id),
+      href: archiveHref(item.id, title),
       title,
       titleParts: hasMark(titleParts) ? titleParts : [{ text: title, mark: false }],
       lead: leadSource,

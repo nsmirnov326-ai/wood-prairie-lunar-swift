@@ -1,3 +1,4 @@
+import { extractSlugHash, md5Hex8 } from "./slug.ts";
 import type { CityDigest } from "../city-feed.ts";
 import { peekCachedDigest } from "../city-feed.server.ts";
 import { readLlmSnapshot } from "../llm/run.ts";
@@ -41,7 +42,8 @@ export async function articleFromCache(id: string): Promise<ArchiveCard | null> 
   if (!id) return null;
   const digest = peekCachedDigest();
   if (!digest) return null;
-  const item = stories(digest).find((row) => row.id === id);
+  const hash = extractSlugHash(id);
+  const item = stories(digest).find((row) => row.id === id || (hash !== null && md5Hex8(row.id) === hash));
   if (!item) return null;
   const now = Date.now();
   const snapshot = await readLlmSnapshot(now);

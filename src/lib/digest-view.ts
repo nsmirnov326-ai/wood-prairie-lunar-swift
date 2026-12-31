@@ -315,9 +315,10 @@ function slotHref(slot: SlotLine, links: Map<string, string>): SlotLine {
 
 function mapNews(item: CityItem): NewsView {
   const style = KIND_STYLE[item.kind] ?? KIND_STYLE.news;
+  const title = normalizeHeadline(item.rewrite?.trim() ? item.title : shownHeadline(item.title, item.text));
   return {
     id: item.id,
-    title: normalizeHeadline(item.rewrite?.trim() ? item.title : shownHeadline(item.title, item.text)),
+    title,
     lead: cleanLead(item.lead),
     text: item.text,
     at: item.at,
@@ -327,7 +328,7 @@ function mapNews(item: CityItem): NewsView {
     icon: style.icon,
     color: style.color,
     sourceTitle: item.sourceTitle,
-    href: archiveHref(item.id),
+    href: archiveHref(item.id, title),
     external: false,
     image: sourceImage(item.image),
     also: alsoLine(item.sourceTitle, item.alsoReported),
