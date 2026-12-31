@@ -4,7 +4,7 @@ import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
 const APP_NAME = "Красноармейск Рядом";
-const SITE_URL = "https://wood-prairie-lunar-swift.relaxdev.ru";
+const SITE_URL = "https://krasnoarmeyskryadom.ru";
 const OG_TITLE = "Красноармейск Рядом — главное в городе";
 const OG_DESCRIPTION =
   "Всё важное в городе за минуту — без спама и десятков чатов. Новости, ЖКХ, погода, транспорт, афиша и соседская доска.";
