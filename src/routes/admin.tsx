@@ -21,7 +21,19 @@ function AdminLayout() {
       ) : (
         <div className="admin-shell">
           <nav className="admin-nav">
-            <p className="admin-brand">Редакция</p>
+            <a
+              className="admin-brand"
+              href="https://kumazor.ru/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Kumazor Editorial"
+            >
+              <img src="https://kumazor.ru/kuma-logo.png?v=3" alt="Kumazor" width={40} height={40} />
+              <span className="admin-brand-text">
+                <span className="admin-brand-word">Kumazor</span>
+                <span className="admin-brand-sub">Editorial</span>
+              </span>
+            </a>
             <a href="/admin" className={path === "/admin" ? "on" : undefined}>
               Сводка
             </a>
