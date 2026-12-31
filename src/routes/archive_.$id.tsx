@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AdminDelete, IssueFrame, PhotoFrame } from "@/components/paper";
 import { loadArchiveItem } from "@/lib/archive/pages";
+import { archiveSlug } from "@/lib/archive/slug";
 import { withoutRepeatedHeadline } from "@/lib/city-feed";
 import { loadAdminFlag } from "@/lib/admin/flag";
 import { loadCityPages } from "@/lib/city-pages";
@@ -14,6 +15,16 @@ export const Route = createFileRoute("/archive_/$id")({
       loadArchiveItem({ data: { id: params.id } }),
       loadAdminFlag().catch(() => false),
     ]);
+    if (data.item) {
+      const canonical = archiveSlug(data.item.id, data.item.title);
+      if (params.id !== canonical) {
+        throw redirect({
+          to: "/archive/$id",
+          params: { id: canonical },
+          statusCode: 301,
+        });
+      }
+    }
     return { pages, data, admin };
   },
   component: ArchiveItemPage,

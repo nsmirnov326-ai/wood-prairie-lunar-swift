@@ -1,3 +1,4 @@
+import { archiveHref } from "./archive/query.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { CityDigest, CityItem, DigestAfisha, DigestOutage } from "./city-feed.ts";
@@ -192,7 +193,7 @@ test("maps source fields and does not invent the missing ones", () => {
     ["new", "old"],
   );
   const fresh = pages.news[0];
-  assert.equal(fresh?.href, "/archive/new");
+  assert.equal(fresh?.href, archiveHref("new", fresh?.title));
   assert.equal(fresh?.external, false);
   assert.equal(fresh?.image, "https://cdn.example/lamp.jpg");
   assert.equal(fresh?.also, "Также писали: Администрация округа");
@@ -204,7 +205,7 @@ test("maps source fields and does not invent the missing ones", () => {
   assert.equal(hot?.place, "улица Чкалова");
   assert.equal(hot?.when, "Завтра");
   assert.equal(hot?.time, "9:00–17:00");
-  assert.equal(hot?.href, "/archive/new");
+  assert.equal(hot?.href, archiveHref("new"));
   assert.equal(hot?.external, false);
   assert.match(hot?.also ?? "", /ТеплоВодоСнабжение/);
   assert.equal(outageWhen(hot ?? { when: null, time: null }), "Завтра, 9:00–17:00");
