@@ -1,4 +1,5 @@
 import pg from "pg";
+import { extractSlugHash } from "./slug.ts";
 import { isCommercialAd } from "../ads.ts";
 import { digestPassed, kraftyouBotPost, type CityDigest, type CityItem, type PassedPost } from "../city-feed.ts";
 import { readEnv } from "../env.server.ts";
@@ -705,12 +706,15 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
     snapshot?: LlmSnapshot,
   ): Promise<ArchiveCard | null> {
     await ensure();
+    const hash = extractSlugHash(id);
     const result = await pool.query<StoredArchiveRow>(
       `SELECT ${COLUMNS} FROM archive_items
-       WHERE id = $1
+       WHERE (id = $1 OR ($2::text IS NOT NULL AND left(md5(id), 8) = $2))
          AND id NOT IN (SELECT id FROM admin_deleted)
-         AND COALESCE(hidden_reason, '') = ''`,
-      [id],
+         AND COALESCE(hidden_reason, '') = ''
+       ORDER BY (id = $1) DESC
+       LIMIT 1`,
+      [id, hash],
     );
     const row = result.rows[0];
     if (!row || isCommercialAd(`${row.title}\n${row.body}`)) return null;
@@ -721,11 +725,15 @@ function mergeAlsoReported(existingRaw: unknown, additions: AlsoItem[], excludeU
   async function isHidden(id: string): Promise<boolean> {
     if (!id) return false;
     await ensure();
+    const hash = extractSlugHash(id);
     const result = await pool.query<{ hidden: boolean }>(
       `SELECT COALESCE(hidden_reason, '') <> '' AS hidden
        FROM archive_items
-       WHERE id = $1 AND id NOT IN (SELECT id FROM admin_deleted)`,
-      [id],
+       WHERE (id = $1 OR ($2::text IS NOT NULL AND left(md5(id), 8) = $2))
+         AND id NOT IN (SELECT id FROM admin_deleted)
+       ORDER BY (id = $1) DESC
+       LIMIT 1`,
+      [id, hash],
     );
     return Boolean(result.rows[0]?.hidden);
   }

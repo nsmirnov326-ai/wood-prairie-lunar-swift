@@ -1,3 +1,4 @@
+import { archiveSlug } from "./slug.ts";
 export type TextPart = { text: string; mark: boolean };
 
 export const RUBRICS: { id: string; label: string }[] = [
@@ -42,8 +43,8 @@ export function parseSearchQuery(input: unknown): string {
   return raw.replace(/\s+/g, " ").trim().slice(0, 120);
 }
 
-export function archiveHref(id: string): string {
-  return `/archive/${encodeURIComponent(id)}`;
+export function archiveHref(id: string, title?: string | null): string {
+  return `/archive/${archiveSlug(id, title)}`;
 }
 
 export function archivePageHref(query: ArchiveQuery): string {
