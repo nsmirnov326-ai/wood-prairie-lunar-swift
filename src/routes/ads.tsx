@@ -1,8 +1,10 @@
+import { pageHead, SEO_PAGES } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Kicker } from "@/components/site-shell";
 
-export const Route = createFileRoute("/ads")({ component: AdsPage });
+export const Route = createFileRoute("/ads")({
+  head: () => pageHead(SEO_PAGES.ads), component: AdsPage });
 
 type Ad = {
   id: string;

@@ -1,9 +1,11 @@
+import { pageHead, SEO_PAGES } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { Kicker } from "@/components/site-shell";
 import { loadCityPages } from "@/lib/city-pages";
 import type { EventView } from "@/lib/digest-view";
 
 export const Route = createFileRoute("/afisha")({
+  head: () => pageHead(SEO_PAGES.afisha),
   loader: () => loadCityPages(),
   component: AfishaPage,
 });

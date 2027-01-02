@@ -1,8 +1,10 @@
+import { pageHead, SEO_PAGES } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { DIRECTORY } from "@/lib/content";
 import { Kicker } from "@/components/site-shell";
 
-export const Route = createFileRoute("/directory")({ component: DirectoryPage });
+export const Route = createFileRoute("/directory")({
+  head: () => pageHead(SEO_PAGES.directory), component: DirectoryPage });
 
 function DirectoryPage() {
   return (

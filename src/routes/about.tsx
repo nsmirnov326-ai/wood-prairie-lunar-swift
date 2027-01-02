@@ -1,3 +1,4 @@
+import { pageHead, SEO_PAGES } from "@/lib/seo";
 import { createFileRoute } from "@tanstack/react-router";
 import { IssueFrame } from "@/components/paper";
 import { GATE_SVG } from "@/components/paper-mark";
@@ -5,6 +6,7 @@ import { loadCityPages } from "@/lib/city-pages";
 import css from "../vypusk.css?raw";
 
 export const Route = createFileRoute("/about")({
+  head: () => pageHead(SEO_PAGES.about),
   loader: () => loadCityPages(),
   component: AboutPage,
 });
