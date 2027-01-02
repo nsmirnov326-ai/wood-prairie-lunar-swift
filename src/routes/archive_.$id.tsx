@@ -1,3 +1,4 @@
+import { pageHead, SITE_NAME, trimMetaDescription } from "@/lib/seo";
 import { useEffect, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AdminDelete, IssueFrame, PhotoFrame } from "@/components/paper";
@@ -26,6 +27,25 @@ export const Route = createFileRoute("/archive_/$id")({
       }
     }
     return { pages, data, admin };
+  },
+  head: ({ loaderData }) => {
+    const item = loaderData?.data?.item;
+    if (!item) {
+      return pageHead({
+        title: `Публикация не найдена — ${SITE_NAME}`,
+        description: "Материал не найден или был снят с публикации.",
+        path: "/",
+      });
+    }
+    const slug = archiveSlug(item.id, item.title);
+    const snippet = trimMetaDescription(item.lead || item.text || item.title);
+    return pageHead({
+      title: `${item.title} — ${SITE_NAME}`,
+      description: `${snippet} Красноармейск, Пушкинский округ.`,
+      path: `/archive/${slug}`,
+      image: item.image ?? null,
+      type: "article",
+    });
   },
   component: ArchiveItemPage,
 });
