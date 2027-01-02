@@ -88,3 +88,74 @@ export const SEO_PAGES = {
     path: "/about",
   },
 } as const;
+
+export function jsonLdScript(data: Record<string, unknown>) {
+  return {
+    type: "application/ld+json",
+    children: JSON.stringify({ "@context": "https://schema.org", ...data }).replace(/</g, "\\u003c"),
+  };
+}
+
+export const siteJsonLd = jsonLdScript({
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      "url": SITE_URL,
+      "name": SITE_NAME,
+      "alternateName": ["Красноармейск Рядом — новости Красноармейска", "krasnoarmeyskryadom.ru"],
+      "inLanguage": "ru-RU",
+      "publisher": { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      "name": SITE_NAME,
+      "url": SITE_URL,
+      "logo": { "@type": "ImageObject", "url": `${SITE_URL}/icon-512.png` },
+      "areaServed": {
+        "@type": "City",
+        "name": "Красноармейск",
+        "containedInPlace": { "@type": "AdministrativeArea", "name": "Московская область" },
+      },
+    },
+  ],
+});
+
+function absoluteImage(image?: string | null): string {
+  if (!image) return DEFAULT_OG_IMAGE;
+  const value = image.trim();
+  if (!value) return DEFAULT_OG_IMAGE;
+  if (!/^https?:\/\//i.test(value) && !value.startsWith("/")) return DEFAULT_OG_IMAGE;
+  try {
+    const url = new URL(value, SITE_URL);
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : DEFAULT_OG_IMAGE;
+  } catch {
+    return DEFAULT_OG_IMAGE;
+  }
+}
+
+export function newsArticleJsonLd(article: {
+  headline: string;
+  description: string;
+  canonicalUrl: string;
+  datePublished?: string | null;
+  image?: string | null;
+}) {
+  const published = article.datePublished ? new Date(article.datePublished) : null;
+  const datePublished =
+    published && !Number.isNaN(published.getTime()) && published.getTime() !== 0
+      ? published.toISOString()
+      : undefined;
+
+  return jsonLdScript({
+    "@type": "NewsArticle",
+    headline: article.headline,
+    description: article.description,
+    ...(datePublished ? { datePublished } : {}),
+    mainEntityOfPage: article.canonicalUrl,
+    image: [absoluteImage(article.image)],
+    publisher: { "@id": `${SITE_URL}/#organization` },
+    inLanguage: "ru-RU",
+  });
+}

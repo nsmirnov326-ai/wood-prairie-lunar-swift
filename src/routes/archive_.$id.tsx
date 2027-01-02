@@ -1,4 +1,4 @@
-import { pageHead, SITE_NAME, trimMetaDescription } from "@/lib/seo";
+import { newsArticleJsonLd, pageHead, SITE_NAME, trimMetaDescription } from "@/lib/seo";
 import { useEffect, useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AdminDelete, IssueFrame, PhotoFrame } from "@/components/paper";
@@ -39,13 +39,26 @@ export const Route = createFileRoute("/archive_/$id")({
     }
     const slug = archiveSlug(item.id, item.title);
     const snippet = trimMetaDescription(item.lead || item.text || item.title);
-    return pageHead({
+    const description = `${snippet} Красноармейск, Пушкинский округ.`;
+    const head = pageHead({
       title: `${item.title} — ${SITE_NAME}`,
-      description: `${snippet} Красноармейск, Пушкинский округ.`,
+      description,
       path: `/archive/${slug}`,
       image: item.image ?? null,
       type: "article",
     });
+    return {
+      ...head,
+      scripts: [
+        newsArticleJsonLd({
+          headline: item.title,
+          description,
+          canonicalUrl: head.links[0].href,
+          datePublished: item.at,
+          image: item.image,
+        }),
+      ],
+    };
   },
   component: ArchiveItemPage,
 });
