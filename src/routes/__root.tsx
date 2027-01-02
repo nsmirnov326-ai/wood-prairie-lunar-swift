@@ -1,4 +1,11 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
+import {
+  createRootRoute,
+  HeadContent,
+  Outlet,
+  Scripts,
+  useRouterState,
+} from "@tanstack/react-router";
 import { siteJsonLd } from "@/lib/seo";
 import { AuthProvider } from "@/lib/auth/provider";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
@@ -10,6 +17,18 @@ const OG_TITLE = "Красноармейск Рядом — главное в г
 const OG_DESCRIPTION =
   "Всё важное в городе за минуту — без спама и десятков чатов. Новости, ЖКХ, погода, транспорт, афиша и соседская доска.";
 const OG_IMAGE = `${SITE_URL}/og.jpg`;
+
+const yandexMetrika = {
+  type: "text/javascript",
+  children: `(function(m,e,t,r,i,k,a){
+    m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+    m[i].l=1*new Date();
+    for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+    k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)
+})(window, document,'script','https://mc.yandex.ru/metrika/tag.js?id=116895040', 'ym');
+
+ym(116895040, 'init', {ssr:true, webvisor:true, clickmap:true, ecommerce:"dataLayer", referrer: document.referrer, url: location.href, accurateTrackBounce:true, trackLinks:true});`,
+};
 
 export const Route = createRootRoute({
   head: () => ({
@@ -38,7 +57,7 @@ export const Route = createRootRoute({
       { name: "twitter:description", content: OG_DESCRIPTION },
       { name: "twitter:image", content: OG_IMAGE },
     ],
-    scripts: [siteJsonLd],
+    scripts: [siteJsonLd, yandexMetrika],
     links: [
       { rel: "icon", href: "/favicon.ico", sizes: "any" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
@@ -57,12 +76,26 @@ export const Route = createRootRoute({
     ],
   }),
   notFoundComponent: NotFoundPage,
-  component: () => (
+  component: RootDocument,
+});
+
+function RootDocument() {
+  return (
     <html lang="ru" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body>
+        <YandexMetrikaTracker />
+        <noscript>
+          <div>
+            <img
+              src="https://mc.yandex.ru/watch/116895040"
+              style={{ position: "absolute", left: "-9999px" }}
+              alt=""
+            />
+          </div>
+        </noscript>
         <PreviewHostBridge />
         <AuthProvider>
           <Outlet />
@@ -71,8 +104,31 @@ export const Route = createRootRoute({
         <script src="https://relaxdev.ru/newyear.js" async />
       </body>
     </html>
-  ),
-});
+  );
+}
+
+function YandexMetrikaTracker() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const search = useRouterState({ select: (state) => state.location.searchStr });
+  const current = pathname + search;
+  const previous = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (previous.current === null || previous.current === current) {
+      previous.current = current;
+      return;
+    }
+    previous.current = current;
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) return;
+    (window as unknown as { ym?: (...args: unknown[]) => void }).ym?.(
+      116895040,
+      "hit",
+      window.location.href,
+    );
+  }, [current, pathname]);
+
+  return null;
+}
 
 function NotFoundPage() {
   return (
@@ -84,7 +140,7 @@ function NotFoundPage() {
         display: "grid",
         placeItems: "center",
         padding: "32px 20px",
-        fontFamily: 'Manrope, system-ui, -apple-system, sans-serif',
+        fontFamily: "Manrope, system-ui, -apple-system, sans-serif",
       }}
     >
       <div
@@ -121,7 +177,8 @@ function NotFoundPage() {
           Такой страницы в выпуске нет
         </h1>
         <p style={{ margin: "0 0 22px", color: "#4A5461", lineHeight: 1.5 }}>
-          Возможно, ссылка устарела или публикация была снята. Вернитесь на главную или выберите нужный раздел.
+          Возможно, ссылка устарела или публикация была снята. Вернитесь на главную или выберите
+          нужный раздел.
         </p>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center" }}>
           <a
