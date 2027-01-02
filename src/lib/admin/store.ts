@@ -1,3 +1,6 @@
+import { archiveHref } from "../archive/query.ts";
+import { notifyIndexNow } from "../indexnow.ts";
+import { SITE_URL } from "../seo.ts";
 import type { CityDigest, CityItem, Kind } from "../city-feed.ts";
 import { isHiddenPromo, stripPromoTails } from "../ads.ts";
 import { usableImage } from "../photos.ts";
@@ -163,6 +166,7 @@ export async function saveManual(input: ManualInput): Promise<string> {
       JSON.stringify(outagesFor({ category: input.category, zhkhKind: input.zhkhKind, places, headline: input.headline })),
     ],
   );
+  void notifyIndexNow([`${SITE_URL}${archiveHref(id, input.headline.trim())}`, `${SITE_URL}/`]);
   return id;
 }
 

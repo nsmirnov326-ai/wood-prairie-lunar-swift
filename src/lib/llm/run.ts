@@ -1,3 +1,6 @@
+import { archiveHref } from "../archive/query.ts";
+import { notifyIndexNow } from "../indexnow.ts";
+import { SITE_URL } from "../seo.ts";
 import type { CityDigest, CityItem } from "../city-feed.ts";
 import { ensureCachedDigest, peekCachedDigest } from "../city-feed.server.ts";
 import { budgetStore, type BudgetState, type BudgetStore } from "./budget.ts";
@@ -583,6 +586,14 @@ async function editPending(deps: CycleDeps): Promise<CycleReport> {
     if (group.every((item) => snapshot.items[item.id]?.fallback !== "invalid")) snapshot.lastError = null;
     await Promise.resolve(deps.results.write(snapshot));
     await persistRewrites(deps, snapshot, now);
+    const publishedUrls = group
+      .map((item) => {
+        const entry = snapshot.items[item.id];
+        if (!entry || entry.verdict !== "publish" || !entry.body) return null;
+        return `${SITE_URL}${archiveHref(item.id, entry.headline || item.title)}`;
+      })
+      .filter((u): u is string => Boolean(u));
+    if (publishedUrls.length) void notifyIndexNow([...publishedUrls, `${SITE_URL}/`]);
     sent += group.length;
   };
 
