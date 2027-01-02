@@ -18,6 +18,7 @@ import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as DirectoryRouteImport } from './routes/directory'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TransportRouteImport } from './routes/transport'
 import { Route as ZhkhRouteImport } from './routes/zhkh'
@@ -100,6 +101,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TermsRoute = TermsRouteImport.update({
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/directory': typeof DirectoryRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
@@ -351,6 +358,7 @@ export interface FileRoutesByTo {
   '/directory': typeof DirectoryRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
@@ -401,6 +409,7 @@ export interface FileRoutesById {
   '/directory': typeof DirectoryRoute
   '/privacy': typeof PrivacyRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/transport': typeof TransportRouteWithChildren
   '/zhkh': typeof ZhkhRoute
@@ -452,6 +461,7 @@ export interface FileRouteTypes {
     | '/directory'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/terms'
     | '/transport'
     | '/zhkh'
@@ -500,6 +510,7 @@ export interface FileRouteTypes {
     | '/directory'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/terms'
     | '/transport'
     | '/zhkh'
@@ -549,6 +560,7 @@ export interface FileRouteTypes {
     | '/directory'
     | '/privacy'
     | '/search'
+    | '/sitemap.xml'
     | '/terms'
     | '/transport'
     | '/zhkh'
@@ -599,6 +611,7 @@ export interface RootRouteChildren {
   DirectoryRoute: typeof DirectoryRoute
   PrivacyRoute: typeof PrivacyRoute
   SearchRoute: typeof SearchRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   TransportRoute: typeof TransportRouteWithChildren
   ZhkhRoute: typeof ZhkhRoute
@@ -690,6 +703,13 @@ declare module '@tanstack/react-router' {
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/terms': {
@@ -1023,6 +1043,7 @@ const rootRouteChildren: RootRouteChildren = {
   DirectoryRoute: DirectoryRoute,
   PrivacyRoute: PrivacyRoute,
   SearchRoute: SearchRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   TransportRoute: TransportRouteWithChildren,
   ZhkhRoute: ZhkhRoute,
