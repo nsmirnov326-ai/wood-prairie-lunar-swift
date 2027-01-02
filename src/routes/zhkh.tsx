@@ -1,9 +1,11 @@
+import { pageHead, SEO_PAGES } from "@/lib/seo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Kicker } from "@/components/site-shell";
 import { loadCityPages } from "@/lib/city-pages";
 import { outageWhen, type NewsView, type OutageView } from "@/lib/digest-view";
 
 export const Route = createFileRoute("/zhkh")({
+  head: () => pageHead(SEO_PAGES.zhkh),
   loader: () => loadCityPages(),
   component: ZhkhPage,
 });

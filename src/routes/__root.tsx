@@ -54,6 +54,7 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  notFoundComponent: NotFoundPage,
   component: () => (
     <html lang="ru" suppressHydrationWarning>
       <head>
@@ -70,3 +71,115 @@ export const Route = createRootRoute({
     </html>
   ),
 });
+
+function NotFoundPage() {
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        background: "#F6F1E7",
+        color: "#1A2330",
+        display: "grid",
+        placeItems: "center",
+        padding: "32px 20px",
+        fontFamily: 'Manrope, system-ui, -apple-system, sans-serif',
+      }}
+    >
+      <div
+        style={{
+          maxWidth: "520px",
+          width: "100%",
+          background: "#FFFFFF",
+          border: "2px solid #1A2330",
+          padding: "32px 28px",
+          textAlign: "center",
+        }}
+      >
+        <div
+          style={{
+            fontSize: "12px",
+            fontWeight: 800,
+            letterSpacing: "0.14em",
+            textTransform: "uppercase",
+            color: "#B8432F",
+            marginBottom: "8px",
+          }}
+        >
+          Ошибка 404 · Красноармейск Рядом
+        </div>
+        <h1
+          style={{
+            fontFamily: '"Source Serif 4", Georgia, serif',
+            fontSize: "32px",
+            fontWeight: 900,
+            lineHeight: 1.1,
+            margin: "0 0 12px",
+          }}
+        >
+          Такой страницы в выпуске нет
+        </h1>
+        <p style={{ margin: "0 0 22px", color: "#4A5461", lineHeight: 1.5 }}>
+          Возможно, ссылка устарела или публикация была снята. Вернитесь на главную или выберите нужный раздел.
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", justifyContent: "center" }}>
+          <a
+            href="/"
+            style={{
+              display: "inline-block",
+              padding: "11px 20px",
+              background: "#B8432F",
+              color: "#FFFFFF",
+              textDecoration: "none",
+              fontWeight: 700,
+              borderRadius: "6px",
+            }}
+          >
+            На главную
+          </a>
+          <a
+            href="/#zhkh"
+            style={{
+              display: "inline-block",
+              padding: "11px 16px",
+              border: "1.5px solid #1A2330",
+              color: "#1A2330",
+              textDecoration: "none",
+              fontWeight: 700,
+              borderRadius: "6px",
+            }}
+          >
+            ЖКХ
+          </a>
+          <a
+            href="/#afisha"
+            style={{
+              display: "inline-block",
+              padding: "11px 16px",
+              border: "1.5px solid #1A2330",
+              color: "#1A2330",
+              textDecoration: "none",
+              fontWeight: 700,
+              borderRadius: "6px",
+            }}
+          >
+            Афиша
+          </a>
+          <a
+            href="/#ads"
+            style={{
+              display: "inline-block",
+              padding: "11px 16px",
+              border: "1.5px solid #1A2330",
+              color: "#1A2330",
+              textDecoration: "none",
+              fontWeight: 700,
+              borderRadius: "6px",
+            }}
+          >
+            Объявления
+          </a>
+        </div>
+      </div>
+    </main>
+  );
+}
